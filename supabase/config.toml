@@ -1,0 +1,7 @@
+project_id = "jgshkpwrivuuwsdpogad"
+
+[functions.generate-idea]
+verify_jwt = false
+
+[functions.check-patent]
+verify_jwt = false
