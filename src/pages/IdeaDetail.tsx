@@ -115,7 +115,7 @@ export default function IdeaDetail() {
         {/* compactHeader */}
         <div className="relative flex items-center justify-center pb-1">
           <button
-            onClick={() => navigate("/app")}
+            onClick={() => navigate(-1)}
             className="absolute left-0 flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.12] text-white"
           >
             <ChevronLeft size={17} />
