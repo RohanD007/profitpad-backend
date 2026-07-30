@@ -1,0 +1,230 @@
+import { supabase } from "./supabaseClient";
+import { callAIProxy } from "./aiProxy";
+import { decryptContent, encryptContent } from "./encryption";
+
+// Mirrors CloudIdeaService.EncIdeaContent (Services/CloudIdeaService.swift) so
+// ideas created here are the exact shape the iOS app already stores encrypted
+// in the `ideas` table — same account, same idea, either platform.
+export interface IdeaContent {
+  title: string;
+  tagline: string;
+  problem: string;
+  advantage: string;
+  ideaDescription: string;
+  monetization: string[];
+  actions: string[];
+  platforms: string[];
+  tags: string[];
+  score: number; // market demand (0-100)
+  monetizationPotential: number; // profit potential (0-100)
+  potential: number; // feasibility (0-100)
+  nextStep: string;
+  isPatentSafe: boolean;
+}
+
+export interface StoredIdea extends IdeaContent {
+  id: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  isFavorite: boolean;
+  /** Seeds premiumPalette(seed:) so each idea gets a distinct, consistent
+   *  accent — mirrors idea.styleSeed on iOS. Falls back to a hash of the id
+   *  for rows saved before this column was read back. */
+  styleSeed: number;
+}
+
+function hashSeed(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return h;
+}
+
+interface RawIdeaModel {
+  title: string;
+  hook: string;
+  descriptionPoints: string[];
+  monetization: string[];
+  actions: string[];
+  platforms: string[];
+  tags: string[];
+  marketDemand: number;
+  profitPotential: number;
+  feasibility: number;
+  nextStep: string;
+}
+
+function systemPrompt(founderContext: string): string {
+  const founderBlock = founderContext.trim()
+    ? `\n\nTHE FOUNDER (tailor the idea to THEM — it must be something this specific person can realistically build, enjoy, and win with):\n${founderContext.trim()}\nBias toward ideas that fit their skills, available time, budget and interests. Do NOT pick something that needs resources or a team they clearly don't have.`
+    : "";
+  return `You are Romiia's idea engine. Given a problem someone notices and their
+personal edge/advantage, invent ONE specific, buildable micro-business idea.${founderBlock}
+
+Return ONLY a JSON object, no prose, matching exactly:
+{
+  "title": string (short, concrete, no generic buzzwords),
+  "hook": string (one punchy sentence pitch),
+  "descriptionPoints": string[] (3-5 short sentences describing what it is and who it's for),
+  "monetization": string[] (2-4 concrete ways it makes money),
+  "actions": string[] (3-5 concrete next actions to take this week),
+  "platforms": string[] (1-3 platforms/channels this should live on, e.g. "iOS app", "Chrome extension", "Web app"),
+  "tags": string[] (2-5 short audience/category tags),
+  "marketDemand": number (0-100, honest real-world demand score),
+  "profitPotential": number (0-100, honest real-world profit potential),
+  "feasibility": number (0-100, honest score for how buildable this is for one person),
+  "nextStep": string (the single most important next action, one sentence)
+}
+Be concrete and specific to the stated problem and advantage — never generic filler.`;
+}
+
+async function generateRawIdea(problem: string, advantage: string, founderContext: string): Promise<RawIdeaModel> {
+  const result = await callAIProxy({
+    provider: "groq",
+    kind: "idea",
+    payload: {
+      model: "openai/gpt-oss-120b",
+      response_format: { type: "json_object" },
+      temperature: 0.8,
+      max_tokens: 1400,
+      messages: [
+        { role: "system", content: systemPrompt(founderContext) },
+        {
+          role: "user",
+          content: `Problem: ${problem}\nAdvantage: ${advantage}\n\nGenerate JSON now. Follow the schema exactly.`,
+        },
+      ],
+    },
+  });
+
+  const content: string = result?.choices?.[0]?.message?.content ?? "";
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  const jsonSlice = start >= 0 && end > start ? content.slice(start, end + 1) : content;
+  const parsed = JSON.parse(jsonSlice) as Partial<RawIdeaModel>;
+
+  return {
+    title: parsed.title?.trim() || "Untitled idea",
+    hook: parsed.hook?.trim() || "",
+    descriptionPoints: parsed.descriptionPoints?.length ? parsed.descriptionPoints : [],
+    monetization: parsed.monetization?.length ? parsed.monetization : [],
+    actions: parsed.actions?.length ? parsed.actions : [],
+    platforms: parsed.platforms?.length ? parsed.platforms : [],
+    tags: parsed.tags?.length ? parsed.tags : [],
+    marketDemand: clampScore(parsed.marketDemand),
+    profitPotential: clampScore(parsed.profitPotential),
+    feasibility: clampScore(parsed.feasibility),
+    nextStep: parsed.nextStep?.trim() || (parsed.actions?.[0] ?? "Start today."),
+  };
+}
+
+function clampScore(n: unknown): number {
+  const v = typeof n === "number" && Number.isFinite(n) ? n : 50;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+/** Generates a scored idea via the shared ai-proxy pipeline. */
+export async function generateIdea(problem: string, advantage: string, founderContext = ""): Promise<IdeaContent> {
+  const raw = await generateRawIdea(problem.trim(), advantage.trim(), founderContext);
+  return {
+    title: raw.title,
+    tagline: raw.hook,
+    problem: problem.trim(),
+    advantage: advantage.trim(),
+    ideaDescription: raw.descriptionPoints.join(" "),
+    monetization: raw.monetization,
+    actions: raw.actions,
+    platforms: raw.platforms,
+    tags: raw.tags,
+    score: raw.marketDemand,
+    monetizationPotential: raw.profitPotential,
+    potential: raw.feasibility,
+    nextStep: raw.nextStep,
+    isPatentSafe: true,
+  };
+}
+
+/** Saves a new idea, end-to-end encrypted with the account's DEK. */
+export async function saveIdea(userId: string, dek: CryptoKey, content: IdeaContent): Promise<string> {
+  const enc = await encryptContent(dek, JSON.stringify(content));
+  const styleSeed = Math.floor(Math.random() * 1_000_000_000);
+
+  const { data, error } = await supabase
+    .from("ideas")
+    .insert({
+      user_id: userId,
+      style_seed: styleSeed,
+      is_favorite: false,
+      enc,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  return data.id as string;
+}
+
+/** Re-encrypts and saves changes to an existing idea (e.g. a chat-applied edit). */
+export async function updateIdea(dek: CryptoKey, ideaId: string, content: IdeaContent): Promise<void> {
+  const enc = await encryptContent(dek, JSON.stringify(content));
+  const { error } = await supabase
+    .from("ideas")
+    .update({ enc, updated_at: new Date().toISOString() })
+    .eq("id", ideaId);
+  if (error) throw error;
+}
+
+/** Loads and decrypts a single idea by id. */
+export async function getIdea(userId: string, dek: CryptoKey, ideaId: string): Promise<StoredIdea | null> {
+  const all = await loadIdeas(userId, dek);
+  return all.find((i) => i.id === ideaId) ?? null;
+}
+
+/** Toggles the favorite flag — mirrors IdeaStore.toggleFavorite(_:) on iOS. */
+export async function toggleFavorite(ideaId: string, next: boolean): Promise<void> {
+  const { error } = await supabase.from("ideas").update({ is_favorite: next }).eq("id", ideaId);
+  if (error) throw error;
+}
+
+/** Deletes a single idea — mirrors HistoryView's swipe-to-delete. */
+export async function deleteIdea(ideaId: string): Promise<void> {
+  const { error } = await supabase.from("ideas").delete().eq("id", ideaId);
+  if (error) throw error;
+}
+
+/** Deletes every idea for this account — mirrors HistoryView's "Delete all". */
+export async function deleteAllIdeas(userId: string): Promise<void> {
+  const { error } = await supabase.from("ideas").delete().eq("user_id", userId);
+  if (error) throw error;
+}
+
+/** Loads and decrypts every idea belonging to the signed-in user, newest first. */
+export async function loadIdeas(userId: string, dek: CryptoKey): Promise<StoredIdea[]> {
+  const { data, error } = await supabase
+    .from("ideas")
+    .select("id, is_favorite, enc, created_at, updated_at, style_seed")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+
+  const out: StoredIdea[] = [];
+  for (const row of data ?? []) {
+    if (!row.enc) continue;
+    try {
+      const json = await decryptContent(dek, row.enc);
+      const content = JSON.parse(json) as IdeaContent;
+      out.push({
+        ...content,
+        id: row.id,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        isFavorite: row.is_favorite,
+        styleSeed: typeof row.style_seed === "number" && row.style_seed !== 0 ? row.style_seed : hashSeed(row.id),
+      });
+    } catch {
+      // Skip rows that fail to decrypt (e.g. wrong/legacy key) rather than
+      // breaking the whole list for one bad row.
+    }
+  }
+  return out;
+}

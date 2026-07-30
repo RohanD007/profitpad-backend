@@ -63,6 +63,10 @@ export default {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      backgroundImage: {
+        "brand-gradient": "linear-gradient(90deg, #A79BD0 0%, #C6A6C6 100%)",
+        "brand-primary": "linear-gradient(90deg, #7E70B4 0%, #A585A0 100%)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

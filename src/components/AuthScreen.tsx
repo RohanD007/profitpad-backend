@@ -1,0 +1,376 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Mail, Lock, ShieldCheck, Eye, EyeOff, Lock as LockIcon, X, Hash } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { LiveBackground } from "@/components/LiveBackground";
+
+// Web port of LoginView.swift — the app's real, single auth screen (a
+// Sign In / Create Account segmented toggle, not two separate screens). Kept
+// as two routes (/signin, /signup) for the website's own navigation, but both
+// render this exact component with a different initial mode, and switching
+// mode inside it just flips state — matching the app's actual behavior.
+export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "signUp" }) {
+  const { signIn, signUp } = useAuth();
+  const navigate = useNavigate();
+
+  const [mode, setMode] = useState<"signIn" | "signUp">(initialMode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showForgot, setShowForgot] = useState(false);
+
+  const isSignUp = mode === "signUp";
+  const emailTrim = email.trim();
+  const passwordTrim = password.trim();
+  const canSubmit =
+    emailTrim.length > 0 &&
+    emailTrim.includes("@") &&
+    passwordTrim.length >= 6 &&
+    (!isSignUp || passwordTrim === confirmPassword.trim());
+
+  const clearMessages = () => setErrorMessage(null);
+
+  const friendly = (err: unknown): string => {
+    const msg = err instanceof Error ? err.message : "Something went wrong.";
+    const l = msg.toLowerCase();
+    if (l.includes("invalid login")) return "Email or password is incorrect.";
+    if (l.includes("already registered")) return "That email already has an account — try signing in.";
+    return msg;
+  };
+
+  const submit = async () => {
+    if (!canSubmit || isLoading) return;
+    clearMessages();
+    setIsLoading(true);
+    try {
+      if (isSignUp) {
+        await signUp(emailTrim, passwordTrim);
+      } else {
+        await signIn(emailTrim, passwordTrim);
+      }
+      navigate("/app");
+    } catch (err) {
+      setErrorMessage(friendly(err));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen">
+      <LiveBackground />
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-6 py-10">
+        {/* brandHeader */}
+        <div className="flex flex-col items-center gap-3">
+          <img
+            src="/assets/romiia-logo.png"
+            alt="Romiia"
+            className="h-[84px] w-[84px] rounded-[22px] object-cover"
+            style={{ border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 8px 24px rgba(165,133,160,0.5)" }}
+          />
+          <h1
+            className="text-[44px] font-semibold"
+            style={{
+              backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)",
+              WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            Romiia
+          </h1>
+          <p className="text-center text-[15px] font-medium text-white/72">
+            {isSignUp ? "Create your account to start building." : "Welcome back. Sign in to continue."}
+          </p>
+        </div>
+
+        {/* glassCard */}
+        <div
+          className="flex w-full flex-col gap-4 rounded-[30px] p-[22px]"
+          style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 24px 48px rgba(0,0,0,0.35)" }}
+        >
+          {/* modeSwitcher */}
+          <div className="flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <button
+              onClick={() => { setMode("signIn"); clearMessages(); }}
+              className="flex-1 rounded-full py-2.5 text-[14px] font-semibold"
+              style={!isSignUp ? { background: "linear-gradient(90deg, #A585A0, #A79BD0)", color: "#fff" } : { color: "rgba(255,255,255,0.6)" }}
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => { setMode("signUp"); clearMessages(); }}
+              className="flex-1 rounded-full py-2.5 text-[14px] font-semibold"
+              style={isSignUp ? { background: "linear-gradient(90deg, #A585A0, #A79BD0)", color: "#fff" } : { color: "rgba(255,255,255,0.6)" }}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {/* Email field */}
+          <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+            <Mail size={17} className="shrink-0 text-white/55" />
+            <input
+              type="email"
+              autoComplete="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
+            />
+          </div>
+
+          {/* Password field */}
+          <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+            <Lock size={17} className="shrink-0 text-white/55" />
+            <input
+              type={showPassword ? "text" : "password"}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !isSignUp && submit()}
+              className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
+            />
+            <button type="button" onClick={() => setShowPassword((s) => !s)} className="shrink-0 text-white/55">
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+
+          {isSignUp && (
+            <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <ShieldCheck size={17} className="shrink-0 text-white/55" />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Confirm password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
+              />
+            </div>
+          )}
+
+          {!isSignUp && (
+            <div className="flex justify-end">
+              <button onClick={() => setShowForgot(true)} className="text-[13px] font-semibold text-white/75">
+                Forgot password?
+              </button>
+            </div>
+          )}
+
+          {errorMessage && (
+            <p className="rounded-2xl px-3 py-3 text-[14px] font-semibold" style={{ background: "rgba(220,38,38,0.12)", color: "rgba(248,113,113,0.95)" }}>
+              {errorMessage}
+            </p>
+          )}
+
+          {/* primaryButton */}
+          <button
+            onClick={submit}
+            disabled={isLoading || !canSubmit}
+            className="flex h-[58px] items-center justify-center rounded-2xl text-[18px] font-semibold text-white disabled:opacity-45"
+            style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)", boxShadow: canSubmit ? "0 8px 18px rgba(165,133,160,0.45)" : undefined }}
+          >
+            {isLoading ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            ) : isSignUp ? (
+              "Create Account"
+            ) : (
+              "Sign In"
+            )}
+          </button>
+
+          {/* secondaryToggle */}
+          <div className="flex items-center justify-center gap-1.5 text-[14px]">
+            <span className="text-white/60">{isSignUp ? "Already have an account?" : "New here?"}</span>
+            <button
+              onClick={() => { setMode(isSignUp ? "signIn" : "signUp"); clearMessages(); }}
+              className="font-semibold text-white"
+            >
+              {isSignUp ? "Sign in" : "Create one"}
+            </button>
+          </div>
+        </div>
+
+        {/* legalFootnote */}
+        <div className="flex flex-col items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/70" style={{ background: "rgba(255,255,255,0.08)" }}>
+            <Lock size={11} />
+            End-to-end encrypted
+          </div>
+          <p className="max-w-xs text-center text-[12px] text-white/45">
+            Your ideas sync across your devices — only you can read them.
+          </p>
+        </div>
+      </div>
+
+      {showForgot && <ForgotPasswordSheet initialEmail={email} onClose={() => setShowForgot(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ForgotPasswordSheet — web port of LoginView.swift's ForgotPasswordSheet.
+// Real in-app OTP flow (email code, not an email link) so the user never has
+// to leave the tab, same as AuthManager.sendEmailCode/verifyEmailCode.
+// ---------------------------------------------------------------------------
+
+function ForgotPasswordSheet({ initialEmail, onClose }: { initialEmail: string; onClose: () => void }) {
+  const { sendResetCode, verifyResetCode, completePasswordReset } = useAuth();
+  const [step, setStep] = useState<"email" | "code" | "newPassword" | "done">("email");
+  const [email, setEmail] = useState(initialEmail);
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const canSend = email.trim().includes("@") && !isLoading;
+  const canVerify = code.trim().length >= 4 && !isLoading;
+  const canSave = newPassword.trim().length >= 6 && !isLoading;
+
+  const sendCode = async () => {
+    if (!canSend) return;
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      await sendResetCode(email);
+      setStep("code");
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Couldn't send the code.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const verify = async () => {
+    if (!canVerify) return;
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      await verifyResetCode(email, code);
+      setStep("newPassword");
+    } catch {
+      setErrorMessage("That code didn't work. Check it and try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const save = async () => {
+    if (!canSave) return;
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      await completePasswordReset(newPassword);
+      setStep("done");
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Couldn't set your new password.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-t-[28px] p-6 sm:rounded-[28px]"
+        style={{ background: "#0B0B14", border: "1px solid rgba(255,255,255,0.10)" }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div className="h-1 w-10 rounded-full bg-white/25 sm:hidden" />
+          <span className="hidden text-[13px] font-semibold text-white/40 sm:inline">Reset password</span>
+          <button onClick={onClose} className="ml-auto text-white/50"><X size={18} /></button>
+        </div>
+
+        {step === "email" && (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <LockIcon size={32} style={{ color: "#A79BD0" }} />
+            <h2 className="text-[22px] font-semibold text-white">Reset password</h2>
+            <p className="text-[14px] text-white/70">
+              Enter your account email. We'll send a 6-digit code so you can reset your password right here.
+            </p>
+            <div className="flex h-[54px] w-full items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <Mail size={16} className="text-white/55" />
+              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none" />
+            </div>
+            {errorMessage && <p className="w-full text-left text-[13px] font-semibold text-red-400">{errorMessage}</p>}
+            <button
+              onClick={sendCode}
+              disabled={!canSend}
+              className="flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white disabled:opacity-45"
+              style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)" }}
+            >
+              {isLoading ? "…" : "Send code"}
+            </button>
+          </div>
+        )}
+
+        {step === "code" && (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <Mail size={32} style={{ color: "#A79BD0" }} />
+            <h2 className="text-[22px] font-semibold text-white">Enter the code</h2>
+            <p className="text-[14px] text-white/70">We sent a 6-digit code to {email.trim()}. Enter it below.</p>
+            <div className="flex h-[54px] w-full items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <Hash size={16} className="text-white/55" />
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" inputMode="numeric" className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none" />
+            </div>
+            {errorMessage && <p className="w-full text-left text-[13px] font-semibold text-red-400">{errorMessage}</p>}
+            <button
+              onClick={verify}
+              disabled={!canVerify}
+              className="flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white disabled:opacity-45"
+              style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)" }}
+            >
+              {isLoading ? "…" : "Verify & continue"}
+            </button>
+            <button onClick={() => { setStep("email"); setCode(""); setErrorMessage(null); }} className="text-[13px] font-semibold text-white/70">
+              Use a different email
+            </button>
+          </div>
+        )}
+
+        {step === "newPassword" && (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <ShieldCheck size={32} style={{ color: "#A79BD0" }} />
+            <h2 className="text-[22px] font-semibold text-white">Set a new password</h2>
+            <p className="text-[14px] text-white/70">Choose a new password for your account (at least 6 characters).</p>
+            <div className="flex h-[54px] w-full items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <Lock size={16} className="text-white/55" />
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password" className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none" />
+            </div>
+            {errorMessage && <p className="w-full text-left text-[13px] font-semibold text-red-400">{errorMessage}</p>}
+            <button
+              onClick={save}
+              disabled={!canSave}
+              className="flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white disabled:opacity-45"
+              style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)" }}
+            >
+              {isLoading ? "…" : "Save new password"}
+            </button>
+          </div>
+        )}
+
+        {step === "done" && (
+          <div className="flex flex-col items-center gap-4 py-2 text-center">
+            <ShieldCheck size={36} style={{ color: "#43E97B" }} />
+            <h2 className="text-[22px] font-semibold text-white">Password updated</h2>
+            <p className="text-[14px] text-white/70">You're all set. Continue into Romiia.</p>
+            <button
+              onClick={onClose}
+              className="flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white"
+              style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)" }}
+            >
+              Continue
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

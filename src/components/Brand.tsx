@@ -1,0 +1,336 @@
+import { type ReactNode } from "react";
+import { X } from "lucide-react";
+import { BRAND, GRADIENTS } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+/** Rounded, bordered "brandSurface" panel — the app's default card look. */
+export function Surface({
+  children,
+  className,
+  radius = 22,
+  onClick,
+}: {
+  children: ReactNode;
+  className?: string;
+  radius?: number;
+  onClick?: () => void;
+}) {
+  const Comp = onClick ? "button" : "div";
+  return (
+    <Comp
+      onClick={onClick}
+      className={cn("text-left w-full", onClick && "transition-transform active:scale-[0.99]", className)}
+      style={{
+        background: BRAND.surface,
+        border: `1px solid ${BRAND.stroke}`,
+        borderRadius: radius,
+      }}
+    >
+      {children}
+    </Comp>
+  );
+}
+
+/** sexyPrimaryButton port — 54px gradient pill. */
+export function PrimaryButton({
+  children,
+  onClick,
+  type = "button",
+  disabled,
+  className,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white shadow-lg transition-opacity disabled:opacity-50",
+        className,
+      )}
+      style={{ background: GRADIENTS.primaryButton, boxShadow: "0 6px 18px rgba(0,0,0,0.28)" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** sexySecondaryButton port — brandSurface pill with a subtle stroke. */
+export function SecondaryButton({
+  children,
+  onClick,
+  disabled,
+  className,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex h-[54px] w-full items-center justify-center rounded-2xl text-[16px] font-medium text-white/90 disabled:opacity-50",
+        className,
+      )}
+      style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.12)" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** BigRowButton port — icon bubble + title/subtitle + chevron. */
+export function BigRowButton({
+  title,
+  subtitle,
+  icon,
+  bubbleColor,
+  iconColor,
+  onClick,
+  borderGradient,
+}: {
+  title: string;
+  subtitle: string;
+  icon: ReactNode;
+  bubbleColor: string;
+  iconColor: string;
+  onClick: () => void;
+  /** Optional 2-color gradient border (from premiumPalette(seed:)) — the poster
+   *  card on iOS tints its stroke per-idea instead of using one fixed color. */
+  borderGradient?: [string, string];
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[0.99]"
+      style={
+        borderGradient
+          ? {
+              background: BRAND.surface,
+              backgroundImage: `linear-gradient(${BRAND.surface}, ${BRAND.surface}), linear-gradient(135deg, ${borderGradient[0]}B3, ${borderGradient[1]}80)`,
+              backgroundOrigin: "border-box",
+              backgroundClip: "padding-box, border-box",
+              border: "1.5px solid transparent",
+              borderRadius: 18,
+            }
+          : { background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, borderRadius: 18 }
+      }
+    >
+      <div
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+        style={{ background: bubbleColor }}
+      >
+        <span style={{ color: iconColor }}>{icon}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold text-white">{title}</p>
+        <p className="truncate text-[12px] font-medium text-white/55">{subtitle}</p>
+      </div>
+      <span className="text-white/30">›</span>
+    </button>
+  );
+}
+
+/** homeStat port — icon + big number + label, used in the stats row. */
+export function HomeStat({ value, label, icon, accent }: { value: string | number; label: string; icon: ReactNode; accent: string }) {
+  return (
+    <Surface radius={16} className="flex flex-col items-center gap-1 py-3">
+      <span style={{ color: accent }}>{icon}</span>
+      <span className="text-lg font-semibold text-white">{value}</span>
+      <span className="text-[11px] font-medium text-white/55">{label}</span>
+    </Surface>
+  );
+}
+
+/** subScore port — a labeled score row with a tinted icon circle. */
+export function ScoreRow({ label, value, icon, accent }: { label: string; value: number; icon: ReactNode; accent: string }) {
+  return (
+    <div className="flex w-full items-center gap-2.5 rounded-xl bg-white/[0.04] px-3 py-2.5">
+      <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full" style={{ background: `${accent}29` }}>
+        <span style={{ color: accent }}>{icon}</span>
+      </div>
+      <span className="flex-1 text-[13.5px] font-semibold text-white/85">{label}</span>
+      <span className="text-[15px] font-semibold text-white">{value}</span>
+    </div>
+  );
+}
+
+/** Gradient-text title helper (Romiia wordmark / section headers). */
+export function GradientText({ children, gradient = GRADIENTS.title, className }: { children: ReactNode; gradient?: string; className?: string }) {
+  return (
+    <span
+      className={className}
+      style={{
+        background: gradient,
+        WebkitBackgroundClip: "text",
+        backgroundClip: "text",
+        color: "transparent",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** IdeaSnapshotCard port — a score ring (overall) beside 3 labeled gauge bars
+ *  (Demand/Profit/Feasibility), plus a "Why these scores?" row. */
+export function ScoreSnapshot({
+  demand,
+  profit,
+  feasibility,
+  onExplain,
+}: {
+  demand: number;
+  profit: number;
+  feasibility: number;
+  onExplain?: () => void;
+}) {
+  const overall = Math.round((demand + profit + feasibility) / 3);
+  const r = 33;
+  const c = 2 * Math.PI * r;
+  const dash = c * (overall / 100);
+  return (
+    <div
+      className="flex w-full flex-col gap-3 p-3.5"
+      style={{
+        background: "rgba(0,0,0,0.22)",
+        borderRadius: 22,
+        border: "1px solid rgba(255,255,255,0.10)",
+      }}
+    >
+      <div className="flex items-center gap-4">
+        <div className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center">
+          <svg width="74" height="74" viewBox="0 0 74 74" className="-rotate-90">
+            <circle cx="37" cy="37" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="8" />
+            <circle
+              cx="37" cy="37" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
+              strokeDasharray={`${dash} ${c}`}
+            />
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={BRAND.mauve} />
+                <stop offset="100%" stopColor={BRAND.lavender} />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div className="absolute flex flex-col items-center">
+            <span className="text-[22px] font-semibold text-white">{overall}</span>
+            <span className="text-[8.5px] font-semibold tracking-wider text-white/55">SCORE</span>
+          </div>
+        </div>
+        <div className="flex flex-1 flex-col gap-2.5">
+          <Gauge label="Demand" value={demand} colors={[BRAND.lavender, BRAND.mauve]} />
+          <Gauge label="Profit" value={profit} colors={[BRAND.cyan, BRAND.violet]} />
+          <Gauge label="Feasibility" value={feasibility} colors={[BRAND.green, BRAND.teal]} />
+        </div>
+      </div>
+      {onExplain && (
+        <button onClick={onExplain} className="flex items-center justify-center gap-1.5 pt-0.5 text-[12px] font-semibold" style={{ color: `${BRAND.lavender}EB` }}>
+          <span>✨</span>
+          <span>Why these scores?</span>
+          <span>›</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Gauge({ label, value, colors }: { label: string; value: number; colors: [string, string] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between">
+        <span className="text-[11.5px] font-semibold text-white/70">{label}</span>
+        <span className="text-[11.5px] font-semibold text-white/90">{value}</span>
+      </div>
+      <div className="h-[7px] w-full overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full" style={{ width: `${value}%`, background: `linear-gradient(90deg, ${colors[0]}, ${colors[1]})` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Pill tab bar — used by Strategy (Pitch/Moat/Next Move), Breakdown
+ *  (Idea/Monetize) and Validate (Reality/Demand/Cost). */
+export function PillTabBar<T extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: { id: T; label: string; icon?: ReactNode }[];
+  value: T;
+  onChange: (t: T) => void;
+}) {
+  return (
+    <div className="flex gap-1.5 rounded-full bg-black/30 p-1" style={{ border: "1px solid rgba(255,255,255,0.10)" }}>
+      {tabs.map((t) => {
+        const on = t.id === value;
+        return (
+          <button
+            key={t.id}
+            onClick={() => onChange(t.id)}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12.5px] font-semibold"
+            style={{
+              color: on ? "white" : "rgba(255,255,255,0.6)",
+              background: on ? GRADIENTS.titleAlt : "transparent",
+            }}
+          >
+            {t.icon}
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Sheet port — the app's bottom/modal sheet presentation. Solid dark panel,
+ *  rounded top corners, drag-indicator-style header with a gradient Done pill —
+ *  mirrors WheelPickerSheet / ChecklistSheet / RomiiaAgentSheet chrome. */
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  wide = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div
+        className={cn(
+          "relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] sm:m-4",
+          wide ? "sm:max-w-2xl" : "sm:max-w-md",
+        )}
+        style={{ background: BRAND.sheetBg, border: "1px solid rgba(255,255,255,0.08)" }}
+      >
+        <div className="flex items-center justify-between px-5 pb-3 pt-5">
+          <h2 className="text-[18px] font-semibold text-white">{title}</h2>
+          <button
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+            style={{ background: GRADIENTS.primaryButton }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 pb-6">{children}</div>
+      </div>
+    </div>
+  );
+}
