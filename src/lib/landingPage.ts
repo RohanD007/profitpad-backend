@@ -73,12 +73,52 @@ CONTENT RULES:
   pricing hint if genuinely relevant, one clear call to action, a minimal footer. Skip anything
   hollow rather than pad it out.
 
-CRAFT RULES:
-- Motion should be one deliberate, orchestrated moment (a load-in sequence and/or scroll-triggered
-  reveals via IntersectionObserver + CSS transitions) plus a couple of purposeful hover states —
-  not effects scattered everywhere. Less is often more; restraint reads as premium.
-- Match execution to the vision: if the direction is maximalist, commit to it fully; if minimal,
-  nail the spacing and detail instead of adding decoration.
+REQUIRED FEATURES — every page must ship with ALL FIVE of these, fully working, not sprinkled in
+half-heartedly. This is not optional polish, it is the baseline:
+
+1. TOP NAVIGATION. A fixed/sticky header: the idea's name/wordmark on the left, 3-5 links to the
+   page's own sections on the right (smooth-scroll to their anchors, e.g. #problem #features
+   #pricing #start). On narrow screens (below ~760px) collapse those links behind a hamburger
+   icon button that opens a full mobile menu with a real slide/fade transition, and closes again
+   on link click or a close (✕) tap. The header should visibly react once the page is scrolled
+   (e.g. gain a background blur/tint) so it stays legible over any content beneath it.
+
+2. A LIVING BACKGROUND. The page must feel alive, not flat — pick ONE strong technique and commit
+   to it: 2-4 large soft blurred gradient blobs that slowly drift/pulse via CSS @keyframes (long,
+   15-30s ease-in-out infinite alternate loops, transform + opacity only); or an animated gradient
+   mesh that shifts hue/position over time; or a subtle CSS/SVG particle or grid field with slow
+   motion. It should read as premium ambiance behind the content, never distract from it or hurt
+   text contrast.
+
+3. SCROLL-TRIGGERED REVEALS. Every major section below the hero fades and rises into view the
+   first time it enters the viewport (IntersectionObserver toggling a class that a CSS transition
+   responds to — e.g. translateY(24px)/opacity:0 to translateY(0)/opacity:1), staggered slightly
+   across a section's own children rather than revealing as one flat block.
+
+4. REAL HOVER / INTERACTION DETAIL. Buttons, nav links and cards respond to hover and focus with
+   more than a color swap — lift, shadow bloom, scale, gradient shift or border glow, backed by a
+   smooth transition (150-300ms, ease curves, not linear).
+
+5. REDUCED-MOTION SAFE. Under @media (prefers-reduced-motion: reduce), cut all of the above down
+   to instant/no motion — but the nav (including the hamburger) must stay fully functional.
+
+You may adapt patterns like these (write your own version, don't copy verbatim):
+  /* drifting blob */
+  @keyframes drift { 0%{transform:translate(0,0) scale(1)} 50%{transform:translate(4%,-6%) scale(1.08)} 100%{transform:translate(0,0) scale(1)} }
+  .blob { position:absolute; border-radius:50%; filter:blur(60px); opacity:.55; animation:drift 22s ease-in-out infinite; }
+
+  // scroll reveal
+  const io = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }); }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // hamburger
+  const btn = document.querySelector('.nav-toggle'), menu = document.querySelector('.nav-menu');
+  btn.addEventListener('click', () => { const open = menu.classList.toggle('is-open'); btn.setAttribute('aria-expanded', String(open)); });
+
+Beyond those five required features, still make the DESIGN itself (palette, type, layout, copy,
+signature element) specific to this idea's subject per the plan above — the goal is a page that
+is both genuinely impressive on first load AND unmistakably built for this idea, not a reskin of
+the same template with different words.
 
 Output ONLY the final HTML document — no markdown fences, no design-plan text, no commentary
 before or after. Just <!doctype html> through </html>.`;
@@ -108,7 +148,7 @@ placeholder copy.`;
     payload: {
       model: "openai/gpt-oss-120b",
       temperature: 0.85,
-      max_tokens: 6500,
+      max_tokens: 8000,
       messages: [
         { role: "system", content: systemPrompt() },
         { role: "user", content: user },
