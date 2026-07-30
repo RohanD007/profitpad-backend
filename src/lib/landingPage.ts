@@ -124,10 +124,42 @@ Output ONLY the final HTML document — no markdown fences, no design-plan text,
 before or after. Just <!doctype html> through </html>.`;
 }
 
+// Loosely nudges each generation toward a different layout/creative archetype
+// so regenerating the same idea — or generating many different ideas back to
+// back — doesn't converge on the same look every time. Offered as inspiration
+// only; the system prompt already tells the model to override this if the
+// idea's own subject calls for something else.
+const DIRECTIONS = [
+  "an editorial/magazine feel — bold pull-quotes, asymmetric grid, confident big type",
+  "a product-demo-forward feel — a mocked-up mini interface or preview front and center",
+  "a narrative scroll — one evolving scene/visual thread that develops as you scroll",
+  "a tactile, physical-world feel — organic shapes, soft depth, materials from the idea's own world",
+  "a sharp technical/utility feel — dense information, monospace accents, precise grid",
+  "a warm, human, story-led feel — big honest language, generous whitespace, a personal voice",
+  "a glass/depth feel — layered translucent panels over the living background, soft light",
+] as const;
+
+function pickDirection(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
+  return DIRECTIONS[Math.abs(h) % DIRECTIONS.length];
+}
+
 /** Generates a fresh landing page for `idea` via the shared ai-proxy pipeline
  *  (same "build" kind/metering bucket the iOS Build It flow uses), and caches
- *  it client-side. */
+ *  it client-side. Uses Claude (claude-sonnet-5) via the edge function's
+ *  streamed "anthropic" path — the model with real design/frontend taste —
+ *  instead of the small fast model the rest of the app's quick text
+ *  generations use; this is the one call in the app where visual/aesthetic
+ *  judgment actually matters. Falls back to Groq automatically server-side
+ *  if no Anthropic key is configured, so this never breaks even if that key
+ *  isn't set — it just won't be Claude-quality until it is. */
 export async function generateLandingPage(idea: IdeaContent, ideaId: string): Promise<string> {
+  // Re-rolls on every regenerate (Date.now()), not just per-idea, so hitting
+  // "Regenerate" actually gets you something different, not the same layout
+  // with reworded copy.
+  const direction = pickDirection(`${ideaId}:${Date.now()}`);
+
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
 Problem it solves: ${idea.problem}
@@ -139,16 +171,18 @@ Target platforms: ${idea.platforms.join(", ")}
 Audience/category tags: ${idea.tags.join(", ")}
 Single most important next step: ${idea.nextStep}
 
+One possible creative direction, as inspiration only — follow it, blend it, or override it
+entirely if this idea's own subject calls for something else: ${direction}.
+
 Design and write the complete HTML page now — grounded in the specifics above, not generic
 placeholder copy.`;
 
   const result = await callAIProxy({
-    provider: "groq",
+    provider: "anthropic",
+    model: "claude-sonnet-5",
     kind: "build",
     payload: {
-      model: "openai/gpt-oss-120b",
-      temperature: 0.85,
-      max_tokens: 8000,
+      max_tokens: 12000,
       messages: [
         { role: "system", content: systemPrompt() },
         { role: "user", content: user },
