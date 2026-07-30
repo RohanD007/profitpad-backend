@@ -90,10 +90,18 @@ half-heartedly. This is not optional polish, it is the baseline:
    motion. It should read as premium ambiance behind the content, never distract from it or hurt
    text contrast.
 
-3. SCROLL-TRIGGERED REVEALS. Every major section below the hero fades and rises into view the
-   first time it enters the viewport (IntersectionObserver toggling a class that a CSS transition
-   responds to — e.g. translateY(24px)/opacity:0 to translateY(0)/opacity:1), staggered slightly
-   across a section's own children rather than revealing as one flat block.
+3. SCROLL-TRIGGERED REVEALS — SAFELY. Every major section BELOW the hero fades and rises into
+   view the first time it enters the viewport (IntersectionObserver toggling a class that a CSS
+   transition responds to — e.g. translateY(24px)/opacity:0 to translateY(0)/opacity:1), staggered
+   slightly across a section's own children rather than revealing as one flat block.
+   CRITICAL SAFETY RULE: the hero and anything else visible on first load must NEVER depend on
+   JavaScript to become visible — give it its opacity/position final state by default (a CSS
+   load-in @keyframes animation with animation-fill-mode:both is fine, since that always ends at
+   full visibility even if something goes wrong). For the reveal script itself: wrap it in
+   try/catch, feature-detect IntersectionObserver, and if it's unsupported or anything throws,
+   immediately add the "revealed" class to every .reveal element so content is never stuck
+   invisible. A generated page that ends up blank or missing content because a script silently
+   failed is a failure — content must always be visible with or without JS.
 
 4. REAL HOVER / INTERACTION DETAIL. Buttons, nav links and cards respond to hover and focus with
    more than a color swap — lift, shadow bloom, scale, gradient shift or border glow, backed by a
@@ -193,6 +201,21 @@ placeholder copy.`;
   let html: string = result?.choices?.[0]?.message?.content ?? "";
   // Strip accidental markdown fences if the model adds them anyway.
   html = html.replace(/^```(?:html)?\n?/i, "").replace(/```$/i, "").trim();
+
+  // Sanity-check the shape before caching/showing it. A response that got
+  // cut off mid-document (hit the token cap, a stream error partway through,
+  // etc.) can silently produce a "successful" call whose HTML has no visible
+  // body content — that's how a generation can take a long time and then
+  // render as a blank page with no error anywhere. Fail loudly instead so
+  // the UI shows a real, retryable error.
+  const looksComplete =
+    /<body[\s>]/i.test(html) && /<\/html>\s*$/i.test(html) && html.length > 400;
+  if (!looksComplete) {
+    throw new Error(
+      "The generated page got cut off before it finished — hit Regenerate to try again.",
+    );
+  }
+
   setCached(ideaId, html);
   return html;
 }
