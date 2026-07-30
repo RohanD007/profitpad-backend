@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import { LiveBackground } from "@/components/LiveBackground";
 import { TabBar } from "@/components/TabBar";
 import { PrivacyGate } from "@/components/PrivacyGate";
+import { EncryptionUnlockGate } from "@/components/EncryptionUnlockGate";
 
 /** Web port of ContentView.swift's TabView + every tab's
  *  .safeAreaInset(edge: .bottom) { AIDisclaimerBar() } — LiveBackground,
@@ -27,6 +28,7 @@ export function AppShell({
       </div>
       <TabBar active={activeTab} />
       <PrivacyGate />
+      <EncryptionUnlockGate />
     </div>
   );
 }

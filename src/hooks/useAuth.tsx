@@ -2,14 +2,25 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { deriveKEK, newWrappedDEK, unwrapDEK, wrapDEK } from "@/lib/encryption";
+import { clearKey, loadKey, storeKey } from "@/lib/keyStore";
 
 interface AuthContextValue {
   user: User | null;
   session: Session | null;
   /** The account's decrypted Data Encryption Key for this browser session —
-   *  null until unlocked (right after sign in / sign up with the password). */
+   *  restored automatically from IndexedDB (see lib/keyStore.ts) on reload;
+   *  null only right after a session restore on a browser that has never
+   *  unlocked this account before. */
   dek: CryptoKey | null;
   loading: boolean;
+  /** True once the session is restored but the DEK couldn't be restored from
+   *  this browser's local key cache — the UI should prompt for the password
+   *  again (see components/EncryptionUnlockGate.tsx) rather than let features
+   *  that need `dek` silently no-op. */
+  needsUnlock: boolean;
+  /** Re-derives and unlocks the DEK from the password, without a full
+   *  sign-in round trip — used by EncryptionUnlockGate. */
+  unlockWithPassword: (password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -57,10 +68,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    let cancelled = false;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (cancelled) return;
       setSession(data.session);
       setUser(data.session?.user ?? null);
-      setLoading(false);
+      // Session survives a reload (Supabase persists it to localStorage) but
+      // the DEK never did — restore it from this browser's IndexedDB cache so
+      // "Save this idea" / History / everything else that needs `dek` doesn't
+      // silently no-op after every refresh. See lib/keyStore.ts.
+      if (data.session?.user) {
+        const cached = await loadKey(data.session.user.id);
+        if (!cancelled && cached) setDek(cached);
+      }
+      if (!cancelled) setLoading(false);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
@@ -69,7 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!newSession) setDek(null);
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string) => {
@@ -80,7 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setSession(data.session);
     setUser(data.user);
-    setDek(await unlockEncryption(data.user.id, password));
+    const key = await unlockEncryption(data.user.id, password);
+    setDek(key);
+    await storeKey(data.user.id, key);
   };
 
   const signIn = async (email: string, password: string) => {
@@ -88,13 +115,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     setSession(data.session);
     setUser(data.user);
-    setDek(await unlockEncryption(data.user.id, password));
+    const key = await unlockEncryption(data.user.id, password);
+    setDek(key);
+    await storeKey(data.user.id, key);
   };
 
   const signOut = async () => {
+    if (user) await clearKey(user.id);
     await supabase.auth.signOut();
     setDek(null);
   };
+
+  /** Re-derives the DEK from the password without a full sign-in — used when
+   *  the session came back on reload but this browser has no cached key
+   *  (new browser/device, or the cache was cleared). See needsUnlock below. */
+  const unlockWithPassword = async (password: string) => {
+    if (!user) throw new Error("Not signed in.");
+    const key = await unlockEncryption(user.id, password);
+    setDek(key);
+    await storeKey(user.id, key);
+  };
+
+  const needsUnlock = !loading && !!user && !dek;
 
   const sendResetCode = async (email: string) => {
     const clean = email.trim();
@@ -133,12 +175,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { dek: freshDek, wrapped } = await newWrappedDEK(kek);
       await supabase.from("user_keys").upsert({ user_id: user.id, wrapped_key: wrapped });
       setDek(freshDek);
+      await storeKey(user.id, freshDek);
     }
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, session, dek, loading, signUp, signIn, signOut, sendResetCode, verifyResetCode, completePasswordReset }}
+      value={{
+        user,
+        session,
+        dek,
+        loading,
+        needsUnlock,
+        unlockWithPassword,
+        signUp,
+        signIn,
+        signOut,
+        sendResetCode,
+        verifyResetCode,
+        completePasswordReset,
+      }}
     >
       {children}
     </AuthContext.Provider>
