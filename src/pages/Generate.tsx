@@ -101,7 +101,18 @@ export default function Generate() {
       recordActivity();
       navigate(`/app/idea/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save this idea.");
+      console.error("Save idea failed:", err);
+      // Supabase/PostgREST errors are plain objects, not Error instances —
+      // read `.message` off them directly so real diagnostics (e.g. "column
+      // style_seed does not exist") reach the screen instead of a useless
+      // generic string.
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "Couldn't save this idea.";
+      setError(message);
     } finally {
       setSaving(false);
     }
