@@ -49,6 +49,10 @@ Before writing any code, privately work out (do not print this plan, just use it
   boldness here; keep everything else disciplined around it.
 
 HARD RULES (never break these):
+- You have a limited output budget. Finishing a complete, valid document matters MORE than
+  elaborateness — if you're running low on room, simplify (fewer sections, simpler CSS, less
+  commentary) rather than risk leaving the document unfinished. NEVER stop before the closing
+  </html> tag. Write lean: no code comments, no extra whitespace, minified-ish but readable CSS.
 - ONE complete HTML document starting with <!doctype html> and ending with </html>.
 - ALL CSS and JS inline (a single <style> and <script> block). No external stylesheets, no CDN
   scripts, no @import, no <link> tags except a data: favicon if you want one. It must render
@@ -153,21 +157,24 @@ function pickDirection(seed: string): string {
   return DIRECTIONS[Math.abs(h) % DIRECTIONS.length];
 }
 
-/** Generates a fresh landing page for `idea` via the shared ai-proxy pipeline
- *  (same "build" kind/metering bucket the iOS Build It flow uses), and caches
- *  it client-side. Uses Claude (claude-sonnet-5) via the edge function's
- *  streamed "anthropic" path — the model with real design/frontend taste —
- *  instead of the small fast model the rest of the app's quick text
- *  generations use; this is the one call in the app where visual/aesthetic
- *  judgment actually matters. Falls back to Groq automatically server-side
- *  if no Anthropic key is configured, so this never breaks even if that key
- *  isn't set — it just won't be Claude-quality until it is. */
-export async function generateLandingPage(idea: IdeaContent, ideaId: string): Promise<string> {
-  // Re-rolls on every regenerate (Date.now()), not just per-idea, so hitting
-  // "Regenerate" actually gets you something different, not the same layout
-  // with reworded copy.
-  const direction = pickDirection(`${ideaId}:${Date.now()}`);
+function isComplete(html: string): boolean {
+  return /<body[\s>]/i.test(html) && /<\/html>\s*$/i.test(html) && html.length > 400;
+}
 
+/** Last-resort repair for a response that has real content but got cut off
+ *  before its closing tags (token cap, a stream hiccup, etc.) — naively
+ *  close out whatever's open so SOMETHING renders instead of a hard error.
+ *  Only used after two real generation attempts have already failed. */
+function forceClose(html: string): string {
+  let out = html;
+  if (!/<\/script>/i.test(out) && /<script(?![^>]*\/>)[^>]*>/i.test(out)) out += "\n</script>";
+  if (!/<\/style>/i.test(out) && /<style(?![^>]*\/>)[^>]*>/i.test(out)) out += "\n</style>";
+  if (!/<\/body>/i.test(out)) out += "\n</body>";
+  if (!/<\/html>/i.test(out)) out += "\n</html>";
+  return out;
+}
+
+async function requestLandingHTML(idea: IdeaContent, direction: string, strict: boolean): Promise<string> {
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
 Problem it solves: ${idea.problem}
@@ -180,7 +187,11 @@ Audience/category tags: ${idea.tags.join(", ")}
 Single most important next step: ${idea.nextStep}
 
 One possible creative direction, as inspiration only — follow it, blend it, or override it
-entirely if this idea's own subject calls for something else: ${direction}.
+entirely if this idea's own subject calls for something else: ${direction}.${
+    strict
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer sections, plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple page beats an elaborate unfinished one."
+      : ""
+  }
 
 Design and write the complete HTML page now — grounded in the specifics above, not generic
 placeholder copy.`;
@@ -190,7 +201,7 @@ placeholder copy.`;
     model: "claude-sonnet-5",
     kind: "build",
     payload: {
-      max_tokens: 12000,
+      max_tokens: 16000,
       messages: [
         { role: "system", content: systemPrompt() },
         { role: "user", content: user },
@@ -201,19 +212,41 @@ placeholder copy.`;
   let html: string = result?.choices?.[0]?.message?.content ?? "";
   // Strip accidental markdown fences if the model adds them anyway.
   html = html.replace(/^```(?:html)?\n?/i, "").replace(/```$/i, "").trim();
+  return html;
+}
 
-  // Sanity-check the shape before caching/showing it. A response that got
-  // cut off mid-document (hit the token cap, a stream error partway through,
-  // etc.) can silently produce a "successful" call whose HTML has no visible
-  // body content — that's how a generation can take a long time and then
-  // render as a blank page with no error anywhere. Fail loudly instead so
-  // the UI shows a real, retryable error.
-  const looksComplete =
-    /<body[\s>]/i.test(html) && /<\/html>\s*$/i.test(html) && html.length > 400;
-  if (!looksComplete) {
-    throw new Error(
-      "The generated page got cut off before it finished — hit Regenerate to try again.",
-    );
+/** Generates a fresh landing page for `idea` via the shared ai-proxy pipeline
+ *  (same "build" kind/metering bucket the iOS Build It flow uses), and caches
+ *  it client-side. Uses Claude (claude-sonnet-5) via the edge function's
+ *  streamed "anthropic" path — the model with real design/frontend taste —
+ *  instead of the small fast model the rest of the app's quick text
+ *  generations use; this is the one call in the app where visual/aesthetic
+ *  judgment actually matters. Falls back to Groq automatically server-side
+ *  if no Anthropic key is configured, so this never breaks even if that key
+ *  isn't set — it just won't be Claude-quality until it is.
+ *
+ *  Never dead-ends on the user: a cut-off response is retried once with a
+ *  "keep it simpler" instruction, and if that still comes back incomplete,
+ *  a best-effort repair closes out whatever markup exists rather than
+ *  showing an error — some content is always better than none. */
+export async function generateLandingPage(idea: IdeaContent, ideaId: string): Promise<string> {
+  // Re-rolls on every regenerate (Date.now()), not just per-idea, so hitting
+  // "Regenerate" actually gets you something different, not the same layout
+  // with reworded copy.
+  const direction = pickDirection(`${ideaId}:${Date.now()}`);
+
+  let html = await requestLandingHTML(idea, direction, false);
+  if (!isComplete(html)) {
+    html = await requestLandingHTML(idea, direction, true);
+  }
+  if (!isComplete(html)) {
+    if (html.length > 400 && /<body[\s>]/i.test(html)) {
+      html = forceClose(html);
+    } else {
+      throw new Error(
+        "The generated page got cut off before it finished — hit Regenerate to try again.",
+      );
+    }
   }
 
   setCached(ideaId, html);
