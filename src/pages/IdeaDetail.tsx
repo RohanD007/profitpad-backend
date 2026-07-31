@@ -5,10 +5,10 @@ import {
   Sparkles, ChevronRight, ChevronLeft, Layers, FileText, Zap, ShieldCheck,
   MessageCircle, Copy, Flag, Target, MessageSquare, Globe, Hammer,
   Megaphone, Users, DollarSign, Repeat2, Check, Circle, MapPin, ArrowUpRight,
-  Bookmark, Sparkle,
+  Bookmark, Sparkle, Heart,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { getIdea, updateIdea, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
+import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
 import { validateIdea, type ValidationResult } from "@/lib/validate";
 import { landingPageHTML, publishLandingPage } from "@/lib/landingPage";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LiveBackground } from "@/components/LiveBackground";
 import { AppShell } from "@/components/AppShell";
-import { PillTabBar, Sheet, Surface } from "@/components/Brand";
+import { PillTabBar, Sheet, Surface, ScoreSnapshot, BigRowButton, GradientText, FadeInStagger, FadeInItem } from "@/components/Brand";
 import { BRAND, GRADIENTS, STUDIO } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,7 @@ export default function IdeaDetail() {
   const [sheet, setSheet] = useState<SheetId>(null);
   const [committed, setCommitted] = useState(false);
   const [journeyDone, setJourneyDone] = useState(0);
+  const [favBusy, setFavBusy] = useState(false);
 
   useEffect(() => {
     if (!user || !dek || !id) return;
@@ -86,6 +87,20 @@ export default function IdeaDetail() {
     else { commitToBuild(idea.id); setCommitted(true); }
   };
 
+  const onToggleFavorite = async () => {
+    if (!idea || favBusy) return;
+    const next = !idea.isFavorite;
+    setIdea({ ...idea, isFavorite: next });
+    setFavBusy(true);
+    try {
+      await toggleFavorite(idea.id, next);
+    } catch {
+      setIdea((cur) => (cur ? { ...cur, isFavorite: !next } : cur));
+    } finally {
+      setFavBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="relative flex min-h-screen items-center justify-center text-white/50">
@@ -106,176 +121,138 @@ export default function IdeaDetail() {
 
   const brandTitle = displayTitle(idea.title);
   const tagline = displayTagline(idea);
-  const shortId = idea.id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
   return (
     <AppShell activeTab={null}>
-      {/* Subtle grid texture over the ORIGINAL LiveBackground (mounted by
-         AppShell, purple wash + drifting orbs, unchanged) — no opaque fill
-         here, so the app's real background shows through everywhere,
-         including the wide gutters on desktop; this just adds a faint
-         technical texture on top of it rather than replacing it. */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      <main className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-col gap-8 px-5 pb-16 pt-6 sm:px-8 lg:grid lg:grid-cols-[420px_1fr] lg:items-start lg:gap-10 lg:px-10 lg:pt-14">
+        {/* Header — a glass card matching the rest of the site (Landing's
+           hero demo, AuthScreen's login card) instead of a bespoke
+           "technical schematic" look, so this screen actually reads as part
+           of the same premium product rather than a different app. */}
         <div
-          className="absolute inset-0"
+          className="relative flex flex-col gap-5 rounded-[28px] p-6 lg:sticky lg:top-8"
           style={{
-            backgroundImage: `repeating-linear-gradient(0deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px), repeating-linear-gradient(90deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px)`,
-          }}
-        />
-      </div>
-
-      <main
-        className="container relative z-10 mx-auto flex max-w-lg flex-col gap-0 pb-16 pt-6 lg:max-w-6xl lg:grid lg:grid-cols-[400px_1fr] lg:items-start lg:gap-10 lg:pt-14"
-        style={{ fontFamily: STUDIO.fontDisplay }}
-      >
-        {/* Blueprint panel — same brand palette/background as the rest of the
-           app, but structured like a technical schematic (corner brackets,
-           monospace data readouts, a connected build path below) instead of
-           a plain glass card, since Romiia's job is turning a raw idea into
-           a proven, buildable plan. */}
-        <div
-          className="relative px-5 pb-5 pt-5 lg:sticky lg:top-10"
-          style={{
-            border: `1px solid ${STUDIO.line}`,
-            background: `linear-gradient(180deg, ${STUDIO.panel}, ${STUDIO.ink})`,
+            background: "rgba(255,255,255,0.05)",
+            backdropFilter: "blur(20px)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            boxShadow: "0 30px 60px rgba(0,0,0,0.45)",
           }}
         >
-          <CornerBrackets />
-
           <div className="flex items-center justify-between">
             <button
               onClick={() => navigate(-1)}
-              className="flex h-8 w-8 items-center justify-center"
-              style={{ border: `1px solid ${STUDIO.line}`, color: STUDIO.cyan }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
+              style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
             >
-              <ChevronLeft size={15} />
+              <ChevronLeft size={16} />
             </button>
-            <span
-              className="text-[10px] font-medium tracking-[0.22em]"
-              style={{ fontFamily: STUDIO.fontMono, color: `${STUDIO.cyan}99` }}
+            <motion.button
+              onClick={onToggleFavorite}
+              whileTap={{ scale: 0.9 }}
+              className="flex h-9 w-9 items-center justify-center rounded-full"
+              style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
             >
-              IDEA · #{shortId}
-            </span>
+              <Heart size={16} fill={idea.isFavorite ? BRAND.mauve : "none"} color={idea.isFavorite ? BRAND.mauve : "rgba(255,255,255,0.6)"} />
+            </motion.button>
           </div>
 
-          <h1
-            className="mt-4 text-[30px] font-semibold leading-[1.1] lg:text-[36px]"
-            style={{ color: STUDIO.text }}
-          >
-            {brandTitle}
-          </h1>
-          <p className="mt-1.5 text-[14px] leading-snug" style={{ color: STUDIO.textMuted, fontFamily: "inherit" }}>
-            {tagline}
-          </p>
-
-          <div className="mt-5 grid grid-cols-3 gap-2.5">
-            <Gauge label="DEMAND" value={idea.score} color={STUDIO.cyan} />
-            <Gauge label="PROFIT" value={idea.monetizationPotential} color={STUDIO.coral} />
-            <Gauge label="FEASIBLE" value={idea.potential} color={STUDIO.green} />
+          <div>
+            <h1 className="text-[30px] font-semibold leading-[1.12] text-white lg:text-[34px]" style={{ fontFamily: STUDIO.fontDisplay }}>
+              {brandTitle}
+            </h1>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-white/60">{tagline}</p>
           </div>
+
+          <ScoreSnapshot demand={idea.score} profit={idea.monetizationPotential} feasibility={idea.potential} />
         </div>
 
         {/* Right column on desktop (a single grid cell, so the sticky panel
            at left actually gets a partner column instead of every child
            becoming its own grid cell) — stacks normally below lg. */}
-        <div className="mt-7 flex flex-col lg:mt-0">
-        {/* Build path — a literal connected line down the page, since the
-           product's whole premise is a concrete path from idea to proof. */}
-        <div className="relative flex flex-col gap-3 pl-8 lg:pl-9">
-          <div
-            className="absolute left-[11px] top-2 bottom-2 w-px"
-            style={{ background: `linear-gradient(${STUDIO.cyan}66, ${STUDIO.cyan}0D)` }}
-          />
-
-          <PathRow
-            icon={committed ? <Check size={15} /> : <Flag size={14} />}
-            title={committed ? "You're building this" : "Build this one"}
-            subtitle={committed ? "It's your focus on Home — tap to stop" : "Make it your daily focus on Home"}
-            accent={STUDIO.coral}
-            active={committed}
-            onClick={toggleCommit}
-          />
-
-          <PathRow
-            icon={<Sparkles size={15} />}
-            title="Landing Page & Build Kit"
-            subtitle="Preview your page and build your MVP"
-            accent={STUDIO.cyan}
-            onClick={() => setSheet("build")}
-          />
-
-          <PathRow
-            icon={<Flag size={14} />}
-            title="Build journey"
-            subtitle={`${journeyDone} of ${MILESTONES.length} steps proven`}
-            accent={STUDIO.green}
-            onClick={() => setSheet("journey")}
-            trailing={
-              <span className="flex flex-col items-end gap-1">
-                <span className="text-[12px] font-semibold" style={{ color: STUDIO.text, fontFamily: STUDIO.fontMono }}>
-                  {journeyDone}/{MILESTONES.length}
-                </span>
-                <span className="h-[3px] w-14 overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
-                  <span
-                    className="block h-full"
-                    style={{ width: `${Math.max(6, (journeyDone / MILESTONES.length) * 100)}%`, background: STUDIO.green }}
-                  />
-                </span>
-              </span>
-            }
-          />
-
-          <PathRow
-            icon={<Zap size={15} />}
-            title="Romiia Agent"
-            subtitle="Publish, verify progress & plan your next move"
-            accent={STUDIO.cyan}
-            onClick={() => setSheet("agent")}
-          />
-
-          <div className="relative">
-            <span
-              className="absolute -left-[21px] top-[19px] h-[9px] w-[9px] rotate-45 border"
-              style={{ borderColor: STUDIO.cyan, background: STUDIO.ink }}
+        <FadeInStagger className="flex flex-col gap-3">
+          <FadeInItem>
+            <BigRowButton
+              icon={committed ? <Check size={18} /> : <Flag size={16} />}
+              title={committed ? "You're building this" : "Build this one"}
+              subtitle={committed ? "It's your focus on Home — tap to stop" : "Make it your daily focus on Home"}
+              bubbleColor={`${BRAND.orange}22`}
+              iconColor={BRAND.orange}
+              onClick={toggleCommit}
             />
+          </FadeInItem>
+
+          <FadeInItem>
+            <BigRowButton
+              icon={<Sparkles size={16} />}
+              title="Landing Page & Build Kit"
+              subtitle="Preview your page and build your MVP"
+              bubbleColor={`${BRAND.cyan}22`}
+              iconColor={BRAND.cyan}
+              onClick={() => setSheet("build")}
+            />
+          </FadeInItem>
+
+          <FadeInItem>
+            <BigRowButton
+              icon={<Flag size={16} />}
+              title="Build journey"
+              subtitle={`${journeyDone} of ${MILESTONES.length} steps proven`}
+              bubbleColor={`${BRAND.green}22`}
+              iconColor={BRAND.green}
+              onClick={() => setSheet("journey")}
+            />
+          </FadeInItem>
+
+          <FadeInItem>
+            <BigRowButton
+              icon={<Zap size={16} />}
+              title="Romiia Agent"
+              subtitle="Publish, verify progress & plan your next move"
+              bubbleColor={`${BRAND.blue}22`}
+              iconColor={BRAND.blue}
+              onClick={() => setSheet("agent")}
+            />
+          </FadeInItem>
+
+          <FadeInItem>
             <ValidateCard idea={idea} />
-          </div>
+          </FadeInItem>
 
-          <PathRow
-            icon={<Layers size={15} />}
-            title="Strategy"
-            subtitle="Pitch, moat & next move"
-            accent={STUDIO.cyan}
-            onClick={() => setSheet("strategy")}
-          />
+          <FadeInItem>
+            <BigRowButton
+              icon={<Layers size={16} />}
+              title="Strategy"
+              subtitle="Pitch, moat & next move"
+              bubbleColor={`${BRAND.violet}22`}
+              iconColor={BRAND.violet}
+              onClick={() => setSheet("strategy")}
+            />
+          </FadeInItem>
 
-          <PathRow
-            icon={<FileText size={15} />}
-            title="Breakdown"
-            subtitle="Description & monetization"
-            accent={STUDIO.green}
-            onClick={() => setSheet("breakdown")}
-          />
-        </div>
+          <FadeInItem>
+            <BigRowButton
+              icon={<FileText size={16} />}
+              title="Breakdown"
+              subtitle="Description & monetization"
+              bubbleColor={`${BRAND.mauve}22`}
+              iconColor={BRAND.mauve}
+              onClick={() => setSheet("breakdown")}
+            />
+          </FadeInItem>
 
-        <div className="h-6" />
-
-        {/* Chat — a console/terminal panel rather than a rounded pill, so it
-           reads as "open a channel" instead of just another list row. */}
-        <button
-          onClick={() => setSheet("chat")}
-          className="flex h-[54px] w-full items-center justify-center gap-2.5 text-[15px] font-semibold"
-          style={{
-            fontFamily: STUDIO.fontMono,
-            color: STUDIO.text,
-            border: `1px solid ${STUDIO.line}`,
-            background: STUDIO.panelSoft,
-          }}
-        >
-          <MessageCircle size={15} style={{ color: STUDIO.cyan }} />
-          <span style={{ color: STUDIO.cyan }}>&gt;</span> chat with this idea
-        </button>
-        </div>
+          <FadeInItem className="pt-2">
+            <motion.button
+              onClick={() => setSheet("chat")}
+              whileHover={{ scale: 1.008 }}
+              whileTap={{ scale: 0.99 }}
+              className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl text-[15px] font-semibold text-white"
+              style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+            >
+              <MessageCircle size={16} style={{ color: BRAND.lavender }} />
+              Chat with this idea
+            </motion.button>
+          </FadeInItem>
+        </FadeInStagger>
       </main>
 
       <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} />
@@ -285,118 +262,6 @@ export default function IdeaDetail() {
       <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} />
       <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} onPatch={applyPatch} />
     </AppShell>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Blueprint building blocks — signature look for this screen (see STUDIO in
-// lib/theme.ts for the rationale). Small, self-contained, reused across the
-// header and the build path below.
-// ---------------------------------------------------------------------------
-
-function CornerBrackets() {
-  const arm = "14px";
-  const base: React.CSSProperties = { position: "absolute", width: arm, height: arm, borderColor: STUDIO.cyan, opacity: 0.6 };
-  return (
-    <>
-      <span style={{ ...base, top: -1, left: -1, borderTop: "1.5px solid", borderLeft: "1.5px solid" }} />
-      <span style={{ ...base, top: -1, right: -1, borderTop: "1.5px solid", borderRight: "1.5px solid" }} />
-      <span style={{ ...base, bottom: -1, left: -1, borderBottom: "1.5px solid", borderLeft: "1.5px solid" }} />
-      <span style={{ ...base, bottom: -1, right: -1, borderBottom: "1.5px solid", borderRight: "1.5px solid" }} />
-    </>
-  );
-}
-
-/** A technical readout instead of a stacked progress bar — counts up on
- *  mount so the numbers feel measured rather than just printed. */
-function Gauge({ label, value, color }: { label: string; value: number; color: string }) {
-  const [display, setDisplay] = useState(0);
-
-  useEffect(() => {
-    let raf = 0;
-    const start = performance.now();
-    const duration = 650;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setDisplay(Math.round(value * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-
-  const ticks = 10;
-  const filled = Math.round((value / 100) * ticks);
-
-  return (
-    <div className="flex flex-col gap-2 px-2.5 py-2.5" style={{ border: `1px solid ${STUDIO.line}`, background: STUDIO.lineFaint }}>
-      <span className="text-[9px] font-medium tracking-[0.16em]" style={{ fontFamily: STUDIO.fontMono, color: STUDIO.textFaint }}>
-        {label}
-      </span>
-      <span className="text-[24px] font-semibold leading-none" style={{ color: STUDIO.text }}>{display}</span>
-      <div className="flex gap-[3px]">
-        {Array.from({ length: ticks }).map((_, i) => (
-          <span key={i} className="h-[4px] flex-1" style={{ background: i < filled ? color : "rgba(255,255,255,0.08)" }} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** One node on the build path — a diamond marker on the connecting line plus
- *  a squared-off panel row (deliberately not a rounded pill, to keep the
- *  technical/blueprint read consistent with the header). */
-// Hovering any row slides a soft highlight from wherever it last was into
-// this one — one shared motion element (layoutId) handing off between rows,
-// same technique as PillTabBar and TabBar's active-pill, applied to hover
-// instead of selection here (the "Animated Card Background" case from
-// motion-primitives.com/docs/animated-background).
-function PathRow({
-  icon, title, subtitle, accent, trailing, onClick, active,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  subtitle: string;
-  accent: string;
-  trailing?: React.ReactNode;
-  onClick: () => void;
-  active?: boolean;
-}) {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <div className="relative">
-      <span
-        className="absolute -left-[21px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rotate-45 border"
-        style={{ borderColor: accent, background: STUDIO.ink }}
-      />
-      <button
-        onClick={onClick}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={() => setHovered(true)}
-        onBlur={() => setHovered(false)}
-        className="relative flex w-full items-center gap-3 overflow-hidden px-3.5 py-3 text-left"
-        style={{ border: `1px solid ${active ? accent : STUDIO.line}`, background: active ? `${accent}14` : STUDIO.panelSoft }}
-      >
-        {hovered && !active && (
-          <motion.span
-            layoutId="path-row-hover"
-            className="absolute inset-0"
-            style={{ background: `${accent}12` }}
-            transition={{ type: "spring", stiffness: 500, damping: 36 }}
-          />
-        )}
-        <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center" style={{ border: `1px solid ${accent}55`, color: accent }}>
-          {icon}
-        </span>
-        <span className="relative z-10 min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-semibold" style={{ color: STUDIO.text }}>{title}</span>
-          <span className="block truncate text-[11.5px]" style={{ color: STUDIO.textMuted, fontFamily: "system-ui, sans-serif" }}>{subtitle}</span>
-        </span>
-        <span className="relative z-10">{trailing ?? <ChevronRight size={13} style={{ color: STUDIO.textFaint }} />}</span>
-      </button>
-    </div>
   );
 }
 
@@ -411,18 +276,24 @@ function displayTitle(title: string): string {
   return title;
 }
 
+// Real taglines/descriptions are shown in full (wrapped, line-clamped in the
+// markup) instead of hard-truncated to N words — an earlier version sliced
+// every tagline down to 6 words regardless of length, which chopped normal
+// sentences off mid-clause ("...a web tool that lets"). Only the last-resort
+// fallback (raw idea description, which can run to a full paragraph) still
+// gets shortened, and now ends with an ellipsis instead of a silent cut.
 function displayTagline(idea: IdeaContent): string {
   const m = idea.title.match(/[:—–|]/);
   if (m && m.index !== undefined) {
     const after = idea.title.slice(m.index + 1).trim();
-    if (after) return capWords(after);
+    if (after) return after;
   }
   const cleaned = idea.tagline.trim();
-  if (cleaned) return capWords(cleaned);
-  return capWords(idea.ideaDescription.split(/\n/)[0] || "High-signal idea, instantly.");
-}
-function capWords(s: string, max = 6): string {
-  return s.split(" ").slice(0, max).join(" ").replace(/[ ,.;:—–-]+$/, "");
+  if (cleaned) return cleaned;
+  const firstLine = idea.ideaDescription.split(/\n/)[0]?.trim();
+  if (!firstLine) return "High-signal idea, instantly.";
+  const words = firstLine.split(" ");
+  return words.length > 18 ? `${words.slice(0, 18).join(" ")}…` : firstLine;
 }
 
 // ---------------------------------------------------------------------------
