@@ -37,6 +37,22 @@ export default function History() {
 
   useEffect(reload, [user, dek]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Ideas are fetched once on mount, not pushed live — so if this tab was
+  // already open before an idea was generated/edited on another device (or
+  // the iOS app), it would otherwise keep showing stale data indefinitely.
+  // Re-pull whenever the tab regains focus or comes back from the
+  // background, same idea as pull-to-refresh.
+  useEffect(() => {
+    const onFocus = () => reload();
+    const onVisible = () => { if (document.visibilityState === "visible") reload(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, dek]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const filtered = (ideas ?? [])
     .filter((i) => (sort === "favorites" ? i.isFavorite : true))
     .filter((i) => {

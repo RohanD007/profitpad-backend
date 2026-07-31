@@ -63,6 +63,23 @@ export default function Dashboard() {
     fetchFounderProfile(user.id).then((p) => setName(p?.name?.split(" ")[0] ?? ""));
   }, [user, dek]);
 
+  // Ideas are fetched once on mount, not pushed live — so if Home was already
+  // open before an idea was generated/edited elsewhere (another tab, the iOS
+  // app), it would otherwise keep showing stale data indefinitely. Re-pull
+  // whenever this tab regains focus or comes back from the background.
+  useEffect(() => {
+    if (!user || !dek) return;
+    const reload = () => loadIdeas(user.id, dek).then(setIdeas).catch(() => {});
+    const onFocus = () => reload();
+    const onVisible = () => { if (document.visibilityState === "visible") reload(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, dek]);
+
   // Home shows the ACTUALLY committed idea ("Build this one" on the idea
   // page), matching LandingView.swift's ideaStore.committedIdea — not just
   // whichever idea happens to be first. If nothing's committed yet, Home
