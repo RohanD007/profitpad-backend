@@ -27,7 +27,12 @@ export default function Profile() {
   return (
     <AppShell activeTab="profile">
       <main ref={mainRef} className="container relative z-10 max-w-lg pt-6 text-center">
-        <span className="profile-reveal mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Your account</span>
+        <div className="profile-reveal mb-1.5 flex items-center justify-center gap-1.5">
+          <img src="/assets/romiia-logo.png" alt="" className="h-[16px] w-[16px] rounded-[5px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.14)" }} />
+          <span className="text-[12px] font-bold tracking-wide" style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+            Romiia
+          </span>
+        </div>
         <h1 className="profile-reveal mb-6 text-[30px] font-semibold tracking-tight">
           <GradientText gradient={GRADIENTS.titleAlt}>Profile</GradientText>
         </h1>

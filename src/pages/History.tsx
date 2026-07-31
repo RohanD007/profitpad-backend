@@ -72,7 +72,12 @@ export default function History() {
       <main ref={mainRef} className="container relative z-10 max-w-2xl pt-6">
         <div className="hist-header-reveal mb-3 flex items-start justify-between">
           <div className="flex flex-col gap-1">
-            <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Your ventures</span>
+            <div className="flex items-center gap-1.5">
+              <img src="/assets/romiia-logo.png" alt="" className="h-[16px] w-[16px] rounded-[5px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.14)" }} />
+              <span className="text-[12px] font-bold tracking-wide" style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+                Romiia
+              </span>
+            </div>
             <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
               <GradientText gradient={GRADIENTS.titleAlt}>History</GradientText>
             </h1>

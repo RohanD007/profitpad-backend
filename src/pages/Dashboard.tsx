@@ -9,7 +9,7 @@ import { fetchFounderProfile } from "@/lib/founderProfile";
 import { completedCount, MILESTONES } from "@/lib/buildJourney";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { Surface, PrimaryButton, GradientText, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { Surface, PrimaryButton, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
 // FadeInStagger/FadeInItem (framer-motion) replaced by useEntranceStagger
 // (GSAP) above, matching the rest of this revamp.
 import { ActivityCalendarSheet } from "@/components/ActivityCalendarSheet";
@@ -77,9 +77,14 @@ export default function Dashboard() {
       <main ref={mainRef} className="container relative z-10 flex max-w-xl flex-col gap-5 pb-40 pt-6">
         <div className="dash-reveal flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5 text-left">
-            <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Control center</span>
-            <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
-              <GradientText>{greeting(name)}</GradientText>
+            <div className="flex items-center gap-1.5">
+              <img src="/assets/romiia-logo.png" alt="" className="h-[18px] w-[18px] rounded-[6px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.14)" }} />
+              <span className="text-[13px] font-bold tracking-wide" style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+                Romiia
+              </span>
+            </div>
+            <h1 className="text-[30px] font-semibold leading-tight tracking-tight text-white">
+              {greeting(name)}
             </h1>
           </div>
           <button
