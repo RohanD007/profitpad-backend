@@ -3,6 +3,15 @@
 // "PROOF-BASED momentum. A milestone isn't done because you tapped a box —
 // it's done because you supplied a real artifact: a live link (which the app
 // actually fetches to confirm it exists), a number, or a written record."
+//
+// Proofs read/write localStorage instantly (unchanged API — see loadProofs/
+// setProof below) but every write also pushes the full per-idea proof map to
+// the account's `profiles.build_journey` column, and pullJourney() merges
+// that column back on sign-in — so progress logged on one device shows up on
+// every other device signed into the same account instead of resetting to
+// 0-of-8 on a new browser.
+import { supabase } from "./supabaseClient";
+import { getSyncUserId } from "./syncContext";
 
 export type ProofKind = "text" | "link" | "number";
 
@@ -118,6 +127,65 @@ export function setProof(ideaId: string, milestoneId: string, value: string, ver
     proofs[milestoneId] = { value, verified, date: new Date().toISOString() };
   }
   saveProofs(ideaId, proofs);
+  pushJourney();
+}
+
+function allLocalJourneys(): Record<string, ProofMap> {
+  const out: Record<string, ProofMap> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith("romiia_journey_")) continue;
+    try {
+      out[k.slice("romiia_journey_".length)] = JSON.parse(localStorage.getItem(k) || "{}") as ProofMap;
+    } catch {
+      // skip a corrupt entry rather than fail the whole sync
+    }
+  }
+  return out;
+}
+
+function pushJourney(): void {
+  const userId = getSyncUserId();
+  if (!userId) return;
+  supabase
+    .from("profiles")
+    .update({ build_journey: JSON.stringify(allLocalJourneys()) })
+    .eq("id", userId)
+    .then(({ error }) => {
+      if (error) console.error("[buildJourney] Couldn't sync your progress to your account:", error);
+    });
+}
+
+/** Pulls every idea's proof map from the account into this browser's local
+ *  cache. Called once after sign-in / session restore. Merges rather than
+ *  overwrites: for each milestone, whichever proof has the newer `date` wins
+ *  — so two devices that both logged progress before ever syncing don't
+ *  clobber each other's proof. */
+export async function pullJourney(userId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("build_journey")
+    .eq("id", userId)
+    .maybeSingle<{ build_journey: string | null }>();
+  if (error || !data?.build_journey) return;
+
+  let remote: Record<string, ProofMap>;
+  try {
+    remote = JSON.parse(data.build_journey) as Record<string, ProofMap>;
+  } catch {
+    return; // corrupt/legacy blob — leave local state alone
+  }
+
+  for (const [ideaId, remoteProofs] of Object.entries(remote)) {
+    const merged = loadProofs(ideaId);
+    for (const [milestoneId, proof] of Object.entries(remoteProofs)) {
+      const existing = merged[milestoneId];
+      if (!existing || new Date(proof.date) > new Date(existing.date)) {
+        merged[milestoneId] = proof;
+      }
+    }
+    saveProofs(ideaId, merged);
+  }
 }
 
 export function hasValidProof(ideaId: string, milestoneId: string): boolean {

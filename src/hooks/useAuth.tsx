@@ -3,6 +3,18 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { deriveKEK, newWrappedDEK, unwrapDEK, wrapDEK } from "@/lib/encryption";
 import { clearKey, loadKey, storeKey } from "@/lib/keyStore";
+import { setSyncUserId } from "@/lib/syncContext";
+import { pullCommitted } from "@/lib/commit";
+import { pullJourney } from "@/lib/buildJourney";
+
+/** Pulls cross-device state (committed idea, build journey progress) down
+ *  into this browser's local cache and points the sync modules at this
+ *  account for future writes. Errors are non-fatal — worst case, this
+ *  browser just keeps whatever it already had locally. */
+async function syncFromAccount(userId: string): Promise<void> {
+  setSyncUserId(userId);
+  await Promise.all([pullCommitted(userId), pullJourney(userId)]);
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -81,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.session?.user) {
         const cached = await loadKey(data.session.user.id);
         if (!cancelled && cached) setDek(cached);
+        await syncFromAccount(data.session.user.id).catch(() => {});
       }
       if (!cancelled) setLoading(false);
     });
@@ -108,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const key = await unlockEncryption(data.user.id, password);
     setDek(key);
     await storeKey(data.user.id, key);
+    await syncFromAccount(data.user.id).catch(() => {});
   };
 
   const signIn = async (email: string, password: string) => {
@@ -118,12 +132,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const key = await unlockEncryption(data.user.id, password);
     setDek(key);
     await storeKey(data.user.id, key);
+    // Pull the committed idea + build journey progress from the account
+    // BEFORE this resolves, so by the time the caller navigates to Home it
+    // already reflects any progress made on another device — no flash of an
+    // empty "pick one to build" state that then pops in.
+    await syncFromAccount(data.user.id).catch(() => {});
   };
 
   const signOut = async () => {
     if (user) await clearKey(user.id);
     await supabase.auth.signOut();
     setDek(null);
+    setSyncUserId(null);
   };
 
   /** Re-derives the DEK from the password without a full sign-in — used when
