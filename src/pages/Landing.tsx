@@ -1,95 +1,299 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { motion } from "framer-motion";
+import { Lightbulb, ShieldCheck, Hammer, Sparkles, Globe2, MessageCircle, ArrowRight } from "lucide-react";
 import { LiveBackground } from "@/components/LiveBackground";
+import { GradientText, ScoreSnapshot, PrimaryButton, SecondaryButton, FadeInStagger, FadeInItem } from "@/components/Brand";
+import { BRAND, STUDIO, GRADIENTS } from "@/lib/theme";
 
-const STEPS = [
+// ---------------------------------------------------------------------------
+// Signature element: the hero doesn't illustrate the product, it performs it.
+// A cycling set of real-shaped ideas run through the exact ScoreSnapshot
+// component the product itself uses — so "describe an idea, get a real
+// score" is dramatized directly instead of described in a bullet point.
+// ---------------------------------------------------------------------------
+const DEMO_IDEAS = [
   {
-    title: "Idea",
-    body: "Tell Romiia a problem you've noticed and your personal edge. It generates one specific, scored business idea — not generic filler.",
+    title: "Bookkeeping copilot for solo landlords",
+    tagline: "Auto-sorts rent, repairs and mortgage interest onto Schedule E.",
+    demand: 82,
+    profit: 74,
+    feasibility: 88,
   },
   {
-    title: "Validate",
-    body: "See real demand, profit and feasibility scores, then run a concrete test before you build anything.",
+    title: "Shift-swap marketplace for nurses",
+    tagline: "Matches credentials automatically so swaps clear compliance.",
+    demand: 76,
+    profit: 68,
+    feasibility: 71,
   },
   {
-    title: "Build",
-    body: "Turn the validated idea into a real build plan, with milestones that only get marked done when there's actual proof.",
+    title: "Reorder forecasting for coffee roasters",
+    tagline: "Predicts green bean reorder points from roast batch history.",
+    demand: 69,
+    profit: 79,
+    feasibility: 83,
   },
 ];
 
+function HeroScoreDemo() {
+  const [i, setI] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setI((n) => (n + 1) % DEMO_IDEAS.length), 4200);
+    return () => clearInterval(id);
+  }, []);
+
+  const idea = DEMO_IDEAS[i];
+
+  return (
+    <div
+      className="relative w-full max-w-[420px] rounded-[28px] p-5"
+      style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 60px rgba(0,0,0,0.45)" }}
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <span
+          className="text-[10.5px] font-semibold tracking-[0.16em]"
+          style={{ fontFamily: STUDIO.fontMono, color: "rgba(255,255,255,0.45)" }}
+        >
+          YOUR IDEA, SCORED
+        </span>
+        <span className="flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: BRAND.green }}>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: BRAND.green }} />
+          LIVE
+        </span>
+      </div>
+
+      <motion.div key={idea.title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+        <p className="mb-1 text-[17px] font-semibold leading-snug text-white">{idea.title}</p>
+        <p className="mb-4 text-[13px] text-white/55">{idea.tagline}</p>
+      </motion.div>
+
+      <ScoreSnapshot demand={idea.demand} profit={idea.profit} feasibility={idea.feasibility} />
+
+      <div className="mt-3 flex justify-center gap-1.5">
+        {DEMO_IDEAS.map((d, idx) => (
+          <span
+            key={d.title}
+            className="h-1 rounded-full transition-all duration-300"
+            style={{ width: idx === i ? 18 : 6, background: idx === i ? BRAND.lavender : "rgba(255,255,255,0.18)" }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Steps — a real ordered sequence (idea → validate → build), so a numbered,
+// connected path encodes something true rather than decorating the section.
+// ---------------------------------------------------------------------------
+const STEPS = [
+  {
+    icon: <Lightbulb size={16} />,
+    title: "Describe the idea",
+    body: "Tell Romiia the problem you've noticed and the edge you have on it. It generates one specific, buildable idea — not a list of generic filler.",
+  },
+  {
+    icon: <ShieldCheck size={16} />,
+    title: "See if it holds up",
+    body: "Get demand, profit and feasibility scores, then run a concrete reality check before you spend a weekend building the wrong thing.",
+  },
+  {
+    icon: <Hammer size={16} />,
+    title: "Build with proof",
+    body: "Work through a milestone ladder that only checks off with real proof — a live landing page, a real signup, a real conversation — not a checkbox you ticked yourself.",
+  },
+];
+
+const FEATURES = [
+  {
+    icon: <ShieldCheck size={17} />,
+    title: "End-to-end encrypted",
+    body: "Every idea is encrypted with a key only your account holds. Romiia's own servers can't read them.",
+    accent: BRAND.green,
+  },
+  {
+    icon: <Globe2 size={17} />,
+    title: "Same account, any device",
+    body: "Sign in with the account you use on iOS. Ideas, scores and build progress sync everywhere instantly.",
+    accent: BRAND.cyan,
+  },
+  {
+    icon: <MessageCircle size={17} />,
+    title: "An AI cofounder, not a form",
+    body: "Chat with your idea directly — ask it to pressure-test the pitch, sharpen the monetization, or plan your next move.",
+    accent: BRAND.lavender,
+  },
+  {
+    icon: <Sparkles size={17} />,
+    title: "A landing page in minutes",
+    body: "Generate a real, one-of-a-kind landing page for your idea and publish it the same day you validate it.",
+    accent: BRAND.mauve,
+  },
+];
+
+function StepPath() {
+  return (
+    <div className="relative mx-auto flex max-w-xl flex-col gap-8 pl-9 sm:pl-10">
+      <div className="absolute bottom-3 left-[13px] top-3 w-px sm:left-[15px]" style={{ background: `linear-gradient(180deg, ${BRAND.lavender}55, ${BRAND.mauve}22)` }} />
+      {STEPS.map((step, idx) => (
+        <FadeInItem key={step.title} className="relative">
+          <span
+            className="absolute -left-9 top-1 flex h-7 w-7 items-center justify-center rounded-full sm:-left-10"
+            style={{ background: BRAND.surface, border: `1.5px solid ${BRAND.lavender}88`, color: BRAND.lavender }}
+          >
+            {step.icon}
+          </span>
+          <span
+            className="mb-1 block text-[10.5px] font-semibold tracking-[0.16em] text-white/35"
+            style={{ fontFamily: STUDIO.fontMono }}
+          >
+            STEP 0{idx + 1}
+          </span>
+          <h3 className="mb-1.5 text-[19px] font-semibold text-white">{step.title}</h3>
+          <p className="max-w-md text-[14px] leading-relaxed text-white/55">{step.body}</p>
+        </FadeInItem>
+      ))}
+    </div>
+  );
+}
+
 export default function Landing() {
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen overflow-x-hidden">
       <LiveBackground />
-      <header className="container relative z-10 flex items-center justify-between py-6">
-        <span className="text-xl font-semibold tracking-tight">Romiia</span>
-        <nav className="flex items-center gap-3">
-          <Link to="/signin">
-            <Button variant="ghost" size="sm">
+
+      <header className="sticky top-0 z-20 border-b border-white/[0.06]" style={{ background: "rgba(6,1,13,0.55)", backdropFilter: "blur(16px)" }}>
+        <div className="container flex items-center justify-between py-4">
+          <span className="text-xl font-semibold tracking-tight text-white" style={{ fontFamily: STUDIO.fontDisplay }}>
+            Romiia
+          </span>
+          <nav className="flex items-center gap-2">
+            <Link to="/signin" className="rounded-full px-4 py-2 text-[14px] font-medium text-white/70 transition-colors hover:text-white">
               Log in
-            </Button>
-          </Link>
-          <Link to="/signup">
-            <Button size="sm">Get started</Button>
-          </Link>
-        </nav>
+            </Link>
+            <Link to="/signup" className="rounded-full px-4 py-2 text-[14px] font-semibold text-white" style={{ background: GRADIENTS.primaryButton }}>
+              Get started
+            </Link>
+          </nav>
+        </div>
       </header>
 
       <main>
-        <section className="container flex flex-col items-center gap-8 py-20 text-center">
-          <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
-            Turn your idea into a <span className="text-gradient">real business</span>
-          </h1>
-          <p className="max-w-xl text-lg text-muted-foreground">
-            Romiia scores your idea, helps you validate it with real people, and walks you through
-            building it — with proof at every step, not just checkboxes.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link to="/signup">
-              <Button size="lg">Start building — it's free</Button>
-            </Link>
-            <Link to="/signin">
-              <Button variant="outline" size="lg">
-                I already have an account
-              </Button>
-            </Link>
+        {/* Hero */}
+        <section className="container grid gap-14 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-10">
+          <div className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
+            <span
+              className="rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-white/60"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", fontFamily: STUDIO.fontMono }}
+            >
+              AI COFOUNDER · IDEA TO PROOF
+            </span>
+            <h1
+              className="max-w-xl text-[40px] font-semibold leading-[1.08] tracking-tight text-white sm:text-[56px]"
+              style={{ fontFamily: STUDIO.fontDisplay }}
+            >
+              Most ideas die from guessing.
+              <br />
+              <GradientText>Prove yours first.</GradientText>
+            </h1>
+            <p className="max-w-md text-[17px] leading-relaxed text-white/60">
+              Romiia scores your idea on demand, profit and feasibility, helps you validate it with real
+              people, and walks you through building it — with proof at every step, not checkboxes.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <Link to="/signup" className="w-full sm:w-auto">
+                <PrimaryButton className="!w-auto px-8">
+                  Start building — it's free
+                </PrimaryButton>
+              </Link>
+              <Link to="/signin" className="w-full sm:w-auto">
+                <SecondaryButton className="!w-auto px-8">
+                  I already have an account
+                </SecondaryButton>
+              </Link>
+            </div>
+          </div>
+
+          <div className="flex justify-center lg:justify-end">
+            <HeroScoreDemo />
           </div>
         </section>
 
-        <section className="container grid gap-6 py-12 sm:grid-cols-3">
-          {STEPS.map((step, i) => (
-            <Card key={step.title} className="animate-fade-in" style={{ animationDelay: `${i * 100}ms` }}>
-              <CardContent className="pt-6">
-                <div className="mb-3 text-sm font-semibold text-transparent bg-brand-gradient bg-clip-text">
-                  0{i + 1}
-                </div>
-                <h3 className="mb-2 text-lg font-semibold">{step.title}</h3>
-                <p className="text-sm text-muted-foreground">{step.body}</p>
-              </CardContent>
-            </Card>
-          ))}
+        {/* Steps */}
+        <section className="container py-16 sm:py-24">
+          <div className="mb-14 text-center">
+            <span className="text-[11px] font-semibold tracking-[0.16em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
+              HOW IT WORKS
+            </span>
+            <h2 className="mt-2 text-[28px] font-semibold text-white sm:text-[34px]" style={{ fontFamily: STUDIO.fontDisplay }}>
+              From a hunch to something real
+            </h2>
+          </div>
+          <FadeInStagger>
+            <StepPath />
+          </FadeInStagger>
         </section>
 
-        <section className="container py-16 text-center">
-          <Card className="mx-auto max-w-2xl border-border/60 bg-gradient-to-br from-card to-background">
-            <CardContent className="flex flex-col items-center gap-4 py-10">
-              <h2 className="text-2xl font-semibold">Same account, same ideas, any device</h2>
-              <p className="max-w-md text-sm text-muted-foreground">
-                Sign in with the same account you use on the Romiia iOS app — your ideas are
-                end-to-end encrypted and stay in sync everywhere you work.
-              </p>
-              <Link to="/signup">
-                <Button size="lg">Create your account</Button>
-              </Link>
-            </CardContent>
-          </Card>
+        {/* Features */}
+        <section className="container py-16 sm:py-24">
+          <div className="mb-12 text-center">
+            <h2 className="text-[28px] font-semibold text-white sm:text-[34px]" style={{ fontFamily: STUDIO.fontDisplay }}>
+              Built to be trusted with your idea
+            </h2>
+          </div>
+          <FadeInStagger className="grid gap-4 sm:grid-cols-2">
+            {FEATURES.map((f) => (
+              <FadeInItem key={f.title}>
+                <div
+                  className="flex h-full flex-col gap-3 rounded-[22px] p-6"
+                  style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: `${f.accent}22`, color: f.accent }}>
+                    {f.icon}
+                  </div>
+                  <h3 className="text-[16px] font-semibold text-white">{f.title}</h3>
+                  <p className="text-[13.5px] leading-relaxed text-white/55">{f.body}</p>
+                </div>
+              </FadeInItem>
+            ))}
+          </FadeInStagger>
+        </section>
+
+        {/* Cross-device CTA */}
+        <section className="container py-16 sm:py-24">
+          <div
+            className="relative mx-auto flex max-w-2xl flex-col items-center gap-5 overflow-hidden rounded-[32px] px-8 py-14 text-center"
+            style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 70px rgba(0,0,0,0.4)" }}
+          >
+            <div
+              className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full opacity-30"
+              style={{ background: BRAND.violet, filter: "blur(90px)" }}
+            />
+            <h2 className="relative text-[26px] font-semibold text-white sm:text-[30px]" style={{ fontFamily: STUDIO.fontDisplay }}>
+              Same account, same ideas, any device
+            </h2>
+            <p className="relative max-w-md text-[14.5px] text-white/60">
+              Sign in with the same account you use on the Romiia iOS app — your ideas are end-to-end
+              encrypted and stay in sync everywhere you work.
+            </p>
+            <Link to="/signup" className="relative w-full sm:w-auto">
+              <PrimaryButton className="!w-auto gap-2 px-8">
+                <span className="flex items-center gap-2">
+                  Create your account
+                  <ArrowRight size={16} />
+                </span>
+              </PrimaryButton>
+            </Link>
+          </div>
         </section>
       </main>
 
-      <footer className="container flex items-center justify-between border-t border-border py-8 text-xs text-muted-foreground">
-        <span>© {new Date().getFullYear()} Romiia</span>
-        <span>Also on iOS</span>
+      <footer className="container flex flex-col items-center gap-3 border-t border-white/[0.06] py-10 text-center sm:flex-row sm:justify-between sm:text-left">
+        <span className="text-[13px] text-white/40">© {new Date().getFullYear()} Romiia</span>
+        <span className="text-[13px] text-white/40">Also on iOS</span>
       </footer>
     </div>
   );
