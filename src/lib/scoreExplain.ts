@@ -36,11 +36,24 @@ function writeCache(ideaId: string, se: ScoreExplain) {
     // non-fatal
   }
 }
-function parseJSON<T>(content: string): T {
-  const start = content.indexOf("{");
-  const end = content.lastIndexOf("}");
-  const slice = start >= 0 && end > start ? content.slice(start, end + 1) : content;
-  return JSON.parse(slice) as T;
+/** Never throws — a parse failure (model got cut off or returned malformed
+ *  JSON) resolves as `null` instead of rejecting the whole load, so the
+ *  caller can fall back to a friendly message instead of leaving the sheet
+ *  stuck on its retry state. Strips ```json fences the model sometimes
+ *  adds despite being told not to. */
+function tryParseJSON<T>(content: string): T | null {
+  let text = content.trim();
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) text = fenced[1].trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  const slice = start >= 0 && end > start ? text.slice(start, end + 1) : text;
+  try {
+    return JSON.parse(slice) as T;
+  } catch (err) {
+    console.error("[scoreExplain] Couldn't parse the model's response as JSON. Raw content:", content);
+    return null;
+  }
 }
 
 /** Best-effort "your country" from the browser locale's region subtag — no
@@ -61,22 +74,24 @@ function guessRegion(): string {
   return "a major startup market";
 }
 
-async function generateScoreExplain(idea: IdeaContent): Promise<ScoreExplain> {
+const FALLBACK_TEXT = "Couldn't generate this yet — close and reopen this sheet to try again.";
+
+async function generateScoreExplain(idea: IdeaContent): Promise<{ se: ScoreExplain; ok: boolean }> {
   const region = guessRegion();
 
   const system = `You are a sharp startup analyst explaining WHY an idea got the scores it did, to a solo founder deciding whether to build it.
-Return ONLY JSON, no prose, matching exactly this shape:
+Return ONLY JSON, no prose, no markdown fences, matching exactly this shape:
 {
-  "demand": string (2-3 full sentences: who actually has this problem, the strongest real signal it's true, and the biggest risk to that demand),
-  "profit": string (2-3 full sentences: the realistic revenue potential, who would actually pay and why, and the biggest margin or pricing risk),
-  "feasibility": string (2-3 full sentences: what makes this buildable or hard for a solo founder specifically, and the riskiest technical or operational part),
+  "demand": string (exactly 2 full sentences, ~25-40 words: who actually has this problem, the strongest real signal it's true, and the biggest risk to that demand),
+  "profit": string (exactly 2 full sentences, ~25-40 words: the realistic revenue potential, who would actually pay and why, and the biggest margin or pricing risk),
+  "feasibility": string (exactly 2 full sentences, ~25-40 words: what makes this buildable or hard for a solo founder specifically, and the riskiest technical or operational part),
   "examples": [
     {"name": string, "country": string, "note": string (1-2 full sentences on what actually happened to it — succeeded, pivoted, got acquired, or failed, and why)},
     {"name": string, "country": string, "note": string}
   ]
 }
 For "examples": name exactly 2 REAL companies or products (not this idea's own name) that tried something meaningfully similar. The first should be based in or near ${region} if a real, relevant one genuinely exists — otherwise pick whichever real one is most relevant. The second should be from a different country. Never invent a fake company; if unsure a name is real, pick a different one you're confident about.
-Write in full sentences, not fragments. Be specific and concrete — no filler like "the market is huge" or "timing is right".`;
+Stay within the word budgets — going long risks getting cut off. Write in full sentences, not fragments. Be specific and concrete — no filler like "the market is huge" or "timing is right".`;
 
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
@@ -94,7 +109,7 @@ Explain these three scores and name the 2 real examples now.`;
       model: "openai/gpt-oss-120b",
       response_format: { type: "json_object" },
       temperature: 0.5,
-      max_tokens: 1500,
+      max_tokens: 2200,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -103,21 +118,29 @@ Explain these three scores and name the 2 real examples now.`;
   });
 
   const content: string = result?.choices?.[0]?.message?.content ?? "";
-  const parsed = parseJSON<Partial<ScoreExplain>>(content);
+  const parsed = tryParseJSON<Partial<ScoreExplain>>(content);
+  const ok = parsed !== null;
+  const p = parsed ?? {};
+
   return {
-    demand: parsed.demand || "Not enough signal yet — try again.",
-    profit: parsed.profit || "Not enough signal yet — try again.",
-    feasibility: parsed.feasibility || "Not enough signal yet — try again.",
-    examples: parsed.examples?.length ? parsed.examples.slice(0, 2) : [],
+    ok,
+    se: {
+      demand: p.demand || FALLBACK_TEXT,
+      profit: p.profit || FALLBACK_TEXT,
+      feasibility: p.feasibility || FALLBACK_TEXT,
+      examples: p.examples?.length ? p.examples.slice(0, 2) : [],
+    },
   };
 }
 
 /** Cache-or-generate, same spirit as loadDeepDive — generated once per idea,
- *  reused after that instead of re-billing the model on every open. */
+ *  reused after that instead of re-billing the model on every open. Only
+ *  caches a genuinely successful parse, so a cut-off/malformed response
+ *  doesn't get stuck being replayed forever. */
 export async function loadScoreExplain(idea: IdeaContent, ideaId: string): Promise<ScoreExplain> {
   const cached = readCache(ideaId);
   if (cached) return cached;
-  const se = await generateScoreExplain(idea);
-  writeCache(ideaId, se);
+  const { se, ok } = await generateScoreExplain(idea);
+  if (ok) writeCache(ideaId, se);
   return se;
 }
