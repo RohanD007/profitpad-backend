@@ -17,6 +17,7 @@ import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
 import { chatWithIdea, type ChatMessage } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
 import { loadDeepDive, type DeepDive } from "@/lib/deepDive";
+import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
 import { loadMove, completeMoveAndPlanNext, getMomentum, type CoPilotMove } from "@/lib/copilot";
 import { recordActivity } from "@/lib/streak";
 import { runAgent, loadAgentRuns, type AgentRun } from "@/lib/agent";
@@ -33,7 +34,7 @@ import { cn } from "@/lib/utils";
 gsap.registerPlugin(SplitText);
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-type SheetId = "build" | "journey" | "strategy" | "breakdown" | "agent" | "chat" | null;
+type SheetId = "build" | "journey" | "strategy" | "breakdown" | "agent" | "chat" | "explain" | null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const MILESTONE_ICONS: Record<string, any> = {
@@ -222,10 +223,20 @@ export default function IdeaDetail() {
             </p>
           </div>
 
-          <div className="relative flex shrink-0 gap-5 sm:gap-7">
-            <ScoreArc label="Demand" value={idea.score} accent={BRAND.lavender} delay={0.5} />
-            <ScoreArc label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} delay={0.62} />
-            <ScoreArc label="Feasible" value={idea.potential} accent={BRAND.green} delay={0.74} />
+          <div className="relative flex shrink-0 flex-col items-center gap-3">
+            <div className="flex gap-5 sm:gap-7">
+              <ScoreArc label="Demand" value={idea.score} accent={BRAND.lavender} delay={0.5} />
+              <ScoreArc label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} delay={0.62} />
+              <ScoreArc label="Feasible" value={idea.potential} accent={BRAND.green} delay={0.74} />
+            </div>
+            <button
+              onClick={() => setSheet("explain")}
+              className="flex items-center gap-1.5 text-[12px] font-semibold transition-colors hover:text-white"
+              style={{ color: `${BRAND.lavender}EB` }}
+            >
+              <Sparkle size={12} />
+              Why these scores?
+            </button>
           </div>
         </div>
 
@@ -301,6 +312,7 @@ export default function IdeaDetail() {
       <BreakdownSheet open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
       <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} />
       <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} onPatch={applyPatch} />
+      <ScoreExplainSheet open={sheet === "explain"} onClose={() => setSheet(null)} idea={idea} />
     </AppShell>
   );
 }
@@ -1112,11 +1124,11 @@ function StrategySheet({ open, onClose, idea }: { open: boolean; onClose: () => 
           ) : loadingDd && !dd ? (
             <LoadingRow />
           ) : dd ? (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-3.5">
               {(tab === "pitch" ? dd.pitch : dd.moat).map((p, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: BRAND.lavender }} />
-                  <p className="text-[13.5px] font-medium text-white/90">{p}</p>
+                <div key={i} className="flex items-start gap-2.5">
+                  <span className="mt-2 h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: BRAND.lavender }} />
+                  <p className="text-[13.5px] font-medium leading-relaxed text-white/90">{p}</p>
                 </div>
               ))}
             </div>
@@ -1158,17 +1170,80 @@ function BreakdownSheet({ open, onClose, idea }: { open: boolean; onClose: () =>
         <div className="rounded-2xl p-4" style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(255,255,255,0.12)" }}>
           {loadingDd && !dd && <LoadingRow />}
           {dd && (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-3.5">
               {(tab === "description" ? dd.description : dd.monetization).map((p, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: BRAND.green }} />
-                  <p className="text-[13.5px] font-medium text-white/90">{p}</p>
+                <div key={i} className="flex items-start gap-2.5">
+                  <span className="mt-2 h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: BRAND.green }} />
+                  <p className="text-[13.5px] font-medium leading-relaxed text-white/90">{p}</p>
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ScoreExplainSheet — "Why these scores?" from the hero. Ported from the
+// iOS ScoreExplainSheet: reasoning per score plus 2 real companies that
+// tried something similar (one near the browser's locale region, one from
+// elsewhere) — this existed on iOS but had never actually been built here.
+// ---------------------------------------------------------------------------
+
+function ScoreExplainSheet({ open, onClose, idea }: { open: boolean; onClose: () => void; idea: StoredIdea }) {
+  const [se, setSe] = useState<ScoreExplain | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || se || loading) return;
+    setLoading(true);
+    loadScoreExplain(idea, idea.id).then(setSe).finally(() => setLoading(false));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rows: { label: string; value: number; accent: string; body?: string }[] = [
+    { label: "Demand", value: idea.score, accent: BRAND.lavender, body: se?.demand },
+    { label: "Profit", value: idea.monetizationPotential, accent: BRAND.cyan, body: se?.profit },
+    { label: "Feasibility", value: idea.potential, accent: BRAND.green, body: se?.feasibility },
+  ];
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Why these scores?" wide>
+      {loading && !se && <LoadingRow />}
+      {!se && !loading && (
+        <RetryRow onClick={() => { setLoading(true); loadScoreExplain(idea, idea.id).then(setSe).finally(() => setLoading(false)); }} />
+      )}
+      {se && (
+        <div className="flex flex-col gap-5">
+          {rows.map((r) => (
+            <div key={r.label} className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold" style={{ background: `${r.accent}22`, color: r.accent }}>
+                  {r.value}
+                </span>
+                <span className="text-[14.5px] font-semibold text-white">{r.label}</span>
+              </div>
+              <p className="pl-9 text-[13.5px] font-medium leading-relaxed text-white/80">{r.body}</p>
+            </div>
+          ))}
+
+          {se.examples.length > 0 && (
+            <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4">
+              <p className="text-[11px] font-bold tracking-wide text-white/50">WHO'S TRIED SOMETHING SIMILAR</p>
+              {se.examples.map((ex, i) => (
+                <Surface key={i} radius={16} className="flex flex-col gap-1 p-3.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] font-semibold text-white">{ex.name}</span>
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold text-white/60">{ex.country}</span>
+                  </div>
+                  <p className="text-[12.5px] font-medium leading-relaxed text-white/65">{ex.note}</p>
+                </Surface>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

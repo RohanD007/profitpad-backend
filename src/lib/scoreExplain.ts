@@ -1,0 +1,123 @@
+import { callAIProxy } from "./aiProxy";
+import type { IdeaContent } from "./ideaContent";
+
+// Powers the hero's "Why these scores?" button — referenced in Support.tsx's
+// FAQ ("Tap 'Why these scores?' for the reasoning and real companies that
+// tried something similar — one from your country and one from abroad")
+// but never actually built on the web side until now.
+export interface ScoreExample {
+  name: string;
+  country: string;
+  note: string;
+}
+
+export interface ScoreExplain {
+  demand: string;
+  profit: string;
+  feasibility: string;
+  examples: ScoreExample[];
+}
+
+function cacheKey(ideaId: string): string {
+  return `romiia_scoreexplain_v1_${ideaId}`;
+}
+function readCache(ideaId: string): ScoreExplain | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(ideaId));
+    return raw ? (JSON.parse(raw) as ScoreExplain) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCache(ideaId: string, se: ScoreExplain) {
+  try {
+    localStorage.setItem(cacheKey(ideaId), JSON.stringify(se));
+  } catch {
+    // non-fatal
+  }
+}
+function parseJSON<T>(content: string): T {
+  const start = content.indexOf("{");
+  const end = content.lastIndexOf("}");
+  const slice = start >= 0 && end > start ? content.slice(start, end + 1) : content;
+  return JSON.parse(slice) as T;
+}
+
+/** Best-effort "your country" from the browser locale's region subtag — no
+ *  geolocation permission, no server round-trip. Falls back to a neutral
+ *  phrase the prompt can still work with if the locale has no region. */
+function guessRegion(): string {
+  try {
+    const locale = navigator.language || "en-US";
+    const code = locale.split("-")[1];
+    if (code) {
+      const names = new Intl.DisplayNames(["en"], { type: "region" });
+      const region = names.of(code.toUpperCase());
+      if (region) return region;
+    }
+  } catch {
+    // Intl.DisplayNames not available — fall through
+  }
+  return "a major startup market";
+}
+
+async function generateScoreExplain(idea: IdeaContent): Promise<ScoreExplain> {
+  const region = guessRegion();
+
+  const system = `You are a sharp startup analyst explaining WHY an idea got the scores it did, to a solo founder deciding whether to build it.
+Return ONLY JSON, no prose, matching exactly this shape:
+{
+  "demand": string (2-3 full sentences: who actually has this problem, the strongest real signal it's true, and the biggest risk to that demand),
+  "profit": string (2-3 full sentences: the realistic revenue potential, who would actually pay and why, and the biggest margin or pricing risk),
+  "feasibility": string (2-3 full sentences: what makes this buildable or hard for a solo founder specifically, and the riskiest technical or operational part),
+  "examples": [
+    {"name": string, "country": string, "note": string (1-2 full sentences on what actually happened to it — succeeded, pivoted, got acquired, or failed, and why)},
+    {"name": string, "country": string, "note": string}
+  ]
+}
+For "examples": name exactly 2 REAL companies or products (not this idea's own name) that tried something meaningfully similar. The first should be based in or near ${region} if a real, relevant one genuinely exists — otherwise pick whichever real one is most relevant. The second should be from a different country. Never invent a fake company; if unsure a name is real, pick a different one you're confident about.
+Write in full sentences, not fragments. Be specific and concrete — no filler like "the market is huge" or "timing is right".`;
+
+  const user = `Idea: ${idea.title}
+Tagline: ${idea.tagline}
+Problem: ${idea.problem}
+Edge: ${idea.advantage}
+Details: ${idea.ideaDescription}
+Scores — Demand: ${idea.score}/100, Profit: ${idea.monetizationPotential}/100, Feasibility: ${idea.potential}/100
+
+Explain these three scores and name the 2 real examples now.`;
+
+  const result = await callAIProxy({
+    provider: "groq",
+    kind: "chat",
+    payload: {
+      model: "openai/gpt-oss-120b",
+      response_format: { type: "json_object" },
+      temperature: 0.5,
+      max_tokens: 1500,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    },
+  });
+
+  const content: string = result?.choices?.[0]?.message?.content ?? "";
+  const parsed = parseJSON<Partial<ScoreExplain>>(content);
+  return {
+    demand: parsed.demand || "Not enough signal yet — try again.",
+    profit: parsed.profit || "Not enough signal yet — try again.",
+    feasibility: parsed.feasibility || "Not enough signal yet — try again.",
+    examples: parsed.examples?.length ? parsed.examples.slice(0, 2) : [],
+  };
+}
+
+/** Cache-or-generate, same spirit as loadDeepDive — generated once per idea,
+ *  reused after that instead of re-billing the model on every open. */
+export async function loadScoreExplain(idea: IdeaContent, ideaId: string): Promise<ScoreExplain> {
+  const cached = readCache(ideaId);
+  if (cached) return cached;
+  const se = await generateScoreExplain(idea);
+  writeCache(ideaId, se);
+  return se;
+}
