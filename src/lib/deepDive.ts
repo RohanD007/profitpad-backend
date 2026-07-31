@@ -56,7 +56,23 @@ function tryParseJSON<T>(content: string): T | null {
   }
 }
 
-const FALLBACK_POINT = "Couldn't generate this yet — close and reopen this tab to try again.";
+/** generateDeepDive previously only guarded against JSON-parse failures —
+ *  but callAIProxy itself can throw for several OTHER reasons (not signed
+ *  in, free-tier limit hit, a non-2xx from the edge function, a stream
+ *  error), and none of those were being caught here. That left `dd` stuck
+ *  at null with no visible reason, which renders as an inert "Tap to load"
+ *  button — tapping it just re-runs the exact same failing call. This
+ *  wraps the ENTIRE generation (network call included) so every failure
+ *  mode resolves to a real, readable message instead of a silent reject. */
+function fallbackDeepDive(idea: IdeaContent, reason: string): DeepDive {
+  const text = `Couldn't generate this — ${reason}`;
+  return {
+    pitch: [text],
+    moat: [text],
+    description: [idea.ideaDescription || text],
+    monetization: idea.monetization.length ? idea.monetization : [text],
+  };
+}
 
 async function generateDeepDive(idea: IdeaContent, founderContext: string): Promise<{ dd: DeepDive; ok: boolean }> {
   const system = `You are a sharp startup strategist. For THIS specific idea, return ONLY JSON with EXACTLY 5 points in each array. Every point is EXACTLY 2 full sentences, roughly 25-40 words total — enough to actually inform a decision, but disciplined, not a punchy fragment and not a long paragraph. Be specific throughout: name the real user, channel, number, tactic or mechanism, and say WHY it matters for this idea specifically. NO clichés, NO filler, NO "timing favors this", NO "the market is huge", NO restating the point without adding anything. Return:
@@ -76,42 +92,50 @@ ${founderContext.trim() ? `Founder profile: ${founderContext.trim()}` : ""}
 
 Write the 5-point briefing for each section now — specific, accurate, no filler, exactly 2 sentences per point.`;
 
-  const result = await callAIProxy({
-    provider: "groq",
-    kind: "chat",
-    payload: {
-      model: "openai/gpt-oss-120b",
-      response_format: { type: "json_object" },
-      temperature: 0.45,
-      max_tokens: 4096,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    },
-  });
+  try {
+    const result = await callAIProxy({
+      provider: "groq",
+      kind: "chat",
+      payload: {
+        model: "openai/gpt-oss-120b",
+        response_format: { type: "json_object" },
+        temperature: 0.45,
+        max_tokens: 4096,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      },
+    });
 
-  const content: string = result?.choices?.[0]?.message?.content ?? "";
-  const parsed = tryParseJSON<Partial<DeepDive>>(content);
-  const ok = parsed !== null;
-  const p = parsed ?? {};
+    const content: string = result?.choices?.[0]?.message?.content ?? "";
+    const parsed = tryParseJSON<Partial<DeepDive>>(content);
+    if (!parsed) {
+      return { ok: false, dd: fallbackDeepDive(idea, "the response got cut off or came back malformed. Try again.") };
+    }
 
-  return {
-    ok,
-    dd: {
-      pitch: p.pitch?.length ? p.pitch : [FALLBACK_POINT],
-      moat: p.moat?.length ? p.moat : [FALLBACK_POINT],
-      description: p.description?.length ? p.description : [idea.ideaDescription],
-      monetization: p.monetization?.length ? p.monetization : (idea.monetization.length ? idea.monetization : [FALLBACK_POINT]),
-    },
-  };
+    return {
+      ok: true,
+      dd: {
+        pitch: parsed.pitch?.length ? parsed.pitch : ["Missing from the response — try regenerating."],
+        moat: parsed.moat?.length ? parsed.moat : ["Missing from the response — try regenerating."],
+        description: parsed.description?.length ? parsed.description : [idea.ideaDescription],
+        monetization: parsed.monetization?.length ? parsed.monetization : (idea.monetization.length ? idea.monetization : ["Missing from the response — try regenerating."]),
+      },
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "something went wrong talking to the model.";
+    console.error("[deepDive] Generation failed:", err);
+    return { ok: false, dd: fallbackDeepDive(idea, reason) };
+  }
 }
 
 /** Cache-or-generate — same "generated once" spirit as IdeaDeepDiveStore.
- *  Only caches a genuinely successful parse; if the model's response got
- *  cut off or came back malformed, nothing is written, so the NEXT time
- *  this idea's sheet opens it tries a fresh generation instead of being
- *  stuck showing the same fallback message forever. */
+ *  Only caches a genuinely successful parse; any failure (network, auth,
+ *  limit, malformed response) resolves with a readable fallback instead of
+ *  throwing, and is never cached — so the next time this idea's sheet
+ *  opens it tries a fresh generation instead of replaying the same
+ *  fallback message forever. This function itself never rejects. */
 export async function loadDeepDive(idea: IdeaContent, ideaId: string, founderContext = ""): Promise<DeepDive> {
   const cached = readCache(ideaId);
   if (cached) return cached;

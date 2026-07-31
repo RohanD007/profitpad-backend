@@ -74,7 +74,15 @@ function guessRegion(): string {
   return "a major startup market";
 }
 
-const FALLBACK_TEXT = "Couldn't generate this yet — close and reopen this sheet to try again.";
+/** Same fix as deepDive.ts: this used to only guard the JSON-parse step, so
+ *  any OTHER failure from callAIProxy (not signed in, free-tier limit,
+ *  non-2xx from the edge function) fell straight through uncaught, leaving
+ *  the sheet stuck on a "Tap to load" that just re-ran the same failing
+ *  call. Wraps the whole generation so every failure resolves to a real,
+ *  readable message instead of a silent reject. */
+function fallbackText(reason: string): string {
+  return `Couldn't generate this — ${reason}`;
+}
 
 async function generateScoreExplain(idea: IdeaContent): Promise<{ se: ScoreExplain; ok: boolean }> {
   const region = guessRegion();
@@ -102,35 +110,44 @@ Scores — Demand: ${idea.score}/100, Profit: ${idea.monetizationPotential}/100,
 
 Explain these three scores and name the 2 real examples now.`;
 
-  const result = await callAIProxy({
-    provider: "groq",
-    kind: "chat",
-    payload: {
-      model: "openai/gpt-oss-120b",
-      response_format: { type: "json_object" },
-      temperature: 0.5,
-      max_tokens: 2200,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    },
-  });
+  try {
+    const result = await callAIProxy({
+      provider: "groq",
+      kind: "chat",
+      payload: {
+        model: "openai/gpt-oss-120b",
+        response_format: { type: "json_object" },
+        temperature: 0.5,
+        max_tokens: 2200,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      },
+    });
 
-  const content: string = result?.choices?.[0]?.message?.content ?? "";
-  const parsed = tryParseJSON<Partial<ScoreExplain>>(content);
-  const ok = parsed !== null;
-  const p = parsed ?? {};
+    const content: string = result?.choices?.[0]?.message?.content ?? "";
+    const parsed = tryParseJSON<Partial<ScoreExplain>>(content);
+    if (!parsed) {
+      const text = fallbackText("the response got cut off or came back malformed. Try again.");
+      return { ok: false, se: { demand: text, profit: text, feasibility: text, examples: [] } };
+    }
 
-  return {
-    ok,
-    se: {
-      demand: p.demand || FALLBACK_TEXT,
-      profit: p.profit || FALLBACK_TEXT,
-      feasibility: p.feasibility || FALLBACK_TEXT,
-      examples: p.examples?.length ? p.examples.slice(0, 2) : [],
-    },
-  };
+    return {
+      ok: true,
+      se: {
+        demand: parsed.demand || "Missing from the response — try regenerating.",
+        profit: parsed.profit || "Missing from the response — try regenerating.",
+        feasibility: parsed.feasibility || "Missing from the response — try regenerating.",
+        examples: parsed.examples?.length ? parsed.examples.slice(0, 2) : [],
+      },
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "something went wrong talking to the model.";
+    console.error("[scoreExplain] Generation failed:", err);
+    const text = fallbackText(reason);
+    return { ok: false, se: { demand: text, profit: text, feasibility: text, examples: [] } };
+  }
 }
 
 /** Cache-or-generate, same spirit as loadDeepDive — generated once per idea,
