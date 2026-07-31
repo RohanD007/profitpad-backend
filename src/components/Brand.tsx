@@ -1,8 +1,11 @@
-import { type ReactNode, useId, useEffect } from "react";
+import { type ReactNode, useId, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform, type Variants } from "framer-motion";
+import gsap from "gsap";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // ---------------------------------------------------------------------------
 // Shared motion building blocks (motion-primitives.com patterns, implemented
@@ -378,9 +381,14 @@ export function PillTabBar<T extends string>({
   );
 }
 
-/** Sheet port — the app's bottom/modal sheet presentation. Solid dark panel,
- *  rounded top corners, drag-indicator-style header with a gradient Done pill —
- *  mirrors WheelPickerSheet / ChecklistSheet / RomiiaAgentSheet chrome. */
+/** Sheet port — the app's bottom/modal sheet presentation. Glass panel (blur,
+ *  soft glow, gradient close pill) with a GSAP entrance AND exit — the old
+ *  version just cut to `null` the instant `open` went false, so closing a
+ *  sheet was a hard pop instead of a dismissal. Now the panel scales/rises
+ *  in on open and eases back out on close, staying mounted just long enough
+ *  to finish that exit tween. Backdrop click and the X both simply call the
+ *  real `onClose` (flip `open` false) — a single effect watching `open`
+ *  handles the exit animation regardless of what triggered it. */
 export function Sheet({
   open,
   onClose,
@@ -394,28 +402,79 @@ export function Sheet({
   children: ReactNode;
   wide?: boolean;
 }) {
-  if (!open) return null;
+  const [mounted, setMounted] = useState(open);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    const backdrop = backdropRef.current;
+    const panel = panelRef.current;
+    if (!mounted || !backdrop || !panel) return;
+    if (prefersReducedMotion()) {
+      setMounted(false);
+      return;
+    }
+    gsap.to(panel, { opacity: 0, y: 32, scale: 0.96, duration: 0.26, ease: "power2.in" });
+    gsap.to(backdrop, { opacity: 0, duration: 0.26, ease: "power2.in", onComplete: () => setMounted(false) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const backdrop = backdropRef.current;
+    const panel = panelRef.current;
+    if (!backdrop || !panel || prefersReducedMotion()) return;
+    gsap.set(backdrop, { opacity: 0 });
+    gsap.set(panel, { opacity: 0, y: 48, scale: 0.95 });
+    gsap.to(backdrop, { opacity: 1, duration: 0.3, ease: "power2.out" });
+    gsap.to(panel, { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power4.out" });
+  }, [open, mounted]);
+
+  if (!mounted) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
+        ref={backdropRef}
+        className="absolute inset-0"
+        style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
+        onClick={onClose}
+      />
+      <div
+        ref={panelRef}
         className={cn(
           "relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] sm:m-4",
           wide ? "sm:max-w-2xl" : "sm:max-w-md",
         )}
-        style={{ background: BRAND.sheetBg, border: "1px solid rgba(255,255,255,0.08)" }}
+        style={{
+          background: "rgba(255,255,255,0.06)",
+          backdropFilter: "blur(24px)",
+          border: "1px solid rgba(255,255,255,0.14)",
+          boxShadow: "0 30px 80px rgba(0,0,0,0.55)",
+        }}
       >
-        <div className="flex items-center justify-between px-5 pb-3 pt-5">
+        <div
+          className="pointer-events-none absolute -top-24 left-1/2 h-44 w-80 -translate-x-1/2 rounded-full opacity-25"
+          style={{ background: BRAND.violet, filter: "blur(70px)" }}
+        />
+        <div className="relative flex justify-center pt-3 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-white/20" />
+        </div>
+        <div className="relative flex items-center justify-between px-5 pb-3 pt-4">
           <h2 className="text-[18px] font-semibold text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white transition-transform active:scale-90"
             style={{ background: GRADIENTS.primaryButton }}
           >
             <X size={16} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 pb-6">{children}</div>
+        <div className="relative flex-1 overflow-y-auto px-5 pb-6">{children}</div>
       </div>
     </div>
   );

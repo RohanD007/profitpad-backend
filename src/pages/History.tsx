@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Grid2x2, List, Trash2, Search, Heart, Hammer, ChevronRight, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { loadIdeas, toggleFavorite, deleteIdea, deleteAllIdeas, type StoredIdea } from "@/lib/ideaContent";
@@ -135,27 +136,60 @@ export default function History() {
         )}
       </main>
 
-      {confirmDeleteAll && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
-          <div className="w-full max-w-sm rounded-3xl p-6 text-center" style={{ background: BRAND.sheetBg, border: "1px solid rgba(255,255,255,0.1)" }}>
-            <div className="mx-auto mb-3 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#FF6B6B]/15">
-              <Trash2 size={23} style={{ color: "#FF6B6B" }} />
-            </div>
-            <h2 className="mb-1.5 text-[20px] font-semibold text-white">Delete all ideas?</h2>
-            <p className="mb-5 text-[13.5px] font-medium text-white/60">
-              This permanently removes all {ideas?.length ?? 0} saved ideas. This can't be undone.
-            </p>
-            <div className="flex flex-col gap-2.5">
-              <button onClick={onDeleteAll} className="h-[48px] rounded-full text-[15px] font-semibold text-white" style={{ background: "#FF6B6B" }}>
-                Delete all
-              </button>
-              <button onClick={() => setConfirmDeleteAll(false)} className="h-[48px] rounded-full bg-white/10 text-[15px] font-semibold text-white">
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirmDeleteAll && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center p-6"
+            style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={() => setConfirmDeleteAll(false)}
+          >
+            <motion.div
+              className="relative w-full max-w-sm overflow-hidden rounded-[28px] p-6 text-center"
+              style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 30px 80px rgba(0,0,0,0.55)" }}
+              initial={{ opacity: 0, y: 24, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="pointer-events-none absolute -top-20 left-1/2 h-40 w-64 -translate-x-1/2 rounded-full opacity-25"
+                style={{ background: "#FF6B6B", filter: "blur(60px)" }}
+              />
+              <div className="relative mx-auto mb-3 flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#FF6B6B]/15">
+                <Trash2 size={23} style={{ color: "#FF6B6B" }} />
+              </div>
+              <h2 className="relative mb-1.5 text-[20px] font-semibold text-white">Delete all ideas?</h2>
+              <p className="relative mb-5 text-[13.5px] font-medium text-white/60">
+                This permanently removes all {ideas?.length ?? 0} saved ideas. This can't be undone.
+              </p>
+              <div className="relative flex flex-col gap-2.5">
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={onDeleteAll}
+                  className="h-[48px] rounded-full text-[15px] font-semibold text-white"
+                  style={{ background: "#FF6B6B" }}
+                >
+                  Delete all
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setConfirmDeleteAll(false)}
+                  className="h-[48px] rounded-full bg-white/10 text-[15px] font-semibold text-white"
+                >
+                  Cancel
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }

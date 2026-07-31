@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Mail, Lock, ShieldCheck, Eye, EyeOff, Lock as LockIcon, X, Hash } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBackground } from "@/components/LiveBackground";
@@ -209,7 +210,9 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
         </div>
       </div>
 
-      {showForgot && <ForgotPasswordSheet initialEmail={email} onClose={() => setShowForgot(false)} />}
+      <AnimatePresence>
+        {showForgot && <ForgotPasswordSheet initialEmail={email} onClose={() => setShowForgot(false)} />}
+      </AnimatePresence>
     </div>
   );
 }
@@ -276,13 +279,29 @@ function ForgotPasswordSheet({ initialEmail, onClose }: { initialEmail: string; 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }} onClick={onClose}>
-      <div
+    <motion.div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      onClick={onClose}
+    >
+      <motion.div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-t-[28px] p-6 sm:rounded-[28px]"
-        style={{ background: "#0B0B14", border: "1px solid rgba(255,255,255,0.10)" }}
+        className="relative w-full max-w-sm overflow-hidden rounded-t-[28px] p-6 sm:rounded-[28px]"
+        style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 30px 80px rgba(0,0,0,0.55)" }}
+        initial={{ opacity: 0, y: 40, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 24, scale: 0.97 }}
+        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div
+          className="pointer-events-none absolute -top-20 left-1/2 h-40 w-64 -translate-x-1/2 rounded-full opacity-25"
+          style={{ background: "#A79BD0", filter: "blur(60px)" }}
+        />
+        <div className="relative mb-4 flex items-center justify-between">
           <div className="h-1 w-10 rounded-full bg-white/25 sm:hidden" />
           <span className="hidden text-[13px] font-semibold text-white/40 sm:inline">Reset password</span>
           <button onClick={onClose} className="ml-auto text-white/50"><X size={18} /></button>
@@ -370,7 +389,7 @@ function ForgotPasswordSheet({ initialEmail, onClose }: { initialEmail: string; 
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
