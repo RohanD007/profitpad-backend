@@ -4,8 +4,8 @@ import { UserCircle2, Mail, Lock, ChevronRight, UserCheck, Settings, ShieldCheck
 import { useAuth } from "@/hooks/useAuth";
 import { fetchFounderProfile } from "@/lib/founderProfile";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
-import { GRADIENTS } from "@/lib/theme";
+import { useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { BRAND, GRADIENTS } from "@/lib/theme";
 import { loadPrivacySettings } from "@/lib/privacySettings";
 
 // Web port of ProfileView.swift: gradient "Romiia" header, avatar + name +
@@ -27,34 +27,42 @@ export default function Profile() {
   return (
     <AppShell activeTab="profile">
       <main ref={mainRef} className="container relative z-10 max-w-lg pt-6 text-center">
-        <div className="profile-reveal mb-1.5 flex items-center justify-center gap-1.5">
-          <img src="/assets/romiia-logo.png" alt="" className="h-[16px] w-[16px] rounded-[5px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.14)" }} />
-          <span className="text-[12px] font-bold tracking-wide" style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
-            Romiia
-          </span>
-        </div>
-        <h1 className="profile-reveal mb-6 text-[30px] font-semibold tracking-tight">
-          <GradientText gradient={GRADIENTS.titleAlt}>Profile</GradientText>
-        </h1>
+        <div
+          className="profile-reveal relative mb-7 overflow-hidden rounded-[32px] pb-7 pt-6"
+          style={{ background: "linear-gradient(135deg, rgba(167,155,208,0.12), rgba(165,133,160,0.05))", border: "1px solid rgba(255,255,255,0.10)" }}
+        >
+          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full opacity-[0.20]" style={{ background: BRAND.lavender, filter: "blur(70px)" }} />
+          <div className="pointer-events-none absolute -bottom-14 -left-10 h-40 w-40 rounded-full opacity-[0.14]" style={{ background: BRAND.mauve, filter: "blur(60px)" }} />
 
-        <div className="profile-reveal mb-7 flex flex-col items-center gap-2.5">
-          <div className="relative">
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[104px] w-[104px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-50" style={{ background: "radial-gradient(circle, rgba(167,155,208,0.5), rgba(126,112,180,0) 70%)", filter: "blur(14px)" }} />
-            <div className="relative flex h-[80px] w-[80px] items-center justify-center rounded-full bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.14)" }}>
-              <UserCircle2 size={56} className="text-white/85" />
-            </div>
+          <div className="relative flex items-center justify-center gap-2.5">
+            <img src="/assets/romiia-logo.png" alt="" className="h-9 w-9 rounded-[11px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 6px 18px rgba(126,112,180,0.4)" }} />
+            <span
+              className="text-[24px] font-extrabold leading-none tracking-tight"
+              style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}
+            >
+              Romiia
+            </span>
           </div>
-          <p className="text-[19px] font-semibold text-white">{redact ? "Hidden" : name || "Romiia User"}</p>
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/55">
-            {user?.email && !redact && (
-              <>
-                <Mail size={9} />
-                <span>{user.email}</span>
-                <span>·</span>
-              </>
-            )}
-            <Lock size={9} />
-            <span>Encrypted</span>
+
+          <div className="relative mt-6 flex flex-col items-center gap-2.5">
+            <div className="relative">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 h-[118px] w-[118px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-60" style={{ background: "radial-gradient(circle, rgba(167,155,208,0.55), rgba(126,112,180,0) 70%)", filter: "blur(16px)" }} />
+              <div className="relative flex h-[92px] w-[92px] items-center justify-center rounded-full bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.16)" }}>
+                <UserCircle2 size={64} className="text-white/85" />
+              </div>
+            </div>
+            <p className="text-[21px] font-semibold text-white">{redact ? "Hidden" : name || "Romiia User"}</p>
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/55">
+              {user?.email && !redact && (
+                <>
+                  <Mail size={9} />
+                  <span>{user.email}</span>
+                  <span>·</span>
+                </>
+              )}
+              <Lock size={9} />
+              <span>Encrypted</span>
+            </div>
           </div>
         </div>
 

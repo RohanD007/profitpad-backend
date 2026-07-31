@@ -120,8 +120,17 @@ export default function Generate() {
   return (
     <AppShell activeTab="generate">
       <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-16 pt-8 text-center">
-        <div className="gen-reveal flex flex-col items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-white/55" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
+        <div className="gen-reveal flex flex-col items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <img src="/assets/romiia-logo.png" alt="" className="h-9 w-9 rounded-[11px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 6px 18px rgba(126,112,180,0.4)" }} />
+            <span
+              className="text-[24px] font-extrabold leading-none tracking-tight"
+              style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}
+            >
+              Romiia
+            </span>
+          </div>
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-white/55" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
             <Sparkles size={11} style={{ color: BRAND.mauve }} />
             New venture
           </div>
@@ -132,8 +141,25 @@ export default function Generate() {
           <p className="pt-1 text-[15px] font-semibold text-white/70">Turn your spark into a high-signal idea.</p>
         </div>
 
+        <div className="gen-reveal mt-5 flex items-center gap-2 text-[11px] font-semibold text-white/40">
+          <span className="flex items-center gap-1.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white" style={{ background: `${BRAND.lavender}33` }}>1</span>
+            Describe
+          </span>
+          <span className="h-px w-5 bg-white/15" />
+          <span className="flex items-center gap-1.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white/50" style={{ background: "rgba(255,255,255,0.08)" }}>2</span>
+            Score
+          </span>
+          <span className="h-px w-5 bg-white/15" />
+          <span className="flex items-center gap-1.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white/50" style={{ background: "rgba(255,255,255,0.08)" }}>3</span>
+            Build
+          </span>
+        </div>
+
         <div
-          className="gen-reveal relative mt-7 w-full overflow-hidden rounded-[32px] p-5"
+          className="gen-reveal relative mt-6 w-full overflow-hidden rounded-[32px] p-5"
           style={{
             background: "rgba(255,255,255,0.035)",
             border: "1px solid transparent",

@@ -299,6 +299,29 @@ export function ScoreRow({ label, value, icon, accent }: { label: string; value:
   );
 }
 
+/** Circular score ring — a conic-gradient dial with the number centered in
+ *  the hole. Signature element for the Home "you're building" card: a glance
+ *  at the ring communicates the score before the eye even reaches the title. */
+export function ScoreRing({
+  value, size = 92, thickness = 9, holeColor = BRAND.surface,
+}: { value: number; size?: number; thickness?: number; holeColor?: string }) {
+  const pct = Math.max(0, Math.min(100, Math.round(value)));
+  const deg = (pct / 100) * 360;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <div
+        className="absolute inset-0 rounded-full"
+        style={{ background: `conic-gradient(${BRAND.lavender} ${deg}deg, rgba(255,255,255,0.09) ${deg}deg)` }}
+      />
+      <div className="absolute rounded-full" style={{ inset: thickness, background: holeColor }} />
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[24px] font-semibold leading-none text-white">{pct}</span>
+        <span className="text-[9px] font-medium text-white/40">/100</span>
+      </div>
+    </div>
+  );
+}
+
 /** Gradient-text title helper (Romiia wordmark / section headers). */
 export function GradientText({ children, gradient = GRADIENTS.title, className }: { children: ReactNode; gradient?: string; className?: string }) {
   return (

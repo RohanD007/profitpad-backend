@@ -9,7 +9,7 @@ import { fetchFounderProfile } from "@/lib/founderProfile";
 import { completedCount, MILESTONES } from "@/lib/buildJourney";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { Surface, PrimaryButton, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { Surface, PrimaryButton, ScoreRow, ScoreRing, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
 // FadeInStagger/FadeInItem (framer-motion) replaced by useEntranceStagger
 // (GSAP) above, matching the rest of this revamp.
 import { ActivityCalendarSheet } from "@/components/ActivityCalendarSheet";
@@ -75,48 +75,61 @@ export default function Dashboard() {
   return (
     <AppShell activeTab="home">
       <main ref={mainRef} className="container relative z-10 flex max-w-xl flex-col gap-5 pb-40 pt-6">
-        <div className="dash-reveal flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5 text-left">
-            <div className="flex items-center gap-1.5">
-              <img src="/assets/romiia-logo.png" alt="" className="h-[18px] w-[18px] rounded-[6px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.14)" }} />
-              <span className="text-[13px] font-bold tracking-wide" style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+        <div
+          className="dash-reveal relative overflow-hidden rounded-[32px] p-6"
+          style={{ background: "linear-gradient(135deg, rgba(167,155,208,0.12), rgba(165,133,160,0.05))", border: "1px solid rgba(255,255,255,0.10)" }}
+        >
+          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-[0.20]" style={{ background: BRAND.lavender, filter: "blur(70px)" }} />
+          <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full opacity-[0.14]" style={{ background: BRAND.mauve, filter: "blur(60px)" }} />
+
+          <div className="relative flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <img src="/assets/romiia-logo.png" alt="" className="h-9 w-9 rounded-[11px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 6px 18px rgba(126,112,180,0.4)" }} />
+              <span
+                className="text-[24px] font-extrabold leading-none tracking-tight"
+                style={{ backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}
+              >
                 Romiia
               </span>
             </div>
-            <h1 className="text-[30px] font-semibold leading-tight tracking-tight text-white">
-              {greeting(name)}
-            </h1>
+            <button
+              ref={streakBounce.ref}
+              onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
+              className="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2"
+              style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}
+            >
+              <span>🔥</span>
+              <span className="text-[13px] font-semibold text-white/90">
+                {streak.current > 0 ? streak.current : "—"}
+              </span>
+              <ChevronRight size={12} className="text-white/40" />
+            </button>
           </div>
-          <button
-            ref={streakBounce.ref}
-            onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
-            className="mt-1 flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2"
-            style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
-          >
-            <span>🔥</span>
-            <span className="text-[13px] font-semibold text-white/90">
-              {streak.current > 0 ? streak.current : "—"}
-            </span>
-            <ChevronRight size={12} className="text-white/40" />
-          </button>
+
+          <h1 className="relative mt-5 text-left text-[36px] font-semibold leading-[1.05] tracking-tight text-white">
+            {greeting(name)}
+          </h1>
+          <p className="relative mt-1.5 text-left text-[14px] font-medium text-white/55">
+            Your daily build command center.
+          </p>
         </div>
 
         <div className="dash-reveal grid w-full grid-cols-2 gap-3">
-          <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
-              <Flame size={16} />
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
+              <Flame size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[19px] font-semibold leading-none text-white">{ideas?.length ?? 0}</p>
+              <p className="text-[21px] font-semibold leading-none text-white">{ideas?.length ?? 0}</p>
               <p className="mt-1 text-[11.5px] font-medium text-white/55">Ideas</p>
             </div>
           </div>
-          <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #C6A6C6, #A585A0)" }}>
-              <Heart size={16} />
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #C6A6C6, #A585A0)" }}>
+              <Heart size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[19px] font-semibold leading-none text-white">{favCount}</p>
+              <p className="text-[21px] font-semibold leading-none text-white">{favCount}</p>
               <p className="mt-1 text-[11.5px] font-medium text-white/55">Favorites</p>
             </div>
           </div>
@@ -135,19 +148,16 @@ export default function Dashboard() {
                 />
                 <Link to={`/app/idea/${featured.id}`} className="relative block w-full text-left">
                   <Surface radius={26} className="flex flex-col gap-4 p-6">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
-                        <Hammer size={11} />
-                        <span>YOU'RE BUILDING</span>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex flex-col gap-2.5">
+                        <div className="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
+                          <Hammer size={11} />
+                          <span>YOU'RE BUILDING</span>
+                        </div>
+                        <p className="text-left text-[25px] font-semibold leading-snug text-white">{featured.title}</p>
                       </div>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-[44px] font-semibold leading-none text-white">
-                          {Math.round((featured.score + featured.monetizationPotential + featured.potential) / 3)}
-                        </span>
-                        <span className="text-[13px] font-medium text-white/40">/100</span>
-                      </div>
+                      <ScoreRing value={(featured.score + featured.monetizationPotential + featured.potential) / 3} />
                     </div>
-                    <p className="text-left text-[24px] font-semibold leading-snug text-white">{featured.title}</p>
                     <div className="flex flex-col gap-1.5">
                       <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
                       <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
