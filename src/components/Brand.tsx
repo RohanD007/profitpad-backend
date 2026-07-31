@@ -1,8 +1,52 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useEffect } from "react";
 import { X } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform, type Variants } from "framer-motion";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+
+// ---------------------------------------------------------------------------
+// Shared motion building blocks (motion-primitives.com patterns, implemented
+// directly against this project's existing framer-motion dependency).
+// ---------------------------------------------------------------------------
+
+/** Counts smoothly to `value` on mount/change via a spring, instead of just
+ *  printing the number — the "AnimatedNumber" pattern. Renders a MotionValue
+ *  as text directly (framer-motion updates the DOM node itself), so this
+ *  never causes a React re-render on every tick. */
+export function AnimatedNumber({ value, className, style }: { value: number; className?: string; style?: React.CSSProperties }) {
+  const mv = useMotionValue(0);
+  const spring = useSpring(mv, { stiffness: 130, damping: 22, mass: 0.6 });
+  const rounded = useTransform(spring, (v) => Math.round(v).toLocaleString());
+  useEffect(() => { mv.set(value); }, [value, mv]);
+  return <motion.span className={className} style={style}>{rounded}</motion.span>;
+}
+
+const staggerContainer: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.07, delayChildren: 0.03 } },
+};
+const staggerItem: Variants = {
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
+};
+
+/** Wrap a list/section in this, wrap each child in <FadeInItem>, and the
+ *  children animate in one after another on mount instead of popping in all
+ *  at once — the "AnimatedGroup" entrance pattern. */
+export function FadeInStagger({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <motion.div className={className} variants={staggerContainer} initial="hidden" animate="show">
+      {children}
+    </motion.div>
+  );
+}
+export function FadeInItem({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <motion.div className={className} variants={staggerItem}>
+      {children}
+    </motion.div>
+  );
+}
 
 /** Rounded, bordered "brandSurface" panel — the app's default card look. */
 export function Surface({
@@ -47,18 +91,21 @@ export function PrimaryButton({
   className?: string;
 }) {
   return (
-    <button
+    <motion.button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      whileHover={disabled ? undefined : { scale: 1.015, boxShadow: "0 10px 26px rgba(0,0,0,0.34)" }}
+      whileTap={disabled ? undefined : { scale: 0.975 }}
+      transition={{ type: "spring", stiffness: 500, damping: 30 }}
       className={cn(
-        "flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white shadow-lg transition-opacity disabled:opacity-50",
+        "flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white shadow-lg disabled:opacity-50",
         className,
       )}
       style={{ background: GRADIENTS.primaryButton, boxShadow: "0 6px 18px rgba(0,0,0,0.28)" }}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -75,9 +122,12 @@ export function SecondaryButton({
   className?: string;
 }) {
   return (
-    <button
+    <motion.button
       onClick={onClick}
       disabled={disabled}
+      whileHover={disabled ? undefined : { scale: 1.012, background: "rgba(255,255,255,0.06)" }}
+      whileTap={disabled ? undefined : { scale: 0.975 }}
+      transition={{ type: "spring", stiffness: 500, damping: 30 }}
       className={cn(
         "flex h-[54px] w-full items-center justify-center rounded-2xl text-[16px] font-medium text-white/90 disabled:opacity-50",
         className,
@@ -85,7 +135,7 @@ export function SecondaryButton({
       style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.12)" }}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 
@@ -110,9 +160,12 @@ export function BigRowButton({
   borderGradient?: [string, string];
 }) {
   return (
-    <button
+    <motion.button
       onClick={onClick}
-      className="flex w-full items-center gap-3 p-3.5 text-left transition-transform active:scale-[0.99]"
+      whileHover={{ scale: 1.012, y: -1 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ type: "spring", stiffness: 500, damping: 30 }}
+      className="flex w-full items-center gap-3 p-3.5 text-left"
       style={
         borderGradient
           ? {
@@ -137,16 +190,21 @@ export function BigRowButton({
         <p className="truncate text-[12px] font-medium text-white/55">{subtitle}</p>
       </div>
       <span className="text-white/30">›</span>
-    </button>
+    </motion.button>
   );
 }
 
-/** homeStat port — icon + big number + label, used in the stats row. */
+/** homeStat port — icon + big number + label, used in the stats row. Counts
+ *  up when the value is numeric instead of just printing it. */
 export function HomeStat({ value, label, icon, accent }: { value: string | number; label: string; icon: ReactNode; accent: string }) {
   return (
     <Surface radius={16} className="flex flex-col items-center gap-1 py-3">
       <span style={{ color: accent }}>{icon}</span>
-      <span className="text-lg font-semibold text-white">{value}</span>
+      {typeof value === "number" ? (
+        <AnimatedNumber value={value} className="text-lg font-semibold text-white" />
+      ) : (
+        <span className="text-lg font-semibold text-white">{value}</span>
+      )}
       <span className="text-[11px] font-medium text-white/55">{label}</span>
     </Surface>
   );
@@ -160,7 +218,7 @@ export function ScoreRow({ label, value, icon, accent }: { label: string; value:
         <span style={{ color: accent }}>{icon}</span>
       </div>
       <span className="flex-1 text-[13.5px] font-semibold text-white/85">{label}</span>
-      <span className="text-[15px] font-semibold text-white">{value}</span>
+      <AnimatedNumber value={value} className="text-[15px] font-semibold text-white" />
     </div>
   );
 }
@@ -212,9 +270,12 @@ export function ScoreSnapshot({
         <div className="relative flex h-[74px] w-[74px] shrink-0 items-center justify-center">
           <svg width="74" height="74" viewBox="0 0 74 74" className="-rotate-90">
             <circle cx="37" cy="37" r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="8" />
-            <circle
+            <motion.circle
               cx="37" cy="37" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
-              strokeDasharray={`${dash} ${c}`}
+              strokeDasharray={`${c} ${c}`}
+              initial={{ strokeDashoffset: c }}
+              animate={{ strokeDashoffset: c - dash }}
+              transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
             />
             <defs>
               <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -224,7 +285,7 @@ export function ScoreSnapshot({
             </defs>
           </svg>
           <div className="absolute flex flex-col items-center">
-            <span className="text-[22px] font-semibold text-white">{overall}</span>
+            <AnimatedNumber value={overall} className="text-[22px] font-semibold text-white" />
             <span className="text-[8.5px] font-semibold tracking-wider text-white/55">SCORE</span>
           </div>
         </div>
@@ -250,10 +311,16 @@ function Gauge({ label, value, colors }: { label: string; value: number; colors:
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between">
         <span className="text-[11.5px] font-semibold text-white/70">{label}</span>
-        <span className="text-[11.5px] font-semibold text-white/90">{value}</span>
+        <AnimatedNumber value={value} className="text-[11.5px] font-semibold text-white/90" />
       </div>
       <div className="h-[7px] w-full overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full" style={{ width: `${value}%`, background: `linear-gradient(90deg, ${colors[0]}, ${colors[1]})` }} />
+        <motion.div
+          className="h-full rounded-full"
+          style={{ background: `linear-gradient(90deg, ${colors[0]}, ${colors[1]})` }}
+          initial={{ width: 0 }}
+          animate={{ width: `${value}%` }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        />
       </div>
     </div>
   );

@@ -110,29 +110,29 @@ export default function IdeaDetail() {
 
   return (
     <AppShell activeTab={null}>
-      {/* Full-bleed backdrop for this screen — replaces the app-wide purple
-         LiveBackground wash (still mounted behind it via AppShell) with the
-         blueprint ink+grid so widescreen viewports read as one deliberate
-         canvas instead of a narrow mobile column floating in empty space. */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" style={{ background: STUDIO.ink }}>
+      {/* Subtle grid texture over the ORIGINAL LiveBackground (mounted by
+         AppShell, purple wash + drifting orbs, unchanged) — no opaque fill
+         here, so the app's real background shows through everywhere,
+         including the wide gutters on desktop; this just adds a faint
+         technical texture on top of it rather than replacing it. */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div
           className="absolute inset-0"
           style={{
             backgroundImage: `repeating-linear-gradient(0deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px), repeating-linear-gradient(90deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px)`,
           }}
         />
-        <div className="absolute -left-32 -top-32 h-[520px] w-[520px] rounded-full" style={{ background: STUDIO.cyan, opacity: 0.08, filter: "blur(140px)" }} />
-        <div className="absolute -bottom-40 -right-24 h-[560px] w-[560px] rounded-full" style={{ background: STUDIO.coral, opacity: 0.07, filter: "blur(150px)" }} />
       </div>
 
       <main
         className="container relative z-10 mx-auto flex max-w-lg flex-col gap-0 pb-16 pt-6 lg:max-w-6xl lg:grid lg:grid-cols-[400px_1fr] lg:items-start lg:gap-10 lg:pt-14"
         style={{ fontFamily: STUDIO.fontDisplay }}
       >
-        {/* Blueprint panel — the website's own design language for this screen,
-           deliberately distinct from the iOS-mirrored screens elsewhere in the
-           app: an ink-navy technical schematic instead of a purple glass card,
-           since Romiia's actual job is turning a raw idea into a proven plan. */}
+        {/* Blueprint panel — same brand palette/background as the rest of the
+           app, but structured like a technical schematic (corner brackets,
+           monospace data readouts, a connected build path below) instead of
+           a plain glass card, since Romiia's job is turning a raw idea into
+           a proven, buildable plan. */}
         <div
           className="relative px-5 pb-5 pt-5 lg:sticky lg:top-10"
           style={{

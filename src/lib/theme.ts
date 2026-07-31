@@ -62,27 +62,26 @@ export function premiumPalette(seed: number): PremiumPalette {
 }
 
 // ---------------------------------------------------------------------------
-// STUDIO — a deliberately different design language for screens the website
-// owns as its own product surface, rather than mirroring the iOS app
-// pixel-for-pixel. Signature idea: Romiia's job is turning a raw idea into a
-// proven, buildable plan — so this reads like a technical blueprint/schematic
-// rather than another dark-purple "AI app" gradient. Ink-navy instead of
-// violet-black, a structural cyan for linework/labels, a warm coral signal
-// color for the one thing that needs action, monospace for data/annotations
-// paired with a geometric display face for headings. Used first on the idea
-// detail screen; not yet threaded through the rest of the app.
+// STUDIO — a "technical schematic" structural language (corner brackets, a
+// connected build path, monospace data readouts) layered ON TOP OF the
+// app's original lavender/mauve/violet palette and purple LiveBackground
+// wash, not a replacement for them. An earlier pass swapped in an unrelated
+// ink-navy/cyan/coral palette; per explicit direction that lost the original
+// colors and background, so every color here now maps straight back to
+// BRAND. Only the type pairing (Space Grotesk + IBM Plex Mono) is genuinely
+// new — typography, not color/background.
 export const STUDIO = {
-  ink: "#0A0E1A",
-  panel: "#111729",
-  panelSoft: "rgba(17,23,41,0.72)",
-  line: "rgba(110,231,240,0.16)",
-  lineFaint: "rgba(110,231,240,0.07)",
-  cyan: "#6EE7F0",
-  coral: "#FF7A59",
-  green: "#4ADE80",
-  text: "#EDF2F7",
-  textMuted: "rgba(237,242,247,0.58)",
-  textFaint: "rgba(237,242,247,0.36)",
+  ink: BRAND.sheetBg,
+  panel: BRAND.surface,
+  panelSoft: "rgba(0,0,0,0.22)",
+  line: `${BRAND.lavender}29`,
+  lineFaint: `${BRAND.lavender}12`,
+  cyan: BRAND.lavender,
+  coral: BRAND.orange,
+  green: BRAND.green,
+  text: "#FFFFFF",
+  textMuted: "rgba(255,255,255,0.58)",
+  textFaint: "rgba(255,255,255,0.36)",
   fontDisplay: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
   fontMono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 } as const;

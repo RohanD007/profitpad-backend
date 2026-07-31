@@ -8,7 +8,7 @@ import { fetchFounderProfile } from "@/lib/founderProfile";
 import { completedCount, MILESTONES } from "@/lib/buildJourney";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { Surface, PrimaryButton, HomeStat, GradientText, ScoreRow, Sheet } from "@/components/Brand";
+import { Surface, PrimaryButton, HomeStat, GradientText, ScoreRow, Sheet, FadeInStagger, FadeInItem } from "@/components/Brand";
 import { ActivityCalendarSheet } from "@/components/ActivityCalendarSheet";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 
@@ -70,72 +70,80 @@ export default function Dashboard() {
           <ChevronRight size={13} className="text-white/50" />
         </button>
 
-        <div className="grid w-full grid-cols-2 gap-2.5">
-          <HomeStat value={ideas?.length ?? 0} label="Ideas" icon={<Flame size={14} />} accent={BRAND.lavender} />
-          <HomeStat value={favCount} label="Favorites" icon={<Heart size={14} />} accent={BRAND.mauve} />
-        </div>
+        <FadeInStagger className="grid w-full grid-cols-2 gap-2.5">
+          <FadeInItem>
+            <HomeStat value={ideas?.length ?? 0} label="Ideas" icon={<Flame size={14} />} accent={BRAND.lavender} />
+          </FadeInItem>
+          <FadeInItem>
+            <HomeStat value={favCount} label="Favorites" icon={<Heart size={14} />} accent={BRAND.mauve} />
+          </FadeInItem>
+        </FadeInStagger>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!ideas && !error && <p className="pt-4 text-sm text-white/50">Loading your ideas…</p>}
 
-        {featured && (
-          <Link to={`/app/idea/${featured.id}`} className="w-full text-left">
-            <Surface radius={22} className="flex flex-col gap-3 p-[18px]">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide" style={{ color: BRAND.lavender }}>
-                <Hammer size={11} />
-                <span>YOU'RE BUILDING</span>
-              </div>
-              <p className="text-left text-[22px] font-semibold text-white">{featured.title}</p>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[40px] font-semibold text-white">
-                  {Math.round((featured.score + featured.monetizationPotential + featured.potential) / 3)}
-                </span>
-                <span className="text-[14px] font-medium text-white/40">/ 100</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
-                <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
-                <ScoreRow label="Feasibility" value={featured.potential} icon={<Hammer size={11} />} accent={BRAND.green} />
-              </div>
-              <div className="flex flex-col gap-1.5 pt-1">
-                <div className="flex items-center justify-between text-[11.5px] font-semibold">
-                  <span className="text-white/55">Build journey</span>
-                  <span className="text-white/80">
-                    {completedCount(featured.id)} of {MILESTONES.length} steps
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      background: GRADIENTS.success,
-                      width: `${Math.max(4, (completedCount(featured.id) / MILESTONES.length) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-1 pt-0.5 text-[13px] font-semibold" style={{ color: BRAND.pink }}>
-                <ArrowRight size={12} />
-                <span>Open your build</span>
-              </div>
-            </Surface>
-          </Link>
-        )}
+        {(featured || rest.length > 0) && (
+          <FadeInStagger className="flex w-full flex-col gap-2.5">
+            {featured && (
+              <FadeInItem>
+                <Link to={`/app/idea/${featured.id}`} className="w-full text-left">
+                  <Surface radius={22} className="flex flex-col gap-3 p-[18px]">
+                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide" style={{ color: BRAND.lavender }}>
+                      <Hammer size={11} />
+                      <span>YOU'RE BUILDING</span>
+                    </div>
+                    <p className="text-left text-[22px] font-semibold text-white">{featured.title}</p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[40px] font-semibold text-white">
+                        {Math.round((featured.score + featured.monetizationPotential + featured.potential) / 3)}
+                      </span>
+                      <span className="text-[14px] font-medium text-white/40">/ 100</span>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
+                      <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
+                      <ScoreRow label="Feasibility" value={featured.potential} icon={<Hammer size={11} />} accent={BRAND.green} />
+                    </div>
+                    <div className="flex flex-col gap-1.5 pt-1">
+                      <div className="flex items-center justify-between text-[11.5px] font-semibold">
+                        <span className="text-white/55">Build journey</span>
+                        <span className="text-white/80">
+                          {completedCount(featured.id)} of {MILESTONES.length} steps
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            background: GRADIENTS.success,
+                            width: `${Math.max(4, (completedCount(featured.id) / MILESTONES.length) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 pt-0.5 text-[13px] font-semibold" style={{ color: BRAND.pink }}>
+                      <ArrowRight size={12} />
+                      <span>Open your build</span>
+                    </div>
+                  </Surface>
+                </Link>
+              </FadeInItem>
+            )}
 
-        {rest.length > 0 && (
-          <div className="flex w-full flex-col gap-2.5">
             {rest.map((idea) => (
-              <Link key={idea.id} to={`/app/idea/${idea.id}`} className="w-full text-left">
-                <Surface radius={16} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0 text-left">
-                    <p className="truncate text-[14.5px] font-semibold text-white">{idea.title}</p>
-                    <p className="truncate text-[12px] font-medium text-white/55">{idea.tagline}</p>
-                  </div>
-                  <ChevronRight size={14} className="shrink-0 text-white/35" />
-                </Surface>
-              </Link>
+              <FadeInItem key={idea.id}>
+                <Link to={`/app/idea/${idea.id}`} className="w-full text-left">
+                  <Surface radius={16} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0 text-left">
+                      <p className="truncate text-[14.5px] font-semibold text-white">{idea.title}</p>
+                      <p className="truncate text-[12px] font-medium text-white/55">{idea.tagline}</p>
+                    </div>
+                    <ChevronRight size={14} className="shrink-0 text-white/35" />
+                  </Surface>
+                </Link>
+              </FadeInItem>
             ))}
-          </div>
+          </FadeInStagger>
         )}
 
         {ideas && ideas.length === 0 && (

@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { loadIdeas, toggleFavorite, deleteIdea, deleteAllIdeas, type StoredIdea } from "@/lib/ideaContent";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { GradientText } from "@/components/Brand";
+import { GradientText, FadeInStagger, FadeInItem } from "@/components/Brand";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 
 type SortMode = "newest" | "oldest" | "favorites";
@@ -115,19 +115,23 @@ export default function History() {
         )}
 
         {!showGrid && filtered.length > 0 && (
-          <div className="flex flex-col gap-2.5 pb-6">
+          <FadeInStagger className="flex flex-col gap-2.5 pb-6">
             {filtered.map((idea) => (
-              <HistoryRow key={idea.id} idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} onFav={() => onFav(idea)} onDelete={() => onDelete(idea)} />
+              <FadeInItem key={idea.id}>
+                <HistoryRow idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} onFav={() => onFav(idea)} onDelete={() => onDelete(idea)} />
+              </FadeInItem>
             ))}
-          </div>
+          </FadeInStagger>
         )}
 
         {showGrid && filtered.length > 0 && (
-          <div className="grid grid-cols-2 gap-3.5 pb-6">
+          <FadeInStagger className="grid grid-cols-2 gap-3.5 pb-6">
             {filtered.map((idea) => (
-              <HistoryGridCard key={idea.id} idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} />
+              <FadeInItem key={idea.id}>
+                <HistoryGridCard idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} />
+              </FadeInItem>
             ))}
-          </div>
+          </FadeInStagger>
         )}
       </main>
 
