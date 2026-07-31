@@ -213,11 +213,11 @@ export default function IdeaDetail() {
           <div className="relative min-w-0 flex-1">
             <h1
               ref={titleRef}
-              className="text-[32px] font-semibold leading-[1.12] text-white sm:text-[40px]"
+              className="truncate text-[32px] font-semibold leading-[1.12] text-white sm:text-[40px]"
             >
               {brandTitle}
             </h1>
-            <p ref={taglineRef} className="mt-3 max-w-md text-[15px] leading-relaxed text-white/60">
+            <p ref={taglineRef} className="mt-3 truncate text-[15px] leading-relaxed text-white/60">
               {tagline}
             </p>
           </div>
