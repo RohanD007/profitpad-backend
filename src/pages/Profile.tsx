@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { UserCircle2, Mail, Lock, ChevronRight, UserCheck, Settings, ShieldCheck, LifeBuoy, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { fetchFounderProfile } from "@/lib/founderProfile";
 import { AppShell } from "@/components/AppShell";
-import { GradientText } from "@/components/Brand";
+import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { GRADIENTS } from "@/lib/theme";
 import { loadPrivacySettings } from "@/lib/privacySettings";
 
@@ -16,6 +16,9 @@ export default function Profile() {
   const [name, setName] = useState("");
   const redact = loadPrivacySettings().redactPrivateData;
 
+  const mainRef = useRef<HTMLElement>(null);
+  useEntranceStagger(mainRef, ".profile-reveal", [name]);
+
   useEffect(() => {
     if (!user) return;
     fetchFounderProfile(user.id).then((p) => setName(p?.name || ""));
@@ -23,12 +26,12 @@ export default function Profile() {
 
   return (
     <AppShell activeTab="profile">
-      <main className="container relative z-10 max-w-lg pt-6 text-center">
-        <h1 className="mb-5 text-[28px] font-semibold tracking-wide">
+      <main ref={mainRef} className="container relative z-10 max-w-lg pt-6 text-center">
+        <h1 className="profile-reveal mb-5 text-[28px] font-semibold tracking-wide">
           <GradientText gradient={GRADIENTS.titleAlt}>Romiia</GradientText>
         </h1>
 
-        <div className="mb-7 flex flex-col items-center gap-2">
+        <div className="profile-reveal mb-7 flex flex-col items-center gap-2">
           <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
             <UserCircle2 size={54} className="text-white/85" />
           </div>
@@ -93,8 +96,14 @@ function MenuTile({
 }: {
   title: string; subtitle: string; icon: React.ReactNode; gradient: string; onClick: () => void;
 }) {
+  const bounce = usePressBounce<HTMLButtonElement>();
   return (
-    <button onClick={onClick} className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <button
+      ref={bounce.ref}
+      onClick={() => { bounce.onTap(); onClick(); }}
+      className="profile-reveal flex items-center gap-3 rounded-2xl px-4 py-3.5"
+      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+    >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: gradient }}>
         {icon}
       </div>

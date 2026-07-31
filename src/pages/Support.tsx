@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, HelpCircle, BookOpen, ShieldCheck, FileText } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, Sheet } from "@/components/Brand";
+import { GradientText, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
 
 // Verbatim port of SupportView.swift: Help & Support (FAQs, Documentation) +
 // Legal (Privacy Policy, Terms of Use) rows, each opening the real sheet copy.
@@ -54,18 +54,20 @@ type SheetId = "faq" | "docs" | "privacy" | "terms" | null;
 export default function Support() {
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<SheetId>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  useEntranceStagger(mainRef, ".support-reveal", []);
 
   return (
     <AppShell activeTab="profile">
-      <main className="container relative z-10 max-w-lg pt-6">
-        <button onClick={() => navigate("/app/profile")} className="mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
+      <main ref={mainRef} className="container relative z-10 max-w-lg pt-6">
+        <button onClick={() => navigate("/app/profile")} className="support-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
           <ChevronLeft size={18} />
         </button>
-        <h1 className="mb-6 text-[32px] font-semibold">
+        <h1 className="support-reveal mb-6 text-[32px] font-semibold">
           <GradientText gradient="linear-gradient(90deg, #A79BD0, #A585A0)">Support</GradientText>
         </h1>
 
-        <section className="mb-5">
+        <section className="support-reveal mb-5">
           <p className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-wide text-white/50">Help & Support</p>
           <div className="flex flex-col gap-2.5">
             <SupportRow icon={<HelpCircle size={19} />} colors={["#A79BD0", "#A585A0"]} title="FAQs" subtitle="Ideas, scores, validate, build, chat & sync" onClick={() => setSheet("faq")} />
@@ -73,7 +75,7 @@ export default function Support() {
           </div>
         </section>
 
-        <section className="mb-6">
+        <section className="support-reveal mb-6">
           <p className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-wide text-white/50">Legal</p>
           <div className="flex flex-col gap-2.5">
             <SupportRow icon={<ShieldCheck size={19} />} colors={["#7EE8FA", "#7E70B4"]} title="Privacy Policy" subtitle="What we collect and how it's protected" onClick={() => setSheet("privacy")} />
@@ -118,8 +120,14 @@ export default function Support() {
 }
 
 function SupportRow({ icon, colors, title, subtitle, onClick }: { icon: React.ReactNode; colors: [string, string]; title: string; subtitle: string; onClick: () => void }) {
+  const bounce = usePressBounce<HTMLButtonElement>();
   return (
-    <button onClick={onClick} className="flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <button
+      ref={bounce.ref}
+      onClick={() => { bounce.onTap(); onClick(); }}
+      className="flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left"
+      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+    >
       <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})` }}>
         {icon}
       </div>

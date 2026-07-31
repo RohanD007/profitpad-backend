@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronsUpDown, Check, Circle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,7 +13,7 @@ import {
 } from "@/lib/founderProfile";
 import { LiveBackground } from "@/components/LiveBackground";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, PrimaryButton, Sheet } from "@/components/Brand";
+import { GradientText, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { GRADIENTS } from "@/lib/theme";
 
 type ActiveSheet = "goal" | "skills" | "constraints" | null;
@@ -32,6 +32,10 @@ export default function FounderProfilePage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [sheet, setSheet] = useState<ActiveSheet>(null);
+
+  const mainRef = useRef<HTMLElement>(null);
+  const saveBounce = usePressBounce<HTMLButtonElement>();
+  useEntranceStagger(mainRef, ".fp-reveal", [loading]);
 
   useEffect(() => {
     if (!user) return;
@@ -70,51 +74,61 @@ export default function FounderProfilePage() {
 
   return (
     <AppShell activeTab="profile">
-      <main className="container relative z-10 max-w-lg pb-24 pt-8">
+      <main ref={mainRef} className="container relative z-10 max-w-lg pb-24 pt-8">
         <button
           onClick={() => navigate("/app/profile")}
-          className="mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white"
+          className="fp-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white"
         >
           <ChevronLeft size={18} />
         </button>
 
-        <h1 className="mb-2 text-[32px] font-semibold">
-          <GradientText gradient={GRADIENTS.titleAlt}>Founder Profile</GradientText>
-        </h1>
-        <p className="mb-7 text-[14px] font-medium text-white/70">
-          The more Romiia knows about you, the more every idea and answer is made FOR you.
-        </p>
+        <div className="fp-reveal">
+          <h1 className="mb-2 text-[32px] font-semibold">
+            <GradientText gradient={GRADIENTS.titleAlt}>Founder Profile</GradientText>
+          </h1>
+          <p className="mb-7 text-[14px] font-medium text-white/70">
+            The more Romiia knows about you, the more every idea and answer is made FOR you.
+          </p>
+        </div>
 
         <div className="flex flex-col gap-[18px]">
-          <Field
-            label="Your name"
-            value={profile.name}
-            placeholder="What should we call you?"
-            onChange={(v) => setProfile((p) => ({ ...p, name: v }))}
-          />
+          <div className="fp-reveal">
+            <Field
+              label="Your name"
+              value={profile.name}
+              placeholder="What should we call you?"
+              onChange={(v) => setProfile((p) => ({ ...p, name: v }))}
+            />
+          </div>
 
-          <PickerRow
-            label="Your #1 goal right now"
-            summary={profile.goal || "Choose your goal"}
-            chosen={!!profile.goal}
-            onClick={() => setSheet("goal")}
-          />
+          <div className="fp-reveal">
+            <PickerRow
+              label="Your #1 goal right now"
+              summary={profile.goal || "Choose your goal"}
+              chosen={!!profile.goal}
+              onClick={() => setSheet("goal")}
+            />
+          </div>
 
-          <PickerRow
-            label="Your skills & strengths"
-            summary={profile.skills.length ? profile.skills.slice().sort().join(", ") : "Pick your strengths"}
-            chosen={profile.skills.length > 0}
-            onClick={() => setSheet("skills")}
-          />
+          <div className="fp-reveal">
+            <PickerRow
+              label="Your skills & strengths"
+              summary={profile.skills.length ? profile.skills.slice().sort().join(", ") : "Pick your strengths"}
+              chosen={profile.skills.length > 0}
+              onClick={() => setSheet("skills")}
+            />
+          </div>
 
-          <PickerRow
-            label="What's holding you back"
-            summary={profile.constraints.length ? profile.constraints.slice().sort().join(", ") : "Pick your constraints"}
-            chosen={profile.constraints.length > 0}
-            onClick={() => setSheet("constraints")}
-          />
+          <div className="fp-reveal">
+            <PickerRow
+              label="What's holding you back"
+              summary={profile.constraints.length ? profile.constraints.slice().sort().join(", ") : "Pick your constraints"}
+              chosen={profile.constraints.length > 0}
+              onClick={() => setSheet("constraints")}
+            />
+          </div>
 
-          <div className="rounded-2xl bg-white/5 p-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+          <div className="fp-reveal rounded-2xl bg-white/5 p-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-[15px] font-semibold text-white/85">Time you can give</span>
               <span className="text-[13px] font-semibold" style={{ color: "#A79BD0" }}>
@@ -133,9 +147,10 @@ export default function FounderProfilePage() {
           </div>
 
           <button
-            onClick={onSave}
+            ref={saveBounce.ref}
+            onClick={() => { saveBounce.onTap(); onSave(); }}
             disabled={saving}
-            className="mt-1 flex h-[54px] w-full items-center justify-center rounded-full text-[18px] font-semibold text-white disabled:opacity-50"
+            className="fp-reveal mt-1 flex h-[54px] w-full items-center justify-center rounded-full text-[18px] font-semibold text-white disabled:opacity-50"
             style={{ background: saved ? GRADIENTS.success : GRADIENTS.primaryButton }}
           >
             {saved ? "Saved ✓" : saving ? "Saving…" : "Save Profile"}

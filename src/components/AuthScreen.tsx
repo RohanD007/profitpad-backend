@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Mail, Lock, ShieldCheck, Eye, EyeOff, Lock as LockIcon, X, Hash } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBackground } from "@/components/LiveBackground";
+import { useEntranceStagger, usePressBounce } from "@/components/Brand";
 
 // Web port of LoginView.swift — the app's real, single auth screen (a
 // Sign In / Create Account segmented toggle, not two separate screens). Kept
@@ -22,6 +23,14 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForgot, setShowForgot] = useState(false);
+
+  // Note: the wordmark below is a gradient background-clip:text element —
+  // SplitText's per-word spans don't inherit a parent's background-clip
+  // gradient (they'd just render invisible), so it gets a plain fade+rise
+  // as part of the .auth-reveal group instead of useHeadlineReveal.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const submitBounce = usePressBounce<HTMLButtonElement>();
+  useEntranceStagger(containerRef, ".auth-reveal", []);
 
   const isSignUp = mode === "signUp";
   const emailTrim = email.trim();
@@ -63,9 +72,9 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
   return (
     <div className="relative min-h-screen">
       <LiveBackground />
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-6 py-10">
+      <div ref={containerRef} className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-6 py-10">
         {/* brandHeader */}
-        <div className="flex flex-col items-center gap-3">
+        <div className="auth-reveal flex flex-col items-center gap-3">
           <img
             src="/assets/romiia-logo.png"
             alt="Romiia"
@@ -90,7 +99,7 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
 
         {/* glassCard */}
         <div
-          className="flex w-full flex-col gap-4 rounded-[30px] p-[22px]"
+          className="auth-reveal flex w-full flex-col gap-4 rounded-[30px] p-[22px]"
           style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 24px 48px rgba(0,0,0,0.35)" }}
         >
           {/* modeSwitcher */}
@@ -172,7 +181,8 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
 
           {/* primaryButton */}
           <button
-            onClick={submit}
+            ref={submitBounce.ref}
+            onClick={() => { submitBounce.onTap(); submit(); }}
             disabled={isLoading || !canSubmit}
             className="flex h-[58px] items-center justify-center rounded-2xl text-[18px] font-semibold text-white disabled:opacity-45"
             style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)", boxShadow: canSubmit ? "0 8px 18px rgba(165,133,160,0.45)" : undefined }}
@@ -199,7 +209,7 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
         </div>
 
         {/* legalFootnote */}
-        <div className="flex flex-col items-center gap-2">
+        <div className="auth-reveal flex flex-col items-center gap-2">
           <div className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/70" style={{ background: "rgba(255,255,255,0.08)" }}>
             <Lock size={11} />
             End-to-end encrypted

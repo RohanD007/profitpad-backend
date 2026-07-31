@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, Eye, EyeOff, Hand, Lock, LockOpen, Clipboard } from "lucide-react";
+import gsap from "gsap";
 import { AppShell } from "@/components/AppShell";
-import { GradientText } from "@/components/Brand";
+import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import {
   loadPrivacySettings, setRedactPrivateData, setLimitAnalytics, setAppLockAndShield, setClearClipboardOnExit,
 } from "@/lib/privacySettings";
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // Web port of PrivacyView.swift's 4 real toggles (not the earlier 3
 // read-only info rows). Real effects where a browser equivalent exists:
@@ -17,20 +20,22 @@ export default function Privacy() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState(loadPrivacySettings());
   const [showConfirm, setShowConfirm] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useEntranceStagger(mainRef, ".priv-reveal", []);
 
   const update = (patch: Partial<typeof settings>) => setSettings((s) => ({ ...s, ...patch }));
 
   return (
     <AppShell activeTab="profile">
-      <main className="container relative z-10 max-w-lg pt-6">
-        <button onClick={() => navigate("/app/profile")} className="mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
+      <main ref={mainRef} className="container relative z-10 max-w-lg pt-6">
+        <button onClick={() => navigate("/app/profile")} className="priv-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
           <ChevronLeft size={18} />
         </button>
-        <h1 className="mb-6 text-[32px] font-semibold">
+        <h1 className="priv-reveal mb-6 text-[32px] font-semibold">
           <GradientText gradient="linear-gradient(90deg, #A79BD0, #A585A0)">Privacy</GradientText>
         </h1>
 
-        <section className="mb-6">
+        <section className="priv-reveal mb-6">
           <p className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-wide text-white/50">Privacy Controls</p>
           <div className="flex flex-col gap-2.5">
             <ToggleRow
@@ -79,7 +84,7 @@ export default function Privacy() {
           </div>
         </section>
 
-        <section className="rounded-2xl bg-white/[0.04] p-4" style={{ border: "1px solid rgba(255,255,255,0.06)" }}>
+        <section className="priv-reveal rounded-2xl bg-white/[0.04] p-4" style={{ border: "1px solid rgba(255,255,255,0.06)" }}>
           <StatusLine active={settings.redactPrivateData} onText="Private fields are redacted." offText="Private fields are visible." />
           <StatusLine active={settings.limitAnalytics} onText="Analytics disabled. Personalization reduced." offText="Analytics enabled. Personalization active." />
           <StatusLine active={settings.appLockAndShield} onText="App Lock enabled." offText="App Lock is off." />
@@ -116,8 +121,28 @@ function ToggleRow({
 }: {
   icon: React.ReactNode; iconColor: string; colors: [string, string]; title: string; subtitle: string; value: boolean; onChange: (v: boolean) => void;
 }) {
+  const knobRef = useRef<HTMLDivElement>(null);
+  const bounce = usePressBounce<HTMLButtonElement>();
+
+  // GSAP spring for the knob instead of a flat CSS transition — snaps past
+  // its resting position slightly before settling, so flipping a switch
+  // feels like a real mechanical toggle.
+  useEffect(() => {
+    if (!knobRef.current) return;
+    if (prefersReducedMotion()) {
+      gsap.set(knobRef.current, { x: value ? 20 : 0 });
+      return;
+    }
+    gsap.to(knobRef.current, { x: value ? 20 : 0, duration: 0.45, ease: "elastic.out(1, 0.65)" });
+  }, [value]);
+
   return (
-    <button onClick={() => onChange(!value)} className="flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
+    <button
+      ref={bounce.ref}
+      onClick={() => { bounce.onTap(); onChange(!value); }}
+      className="priv-reveal flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left"
+      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+    >
       <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl" style={{ background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`, color: iconColor }}>
         {icon}
       </div>
@@ -126,7 +151,7 @@ function ToggleRow({
         <p className="text-[12px] font-medium text-white/60">{subtitle}</p>
       </div>
       <div className="flex h-[30px] w-[52px] shrink-0 items-center rounded-full p-1" style={{ background: "rgba(255,255,255,0.14)" }}>
-        <div className="h-[22px] w-[22px] rounded-full transition-transform" style={{ background: value ? "rgba(67,233,123,0.85)" : "rgba(255,255,255,0.45)", transform: value ? "translateX(20px)" : "translateX(0)" }} />
+        <div ref={knobRef} className="h-[22px] w-[22px] rounded-full" style={{ background: value ? "rgba(67,233,123,0.85)" : "rgba(255,255,255,0.45)" }} />
       </div>
     </button>
   );

@@ -2,15 +2,88 @@ import { type ReactNode, useId, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform, type Variants } from "framer-motion";
 import gsap from "gsap";
+import { SplitText } from "gsap/SplitText";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
+gsap.registerPlugin(SplitText);
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // ---------------------------------------------------------------------------
 // Shared motion building blocks (motion-primitives.com patterns, implemented
 // directly against this project's existing framer-motion dependency).
 // ---------------------------------------------------------------------------
+
+/** App-wide GSAP entrance: fades + rises every element matching `selector`
+ *  inside `containerRef` on mount, staggered — the same "cascade in" moment
+ *  used by IdeaDetail's bento grid, reused here so every other screen (auth
+ *  forms, Dashboard rows, History cards, settings lists) gets the same
+ *  premium feel instead of a flat instant render. Call once per page; pass
+ *  a dependency array (e.g. `[loading]`) to re-run once data finishes
+ *  loading instead of animating empty placeholders. */
+export function useEntranceStagger(
+  containerRef: React.RefObject<HTMLElement>,
+  selector: string,
+  deps: React.DependencyList = [],
+  opts: { stagger?: number; y?: number; duration?: number; delay?: number } = {},
+) {
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    const items = root.querySelectorAll<HTMLElement>(selector);
+    if (!items.length) return;
+    if (prefersReducedMotion()) {
+      gsap.set(items, { opacity: 1, y: 0 });
+      return;
+    }
+    gsap.set(items, { opacity: 0, y: opts.y ?? 22 });
+    const tween = gsap.to(items, {
+      opacity: 1,
+      y: 0,
+      duration: opts.duration ?? 0.6,
+      ease: "power3.out",
+      stagger: opts.stagger ?? 0.07,
+      delay: opts.delay ?? 0,
+    });
+    return () => { tween.kill(); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** GSAP word-reveal for a page's headline — same SplitText rise-in used on
+ *  Landing.tsx's hero and IdeaDetail's title, factored out so any screen
+ *  with a real headline (auth, settings, static content pages) can use it
+ *  without re-registering SplitText or duplicating the timeline. */
+export function useHeadlineReveal(ref: React.RefObject<HTMLElement>, deps: React.DependencyList = []) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (prefersReducedMotion()) {
+      gsap.set(el, { opacity: 1 });
+      return;
+    }
+    let split: SplitText | null = null;
+    try {
+      split = SplitText.create(el, { type: "words" });
+      gsap.set(split.words, { yPercent: 120, opacity: 0 });
+      gsap.to(split.words, { yPercent: 0, opacity: 1, duration: 0.65, ease: "power4.out", stagger: 0.045 });
+    } catch {
+      gsap.set(el, { opacity: 0 });
+      gsap.to(el, { opacity: 1, duration: 0.4 });
+    }
+    return () => { split?.revert(); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Quick elastic tap-bounce for a button ref — the same tactile feedback
+ *  used on the Build It sheet's dropdowns, generalized for any button. */
+export function usePressBounce<T extends HTMLElement = HTMLButtonElement>() {
+  const ref = useRef<T>(null);
+  const onTap = () => {
+    if (!ref.current || prefersReducedMotion()) return;
+    gsap.fromTo(ref.current, { scale: 0.97 }, { scale: 1, duration: 0.34, ease: "elastic.out(1, 0.5)" });
+  };
+  return { ref, onTap };
+}
 
 /** Counts smoothly to `value` on mount/change via a spring, instead of just
  *  printing the number — the "AnimatedNumber" pattern. Renders a MotionValue

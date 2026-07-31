@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Sparkles, Zap, RefreshCw,
@@ -6,6 +6,7 @@ import {
   Camera, Dumbbell, PawPrint, Leaf, Music, Home as HomeIcon, ShoppingBag,
   Footprints, Package,
 } from "lucide-react";
+import gsap from "gsap";
 import { useAuth } from "@/hooks/useAuth";
 import { generateIdea, saveIdea } from "@/lib/ideaContent";
 import { LimitReachedError } from "@/lib/aiProxy";
@@ -13,8 +14,10 @@ import { fetchFounderProfile, founderPromptContext } from "@/lib/founderProfile"
 import { recordActivity } from "@/lib/streak";
 import { proceduralSparks, type Spark } from "@/lib/sparks";
 import { AppShell } from "@/components/AppShell";
-import { GradientText } from "@/components/Brand";
+import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { BRAND, GRADIENTS } from "@/lib/theme";
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // lucide equivalents for the SF Symbols the app's spark bank uses.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,7 +60,18 @@ export default function Generate() {
   const [error, setError] = useState<string | null>(null);
   const [sparks, setSparks] = useState<Spark[]>(() => proceduralSparks(4));
 
+  const mainRef = useRef<HTMLElement>(null);
+  const refreshIconRef = useRef<SVGSVGElement>(null);
+  const generateBounce = usePressBounce<HTMLButtonElement>();
+  useEntranceStagger(mainRef, ".gen-reveal", []);
+  // Re-stagger just the spark tiles whenever the set changes, independent of
+  // the once-on-mount page entrance above.
+  useEntranceStagger(mainRef, ".spark-tile", [sparks], { y: 14, duration: 0.4, stagger: 0.045 });
+
   const refreshSparks = () => {
+    if (refreshIconRef.current && !prefersReducedMotion()) {
+      gsap.to(refreshIconRef.current, { rotate: "+=180", duration: 0.5, ease: "power2.inOut" });
+    }
     const seen = new Set(sparks.map((s) => s.text.toLowerCase()));
     setSparks(proceduralSparks(4, seen));
   };
@@ -105,16 +119,18 @@ export default function Generate() {
 
   return (
     <AppShell activeTab="generate">
-      <main className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-16 pt-8 text-center">
-        <Sparkles size={26} style={{ color: BRAND.mauve }} />
-        <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide">
-          <GradientText gradient={GRADIENTS.titleAlt}>Generate</GradientText>
-        </h1>
-        <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide text-white">Your Idea</h1>
-        <p className="pt-1.5 text-[15px] font-semibold text-white/75">Turn your spark into a high-signal idea.</p>
+      <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-16 pt-8 text-center">
+        <div className="gen-reveal flex flex-col items-center gap-1">
+          <Sparkles size={26} style={{ color: BRAND.mauve }} />
+          <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide">
+            <GradientText gradient={GRADIENTS.titleAlt}>Generate</GradientText>
+          </h1>
+          <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide text-white">Your Idea</h1>
+          <p className="pt-1.5 text-[15px] font-semibold text-white/75">Turn your spark into a high-signal idea.</p>
+        </div>
 
         <div
-          className="mt-6 w-full rounded-[30px] p-4"
+          className="gen-reveal mt-6 w-full rounded-[30px] p-4"
           style={{
             background: "rgba(255,255,255,0.035)",
             border: "1px solid transparent",
@@ -139,7 +155,7 @@ export default function Generate() {
           />
         </div>
 
-        <div className="mt-4 w-full">
+        <div className="gen-reveal mt-4 w-full">
           <div className="mb-3.5 flex items-center justify-between px-2">
             <span className="text-[13px] font-semibold tracking-widest text-white/55">NEED A SPARK?</span>
             <button
@@ -147,7 +163,7 @@ export default function Generate() {
               className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-[12px] font-semibold text-white/90"
               style={{ border: "1px solid rgba(255,255,255,0.16)" }}
             >
-              <RefreshCw size={12} />
+              <RefreshCw ref={refreshIconRef} size={12} />
               Refresh
             </button>
           </div>
@@ -158,7 +174,7 @@ export default function Generate() {
                 <button
                   key={s.text}
                   onClick={() => setPrompt(s.text)}
-                  className="flex items-center gap-3 rounded-2xl bg-white/[0.045] px-3.5 py-4 text-left"
+                  className="spark-tile flex items-center gap-3 rounded-2xl bg-white/[0.045] px-3.5 py-4 text-left transition-transform active:scale-[0.97]"
                   style={{ border: "1px solid rgba(255,255,255,0.10)" }}
                 >
                   <span style={{ color: s.a }}>
@@ -176,9 +192,10 @@ export default function Generate() {
         {error && <p className="pt-3 text-sm text-destructive">{error}</p>}
 
         <button
-          onClick={onGenerate}
+          ref={generateBounce.ref}
+          onClick={() => { generateBounce.onTap(); onGenerate(); }}
           disabled={stage !== "idle" || !prompt.trim()}
-          className="mt-5 flex h-[58px] w-full items-center justify-center gap-3 rounded-full text-[20px] font-semibold text-white shadow-lg disabled:opacity-50"
+          className="gen-reveal mt-5 flex h-[58px] w-full items-center justify-center gap-3 rounded-full text-[20px] font-semibold text-white shadow-lg disabled:opacity-50"
           style={{ background: GRADIENTS.primaryButton, boxShadow: `0 8px 20px ${BRAND.violet}4D` }}
         >
           <Zap size={19} />

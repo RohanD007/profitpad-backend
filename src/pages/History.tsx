@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Grid2x2, List, Trash2, Search, Heart, Hammer, ChevronRight, X } from "lucide-react";
@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { loadIdeas, toggleFavorite, deleteIdea, deleteAllIdeas, type StoredIdea } from "@/lib/ideaContent";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, FadeInStagger, FadeInItem } from "@/components/Brand";
+import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 
 type SortMode = "newest" | "oldest" | "favorites";
@@ -25,6 +25,10 @@ export default function History() {
   const [sort, setSort] = useState<SortMode>("newest");
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const committedId = getCommittedId();
+
+  const mainRef = useRef<HTMLElement>(null);
+  const viewToggleBounce = usePressBounce<HTMLButtonElement>();
+  useEntranceStagger(mainRef, ".hist-header-reveal", []);
 
   const reload = () => {
     if (!user || !dek) return;
@@ -46,6 +50,8 @@ export default function History() {
       return sort === "oldest" ? da - db : db - da;
     });
 
+  useEntranceStagger(mainRef, ".hist-item-reveal", [filtered.length, showGrid, sort, search]);
+
   const onFav = async (idea: StoredIdea) => {
     await toggleFavorite(idea.id, !idea.isFavorite);
     reload();
@@ -63,8 +69,8 @@ export default function History() {
 
   return (
     <AppShell activeTab="history">
-      <main className="container relative z-10 max-w-2xl pt-6">
-        <div className="mb-2 flex items-center justify-between">
+      <main ref={mainRef} className="container relative z-10 max-w-2xl pt-6">
+        <div className="hist-header-reveal mb-2 flex items-center justify-between">
           <div>
             <h1 className="text-[28px] font-semibold tracking-wide">
               <GradientText gradient={GRADIENTS.titleAlt}>Romiia</GradientText>
@@ -74,7 +80,11 @@ export default function History() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setShowGrid((s) => !s)} className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.08] text-white/85">
+            <button
+              ref={viewToggleBounce.ref}
+              onClick={() => { viewToggleBounce.onTap(); setShowGrid((s) => !s); }}
+              className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.08] text-white/85"
+            >
               {showGrid ? <List size={15} /> : <Grid2x2 size={15} />}
             </button>
             {filtered.length > 0 && (
@@ -85,7 +95,7 @@ export default function History() {
           </div>
         </div>
 
-        <div className="my-3 flex gap-3">
+        <div className="hist-header-reveal my-3 flex gap-3">
           {(["newest", "oldest", "favorites"] as SortMode[]).map((m) => (
             <button
               key={m}
@@ -98,7 +108,7 @@ export default function History() {
           ))}
         </div>
 
-        <div className="mb-4 flex items-center gap-2 rounded-2xl bg-white/[0.12] px-4 py-3.5">
+        <div className="hist-header-reveal mb-4 flex items-center gap-2 rounded-2xl bg-white/[0.12] px-4 py-3.5">
           <Search size={16} className="text-white/60" />
           <input
             value={search}
@@ -116,23 +126,23 @@ export default function History() {
         )}
 
         {!showGrid && filtered.length > 0 && (
-          <FadeInStagger className="flex flex-col gap-2.5 pb-6">
+          <div className="flex flex-col gap-2.5 pb-6">
             {filtered.map((idea) => (
-              <FadeInItem key={idea.id}>
+              <div className="hist-item-reveal" key={idea.id}>
                 <HistoryRow idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} onFav={() => onFav(idea)} onDelete={() => onDelete(idea)} />
-              </FadeInItem>
+              </div>
             ))}
-          </FadeInStagger>
+          </div>
         )}
 
         {showGrid && filtered.length > 0 && (
-          <FadeInStagger className="grid grid-cols-2 gap-3.5 pb-6">
+          <div className="grid grid-cols-2 gap-3.5 pb-6">
             {filtered.map((idea) => (
-              <FadeInItem key={idea.id}>
+              <div className="hist-item-reveal" key={idea.id}>
                 <HistoryGridCard idea={idea} isBuilding={committedId === idea.id} onOpen={() => navigate(`/app/idea/${idea.id}`)} />
-              </FadeInItem>
+              </div>
             ))}
-          </FadeInStagger>
+          </div>
         )}
       </main>
 

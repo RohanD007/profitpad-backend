@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Flame, Heart, DollarSign, Hammer, ChevronRight, ArrowRight } from "lucide-react";
+import gsap from "gsap";
 import { useAuth } from "@/hooks/useAuth";
 import { loadIdeas, type StoredIdea } from "@/lib/ideaContent";
 import { getStreak } from "@/lib/streak";
@@ -8,9 +9,13 @@ import { fetchFounderProfile } from "@/lib/founderProfile";
 import { completedCount, MILESTONES } from "@/lib/buildJourney";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { Surface, PrimaryButton, HomeStat, GradientText, ScoreRow, Sheet, FadeInStagger, FadeInItem } from "@/components/Brand";
+import { Surface, PrimaryButton, HomeStat, GradientText, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
+// FadeInStagger/FadeInItem (framer-motion) replaced by useEntranceStagger
+// (GSAP) above, matching the rest of this revamp.
 import { ActivityCalendarSheet } from "@/components/ActivityCalendarSheet";
 import { BRAND, GRADIENTS } from "@/lib/theme";
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 function greeting(name: string): string {
   const h = new Date().getHours();
@@ -27,6 +32,28 @@ export default function Dashboard() {
   const [showActivity, setShowActivity] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const streak = getStreak();
+
+  const mainRef = useRef<HTMLElement>(null);
+  const featuredCardRef = useRef<HTMLDivElement>(null);
+  const streakBounce = usePressBounce<HTMLButtonElement>();
+  const howItWorksBounce = usePressBounce<HTMLButtonElement>();
+  useEntranceStagger(mainRef, ".dash-reveal", [ideas]);
+
+  // Subtle breathing glow on the "you're building" card — same technique as
+  // IdeaDetail's ChatTile, so the one thing the user should act on today
+  // feels quietly alive instead of static.
+  useEffect(() => {
+    const el = featuredCardRef.current;
+    if (!el || prefersReducedMotion()) return;
+    const tween = gsap.to(el, {
+      boxShadow: `0 0 0 1px ${BRAND.lavender}55, 0 20px 50px ${BRAND.lavender}22`,
+      duration: 1.8,
+      repeat: -1,
+      yoyo: true,
+      ease: "sine.inOut",
+    });
+    return () => { tween.kill(); };
+  }, [ideas]);
 
   useEffect(() => {
     if (!user || !dek) return;
@@ -47,8 +74,8 @@ export default function Dashboard() {
 
   return (
     <AppShell activeTab="home">
-      <main className="container relative z-10 flex max-w-xl flex-col items-center gap-4 pb-40 pt-6 text-center">
-        <div className="flex flex-col items-center gap-1.5 pt-2">
+      <main ref={mainRef} className="container relative z-10 flex max-w-xl flex-col items-center gap-4 pb-40 pt-6 text-center">
+        <div className="dash-reveal flex flex-col items-center gap-1.5 pt-2">
           <h1 className="text-[34px] font-semibold tracking-wide">
             <GradientText>Romiia</GradientText>
           </h1>
@@ -56,8 +83,9 @@ export default function Dashboard() {
         </div>
 
         <button
-          onClick={() => setShowActivity(true)}
-          className="flex items-center gap-2 rounded-full px-4 py-2"
+          ref={streakBounce.ref}
+          onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
+          className="dash-reveal flex items-center gap-2 rounded-full px-4 py-2"
           style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
         >
           <span>🔥</span>
@@ -70,22 +98,18 @@ export default function Dashboard() {
           <ChevronRight size={13} className="text-white/50" />
         </button>
 
-        <FadeInStagger className="grid w-full grid-cols-2 gap-2.5">
-          <FadeInItem>
-            <HomeStat value={ideas?.length ?? 0} label="Ideas" icon={<Flame size={14} />} accent={BRAND.lavender} />
-          </FadeInItem>
-          <FadeInItem>
-            <HomeStat value={favCount} label="Favorites" icon={<Heart size={14} />} accent={BRAND.mauve} />
-          </FadeInItem>
-        </FadeInStagger>
+        <div className="dash-reveal grid w-full grid-cols-2 gap-2.5">
+          <HomeStat value={ideas?.length ?? 0} label="Ideas" icon={<Flame size={14} />} accent={BRAND.lavender} />
+          <HomeStat value={favCount} label="Favorites" icon={<Heart size={14} />} accent={BRAND.mauve} />
+        </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!ideas && !error && <p className="pt-4 text-sm text-white/50">Loading your ideas…</p>}
 
         {(featured || rest.length > 0) && (
-          <FadeInStagger className="flex w-full flex-col gap-2.5">
+          <div className="flex w-full flex-col gap-2.5">
             {featured && (
-              <FadeInItem>
+              <div ref={featuredCardRef} className="dash-reveal" style={{ borderRadius: 22 }}>
                 <Link to={`/app/idea/${featured.id}`} className="w-full text-left">
                   <Surface radius={22} className="flex flex-col gap-3 p-[18px]">
                     <div className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide" style={{ color: BRAND.lavender }}>
@@ -127,11 +151,11 @@ export default function Dashboard() {
                     </div>
                   </Surface>
                 </Link>
-              </FadeInItem>
+              </div>
             )}
 
             {rest.map((idea) => (
-              <FadeInItem key={idea.id}>
+              <div className="dash-reveal" key={idea.id}>
                 <Link to={`/app/idea/${idea.id}`} className="w-full text-left">
                   <Surface radius={16} className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0 text-left">
@@ -141,9 +165,9 @@ export default function Dashboard() {
                     <ChevronRight size={14} className="shrink-0 text-white/35" />
                   </Surface>
                 </Link>
-              </FadeInItem>
+              </div>
             ))}
-          </FadeInStagger>
+          </div>
         )}
 
         {ideas && ideas.length === 0 && (
@@ -168,7 +192,11 @@ export default function Dashboard() {
             {featured ? "Generate new idea" : "Create your first idea"}
           </PrimaryButton>
         </div>
-        <button onClick={() => setShowHowItWorks(true)} className="text-[14px] font-medium text-white/55">
+        <button
+          ref={howItWorksBounce.ref}
+          onClick={() => { howItWorksBounce.onTap(); setShowHowItWorks(true); }}
+          className="text-[14px] font-medium text-white/55"
+        >
           How it works
         </button>
       </main>
