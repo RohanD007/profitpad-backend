@@ -550,6 +550,7 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
   const [showCode, setShowCode] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const codeTrigger = useAccordionTrigger(openCode);
 
   useEffect(() => {
     if (!open || kit) return;
@@ -617,7 +618,8 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
         {/* starterCodeSection — "YOUR FULL APP — RUN IT LIVE" */}
         <div className="flex flex-col gap-2.5">
           <button
-            onClick={toggleCodeSection}
+            ref={codeTrigger.btnRef}
+            onClick={() => { codeTrigger.onTap(); toggleCodeSection(); }}
             className="flex items-center justify-between rounded-2xl px-4 py-3.5"
             style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)" }}
           >
@@ -625,12 +627,12 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
             {genCode ? (
               <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : (
-              <ChevronRight size={13} className={cn("text-white/50 transition-transform", openCode && "rotate-90")} />
+              <ChevronRight ref={codeTrigger.chevronRef} size={13} className="text-white/50" />
             )}
           </button>
 
-          {openCode && (
-            genCode ? (
+          <AnimatedReveal open={openCode}>
+            {genCode ? (
               <div className="flex h-[220px] flex-col items-center justify-center gap-3 rounded-2xl text-center" style={{ background: BRAND.surface }}>
                 <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                 <p className="text-[15px] font-semibold text-white/88">Building your app…</p>
@@ -683,8 +685,8 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
                   ↻ Regenerate
                 </button>
               </div>
-            )
-          )}
+            )}
+          </AnimatedReveal>
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -737,14 +739,98 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
   );
 }
 
+/** Shared GSAP accordion body for the Build It sheet's 3 sections. Keeps
+ *  content mounted through the close animation (same mounted-state pattern
+ *  as Brand.tsx's Sheet) so it can animate height→0 + fade-out instead of
+ *  vanishing instantly, and animates height 0→auto + fade+rise on open —
+ *  GSAP core handles animating to "auto" natively. */
+function AnimatedReveal({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    if (!mounted) return;
+    const wrap = wrapRef.current;
+    const inner = innerRef.current;
+    if (!wrap || !inner || prefersReducedMotion()) {
+      setMounted(false);
+      return;
+    }
+    const tl = gsap.timeline({ onComplete: () => setMounted(false) });
+    tl.to(inner, { opacity: 0, y: -6, duration: 0.16, ease: "power2.in" }, 0)
+      .to(wrap, { height: 0, duration: 0.3, ease: "power3.inOut" }, 0.02);
+    return () => { tl.kill(); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const wrap = wrapRef.current;
+    const inner = innerRef.current;
+    if (!wrap || !inner) return;
+    if (prefersReducedMotion()) {
+      gsap.set(wrap, { height: "auto" });
+      gsap.set(inner, { opacity: 1, y: 0 });
+      return;
+    }
+    gsap.set(wrap, { height: 0, overflow: "hidden" });
+    gsap.set(inner, { opacity: 0, y: -8 });
+    const tl = gsap.timeline();
+    tl.to(wrap, { height: "auto", duration: 0.4, ease: "power3.out" })
+      .to(inner, { opacity: 1, y: 0, duration: 0.32, ease: "power2.out" }, 0.1);
+    return () => { tl.kill(); };
+  }, [open, mounted]);
+
+  if (!mounted) return null;
+  return (
+    <div ref={wrapRef} style={{ overflow: "hidden" }}>
+      <div ref={innerRef} className="px-1 pt-2.5">{children}</div>
+    </div>
+  );
+}
+
+/** Chevron rotation + a quick tactile press-bounce on the trigger, shared by
+ *  all 3 Build It sections. Replaces the old CSS `rotate-90` transition with
+ *  a snappier GSAP spring so opening a section actually feels like a tap. */
+function useAccordionTrigger(open: boolean) {
+  const chevronRef = useRef<SVGSVGElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!chevronRef.current) return;
+    gsap.to(chevronRef.current, {
+      rotate: open ? 90 : 0,
+      duration: prefersReducedMotion() ? 0 : 0.4,
+      ease: "back.out(1.8)",
+    });
+  }, [open]);
+
+  const onTap = () => {
+    if (!btnRef.current || prefersReducedMotion()) return;
+    gsap.fromTo(btnRef.current, { scale: 0.98 }, { scale: 1, duration: 0.32, ease: "elastic.out(1, 0.5)" });
+  };
+
+  return { chevronRef, btnRef, onTap };
+}
+
 function Dropdown({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  const { chevronRef, btnRef, onTap } = useAccordionTrigger(open);
   return (
     <div className="flex flex-col gap-2.5">
-      <button onClick={onToggle} className="flex items-center justify-between rounded-2xl px-4 py-3.5" style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)" }}>
+      <button
+        ref={btnRef}
+        onClick={() => { onTap(); onToggle(); }}
+        className="flex items-center justify-between rounded-2xl px-4 py-3.5"
+        style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)" }}
+      >
         <span className="text-[15px] font-semibold text-white">{title}</span>
-        <ChevronRight size={13} className={cn("text-white/50 transition-transform", open && "rotate-90")} />
+        <ChevronRight ref={chevronRef} size={13} className="text-white/50" />
       </button>
-      {open && <div className="px-1">{children}</div>}
+      <AnimatedReveal open={open}>{children}</AnimatedReveal>
     </div>
   );
 }
