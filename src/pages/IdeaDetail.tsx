@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
   Sparkles, ChevronRight, ChevronLeft, Layers, FileText, Zap, ShieldCheck,
   MessageCircle, Copy, Flag, Target, MessageSquare, Globe, Hammer,
@@ -346,6 +347,11 @@ function Gauge({ label, value, color }: { label: string; value: number; color: s
 /** One node on the build path — a diamond marker on the connecting line plus
  *  a squared-off panel row (deliberately not a rounded pill, to keep the
  *  technical/blueprint read consistent with the header). */
+// Hovering any row slides a soft highlight from wherever it last was into
+// this one — one shared motion element (layoutId) handing off between rows,
+// same technique as PillTabBar and TabBar's active-pill, applied to hover
+// instead of selection here (the "Animated Card Background" case from
+// motion-primitives.com/docs/animated-background).
 function PathRow({
   icon, title, subtitle, accent, trailing, onClick, active,
 }: {
@@ -357,6 +363,7 @@ function PathRow({
   onClick: () => void;
   active?: boolean;
 }) {
+  const [hovered, setHovered] = useState(false);
   return (
     <div className="relative">
       <span
@@ -365,17 +372,29 @@ function PathRow({
       />
       <button
         onClick={onClick}
-        className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
+        className="relative flex w-full items-center gap-3 overflow-hidden px-3.5 py-3 text-left"
         style={{ border: `1px solid ${active ? accent : STUDIO.line}`, background: active ? `${accent}14` : STUDIO.panelSoft }}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ border: `1px solid ${accent}55`, color: accent }}>
+        {hovered && !active && (
+          <motion.span
+            layoutId="path-row-hover"
+            className="absolute inset-0"
+            style={{ background: `${accent}12` }}
+            transition={{ type: "spring", stiffness: 500, damping: 36 }}
+          />
+        )}
+        <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center" style={{ border: `1px solid ${accent}55`, color: accent }}>
           {icon}
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="relative z-10 min-w-0 flex-1">
           <span className="block truncate text-[14.5px] font-semibold" style={{ color: STUDIO.text }}>{title}</span>
           <span className="block truncate text-[11.5px]" style={{ color: STUDIO.textMuted, fontFamily: "system-ui, sans-serif" }}>{subtitle}</span>
         </span>
-        {trailing ?? <ChevronRight size={13} style={{ color: STUDIO.textFaint }} />}
+        <span className="relative z-10">{trailing ?? <ChevronRight size={13} style={{ color: STUDIO.textFaint }} />}</span>
       </button>
     </div>
   );

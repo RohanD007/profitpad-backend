@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { Home, Sparkles, Clock, CircleUserRound } from "lucide-react";
+import { motion } from "framer-motion";
 import { BRAND } from "@/lib/theme";
 
 // Web port of ContentView.swift's TabView — same 4 tabs, same order, same
@@ -34,11 +35,21 @@ export function TabBar({ active }: { active: "home" | "generate" | "history" | "
             <button
               key={t.id}
               onClick={() => navigate(t.path)}
-              className="flex flex-1 flex-col items-center gap-1 rounded-2xl py-1.5"
+              className="relative flex flex-1 flex-col items-center gap-1 rounded-2xl py-1.5"
             >
-              <Icon size={22} color={isActive ? BRAND.lavender : "rgba(255,255,255,0.45)"} fill={isActive && (t.id === "home" || t.id === "profile") ? BRAND.lavender : "none"} />
-              <span className="text-[10.5px] font-semibold" style={{ color: isActive ? BRAND.lavender : "rgba(255,255,255,0.45)" }}>
-                {t.label}
+              {isActive && (
+                <motion.span
+                  layoutId="tabbar-active-pill"
+                  className="absolute inset-0 rounded-2xl"
+                  style={{ background: "rgba(167,155,208,0.14)" }}
+                  transition={{ type: "spring", stiffness: 480, damping: 32 }}
+                />
+              )}
+              <span className="relative z-10 flex flex-col items-center gap-1">
+                <Icon size={22} color={isActive ? BRAND.lavender : "rgba(255,255,255,0.45)"} fill={isActive && (t.id === "home" || t.id === "profile") ? BRAND.lavender : "none"} />
+                <span className="text-[10.5px] font-semibold" style={{ color: isActive ? BRAND.lavender : "rgba(255,255,255,0.45)" }}>
+                  {t.label}
+                </span>
               </span>
             </button>
           );

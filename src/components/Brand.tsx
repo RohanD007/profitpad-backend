@@ -1,5 +1,6 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { X } from "lucide-react";
+import { motion } from "framer-motion";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -260,6 +261,16 @@ function Gauge({ label, value, colors }: { label: string; value: number; colors:
 
 /** Pill tab bar — used by Strategy (Pitch/Moat/Next Move), Breakdown
  *  (Idea/Monetize) and Validate (Reality/Demand/Cost). */
+// The active pill's background is a single shared-layout element (framer-
+// motion's layoutId) rather than a background swapped per-button — so
+// switching tabs SLIDES the highlight from its old position to its new one
+// instead of just cutting between two static states. Same technique as
+// motion-primitives' AnimatedBackground component (motion-primitives.com/
+// docs/animated-background), reimplemented directly against the
+// framer-motion already in this project rather than pulling in the library.
+// useId() namespaces the layoutId per instance so multiple PillTabBars on
+// the same screen (Validate/Strategy/Breakdown all use this) never animate
+// into each other.
 export function PillTabBar<T extends string>({
   tabs,
   value,
@@ -269,6 +280,7 @@ export function PillTabBar<T extends string>({
   value: T;
   onChange: (t: T) => void;
 }) {
+  const uid = useId();
   return (
     <div className="flex gap-1.5 rounded-full bg-black/30 p-1" style={{ border: "1px solid rgba(255,255,255,0.10)" }}>
       {tabs.map((t) => {
@@ -277,14 +289,21 @@ export function PillTabBar<T extends string>({
           <button
             key={t.id}
             onClick={() => onChange(t.id)}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12.5px] font-semibold"
-            style={{
-              color: on ? "white" : "rgba(255,255,255,0.6)",
-              background: on ? GRADIENTS.titleAlt : "transparent",
-            }}
+            className="relative flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[12.5px] font-semibold"
+            style={{ color: on ? "white" : "rgba(255,255,255,0.6)" }}
           >
-            {t.icon}
-            {t.label}
+            {on && (
+              <motion.span
+                layoutId={`pill-bg-${uid}`}
+                className="absolute inset-0 rounded-full"
+                style={{ background: GRADIENTS.titleAlt }}
+                transition={{ type: "spring", stiffness: 500, damping: 34 }}
+              />
+            )}
+            <span className="relative z-10 flex items-center gap-1.5">
+              {t.icon}
+              {t.label}
+            </span>
           </button>
         );
       })}
