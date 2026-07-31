@@ -1,6 +1,6 @@
 import { callAIProxy } from "./aiProxy";
 import type { IdeaContent } from "./ideaContent";
-import { repairUnescapedQuotes, tryRecoverFailedGeneration } from "./aiJsonRepair";
+import { parseModelJSON, tryRecoverFailedGeneration } from "./aiJsonRepair";
 
 // Direct port of AIService.swift's DeepDive struct + deepDive(...) prompt —
 // ONE generation powers both the Strategy sheet (pitch/moat tabs) and the
@@ -38,30 +38,17 @@ function writeCache(ideaId: string, dd: DeepDive) {
 }
 
 /** Never throws — the caller (generateDeepDive) needs to tell the
- *  difference between "got real JSON back" and "model returned garbage or
- *  got cut off mid-object", so a parse failure resolves as `null` instead
- *  of rejecting the whole load. Strips ```json fences the model sometimes
- *  adds despite being told not to. */
+ *  difference between "got real JSON back" and "model returned garbage",
+ *  so a parse failure resolves as `null` instead of rejecting the whole
+ *  load. Runs the full repair chain (fence-strip, raw parse, quote repair,
+ *  structural/bracket-balance repair — see aiJsonRepair.ts) before giving
+ *  up. */
 function tryParseJSON<T>(content: string): T | null {
-  let text = content.trim();
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) text = fenced[1].trim();
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  const slice = start >= 0 && end > start ? text.slice(start, end + 1) : text;
-  try {
-    return JSON.parse(slice) as T;
-  } catch {
-    // Second attempt: the model likely quoted a short phrase for emphasis
-    // (the "now" factor) with a literal `"` instead of escaping it — repair
-    // that before giving up.
-    try {
-      return JSON.parse(repairUnescapedQuotes(slice)) as T;
-    } catch (err) {
-      console.error("[deepDive] Couldn't parse the model's response as JSON (likely got cut off or malformed). Raw content:", content);
-      return null;
-    }
+  const parsed = parseModelJSON<T>(content);
+  if (!parsed) {
+    console.error("[deepDive] Couldn't parse the model's response as JSON even after repair. Raw content:", content);
   }
+  return parsed;
 }
 
 /** Fills in the shape both the normal success path and the failed_generation

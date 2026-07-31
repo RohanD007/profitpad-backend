@@ -1,6 +1,6 @@
 import { callAIProxy } from "./aiProxy";
 import type { IdeaContent } from "./ideaContent";
-import { repairUnescapedQuotes, tryRecoverFailedGeneration } from "./aiJsonRepair";
+import { parseModelJSON, tryRecoverFailedGeneration } from "./aiJsonRepair";
 
 // Powers the hero's "Why these scores?" button — referenced in Support.tsx's
 // FAQ ("Tap 'Why these scores?' for the reasoning and real companies that
@@ -37,31 +37,17 @@ function writeCache(ideaId: string, se: ScoreExplain) {
     // non-fatal
   }
 }
-/** Never throws — a parse failure (model got cut off or returned malformed
- *  JSON) resolves as `null` instead of rejecting the whole load, so the
- *  caller can fall back to a friendly message instead of leaving the sheet
- *  stuck on its retry state. Strips ```json fences the model sometimes
- *  adds despite being told not to. */
+/** Never throws — a parse failure resolves as `null` instead of rejecting
+ *  the whole load, so the caller can fall back to a friendly message
+ *  instead of leaving the sheet stuck on its retry state. Runs the full
+ *  repair chain (fence-strip, raw parse, quote repair, structural
+ *  bracket-balance repair — see aiJsonRepair.ts) before giving up. */
 function tryParseJSON<T>(content: string): T | null {
-  let text = content.trim();
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) text = fenced[1].trim();
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  const slice = start >= 0 && end > start ? text.slice(start, end + 1) : text;
-  try {
-    return JSON.parse(slice) as T;
-  } catch {
-    // Second attempt: the model likely quoted a short phrase for emphasis
-    // with a literal `"` instead of escaping it — repair that before
-    // giving up.
-    try {
-      return JSON.parse(repairUnescapedQuotes(slice)) as T;
-    } catch (err) {
-      console.error("[scoreExplain] Couldn't parse the model's response as JSON. Raw content:", content);
-      return null;
-    }
+  const parsed = parseModelJSON<T>(content);
+  if (!parsed) {
+    console.error("[scoreExplain] Couldn't parse the model's response as JSON even after repair. Raw content:", content);
   }
+  return parsed;
 }
 
 /** Fills in the shape both the normal success path and the failed_generation
