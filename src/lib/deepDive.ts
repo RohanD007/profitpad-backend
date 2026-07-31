@@ -1,5 +1,6 @@
 import { callAIProxy } from "./aiProxy";
 import type { IdeaContent } from "./ideaContent";
+import { repairUnescapedQuotes, tryRecoverFailedGeneration } from "./aiJsonRepair";
 
 // Direct port of AIService.swift's DeepDive struct + deepDive(...) prompt —
 // ONE generation powers both the Strategy sheet (pitch/moat tabs) and the
@@ -50,10 +51,28 @@ function tryParseJSON<T>(content: string): T | null {
   const slice = start >= 0 && end > start ? text.slice(start, end + 1) : text;
   try {
     return JSON.parse(slice) as T;
-  } catch (err) {
-    console.error("[deepDive] Couldn't parse the model's response as JSON (likely got cut off or malformed). Raw content:", content);
-    return null;
+  } catch {
+    // Second attempt: the model likely quoted a short phrase for emphasis
+    // (the "now" factor) with a literal `"` instead of escaping it — repair
+    // that before giving up.
+    try {
+      return JSON.parse(repairUnescapedQuotes(slice)) as T;
+    } catch (err) {
+      console.error("[deepDive] Couldn't parse the model's response as JSON (likely got cut off or malformed). Raw content:", content);
+      return null;
+    }
   }
+}
+
+/** Fills in the shape both the normal success path and the failed_generation
+ *  recovery path need — kept in one place so the two don't drift. */
+function shapeDeepDive(idea: IdeaContent, parsed: Partial<DeepDive>): DeepDive {
+  return {
+    pitch: parsed.pitch?.length ? parsed.pitch : ["Missing from the response — try regenerating."],
+    moat: parsed.moat?.length ? parsed.moat : ["Missing from the response — try regenerating."],
+    description: parsed.description?.length ? parsed.description : [idea.ideaDescription],
+    monetization: parsed.monetization?.length ? parsed.monetization : (idea.monetization.length ? idea.monetization : ["Missing from the response — try regenerating."]),
+  };
 }
 
 /** generateDeepDive previously only guarded against JSON-parse failures —
@@ -91,7 +110,7 @@ async function generateDeepDive(idea: IdeaContent, founderContext: string): Prom
 - moat (5, each exactly 2 sentences): what compounds with usage and why competitors can't easily copy that; the switching cost once someone's in; a data/network/brand edge specific to this idea; why a well-funded incumbent probably won't bother competing directly; the one north-star metric to track and why it's the right one.
 - description (5, each exactly 2 sentences): what it is in plain terms a non-technical person would understand; how it actually works end to end; the ONE killer feature and why it's the thing that makes people stay; what makes it meaningfully different from the obvious alternative; the lean first-version scope and what's deliberately left out of v1.
 - monetization (5, each exactly 2 sentences): the revenue model and why it fits this specific customer; ONE specific recommended price with the reasoning behind that number; who pays and why they keep paying instead of churning; the upsell or expansion path once someone's a customer; the honest unit-economics reality (cost to serve vs. revenue) at small scale.
-Stay within the word budget — going long risks getting cut off. Output strictly valid JSON only, nothing before or after it, no markdown fences.`;
+Stay within the word budget — going long risks getting cut off. Output strictly valid JSON only, nothing before or after it, no markdown fences. CRITICAL: never use the double-quote character " anywhere inside a string value — not to quote a phrase, a tagline, or a word for emphasis (write the now factor, not the "now" factor). If you want to set a word or phrase apart, use single quotes ('like this') instead — a single stray double-quote inside a value breaks the entire response.`;
 
   const user = `Idea: ${idea.title}
 Problem: ${idea.problem}
@@ -125,18 +144,22 @@ Write the 5-point briefing for each section now — specific, accurate, no fille
       return { ok: false, dd: fallbackDeepDive(idea, "the response got cut off or came back malformed. Try again.") };
     }
 
-    return {
-      ok: true,
-      dd: {
-        pitch: parsed.pitch?.length ? parsed.pitch : ["Missing from the response — try regenerating."],
-        moat: parsed.moat?.length ? parsed.moat : ["Missing from the response — try regenerating."],
-        description: parsed.description?.length ? parsed.description : [idea.ideaDescription],
-        monetization: parsed.monetization?.length ? parsed.monetization : (idea.monetization.length ? idea.monetization : ["Missing from the response — try regenerating."]),
-      },
-    };
+    return { ok: true, dd: shapeDeepDive(idea, parsed) };
   } catch (err) {
     const reason = err instanceof Error ? err.message : "something went wrong talking to the model.";
     console.error("[deepDive] Generation failed:", err);
+
+    // Groq's json_object validator can reject an otherwise-complete answer
+    // outright (400, json_validate_failed) over a single stray quote — the
+    // error body still carries that answer back as `failed_generation`.
+    // Salvage it instead of showing an error for a generation that actually
+    // succeeded.
+    const recovered = tryRecoverFailedGeneration<Partial<DeepDive>>(reason);
+    if (recovered) {
+      console.warn("[deepDive] Recovered a valid answer from a json_validate_failed error body.");
+      return { ok: true, dd: shapeDeepDive(idea, recovered) };
+    }
+
     return { ok: false, dd: fallbackDeepDive(idea, reason) };
   }
 }

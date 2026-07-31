@@ -1,5 +1,6 @@
 import { callAIProxy } from "./aiProxy";
 import type { IdeaContent } from "./ideaContent";
+import { repairUnescapedQuotes, tryRecoverFailedGeneration } from "./aiJsonRepair";
 
 // Powers the hero's "Why these scores?" button — referenced in Support.tsx's
 // FAQ ("Tap 'Why these scores?' for the reasoning and real companies that
@@ -50,10 +51,28 @@ function tryParseJSON<T>(content: string): T | null {
   const slice = start >= 0 && end > start ? text.slice(start, end + 1) : text;
   try {
     return JSON.parse(slice) as T;
-  } catch (err) {
-    console.error("[scoreExplain] Couldn't parse the model's response as JSON. Raw content:", content);
-    return null;
+  } catch {
+    // Second attempt: the model likely quoted a short phrase for emphasis
+    // with a literal `"` instead of escaping it — repair that before
+    // giving up.
+    try {
+      return JSON.parse(repairUnescapedQuotes(slice)) as T;
+    } catch (err) {
+      console.error("[scoreExplain] Couldn't parse the model's response as JSON. Raw content:", content);
+      return null;
+    }
   }
+}
+
+/** Fills in the shape both the normal success path and the failed_generation
+ *  recovery path need — kept in one place so the two don't drift. */
+function shapeScoreExplain(parsed: Partial<ScoreExplain>): ScoreExplain {
+  return {
+    demand: parsed.demand || "Missing from the response — try regenerating.",
+    profit: parsed.profit || "Missing from the response — try regenerating.",
+    feasibility: parsed.feasibility || "Missing from the response — try regenerating.",
+    examples: parsed.examples?.length ? parsed.examples.slice(0, 2) : [],
+  };
 }
 
 /** Best-effort "your country" from the browser locale's region subtag — no
@@ -104,7 +123,7 @@ Return ONLY JSON, no prose, no markdown fences, matching exactly this shape:
   ]
 }
 For "examples": name exactly 2 REAL companies or products (not this idea's own name) that tried something meaningfully similar. The first should be based in or near ${region} if a real, relevant one genuinely exists — otherwise pick whichever real one is most relevant. The second should be from a different country. Never invent a fake company; if unsure a name is real, pick a different one you're confident about.
-Stay within the word budgets — going long risks getting cut off. Write in full sentences, not fragments. Be specific and concrete — no filler like "the market is huge" or "timing is right".`;
+Stay within the word budgets — going long risks getting cut off. Write in full sentences, not fragments. Be specific and concrete — no filler like 'the market is huge' or 'timing is right'. CRITICAL: never use the double-quote character " anywhere inside a string value — not to quote a phrase, a tagline, or a word for emphasis. If you want to set a word or phrase apart, use single quotes ('like this') instead — a single stray double-quote inside a value breaks the entire response.`;
 
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
@@ -139,18 +158,22 @@ Explain these three scores and name the 2 real examples now.`;
       return { ok: false, se: { demand: text, profit: text, feasibility: text, examples: [] } };
     }
 
-    return {
-      ok: true,
-      se: {
-        demand: parsed.demand || "Missing from the response — try regenerating.",
-        profit: parsed.profit || "Missing from the response — try regenerating.",
-        feasibility: parsed.feasibility || "Missing from the response — try regenerating.",
-        examples: parsed.examples?.length ? parsed.examples.slice(0, 2) : [],
-      },
-    };
+    return { ok: true, se: shapeScoreExplain(parsed) };
   } catch (err) {
     const reason = err instanceof Error ? err.message : "something went wrong talking to the model.";
     console.error("[scoreExplain] Generation failed:", err);
+
+    // Groq's json_object validator can reject an otherwise-complete answer
+    // outright (400, json_validate_failed) over a single stray quote — the
+    // error body still carries that answer back as `failed_generation`.
+    // Salvage it instead of showing an error for a generation that actually
+    // succeeded.
+    const recovered = tryRecoverFailedGeneration<Partial<ScoreExplain>>(reason);
+    if (recovered) {
+      console.warn("[scoreExplain] Recovered a valid answer from a json_validate_failed error body.");
+      return { ok: true, se: shapeScoreExplain(recovered) };
+    }
+
     const text = fallbackText(reason);
     return { ok: false, se: { demand: text, profit: text, feasibility: text, examples: [] } };
   }
