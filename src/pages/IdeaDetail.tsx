@@ -109,8 +109,23 @@ export default function IdeaDetail() {
 
   return (
     <AppShell activeTab={null}>
+      {/* Full-bleed backdrop for this screen — replaces the app-wide purple
+         LiveBackground wash (still mounted behind it via AppShell) with the
+         blueprint ink+grid so widescreen viewports read as one deliberate
+         canvas instead of a narrow mobile column floating in empty space. */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" style={{ background: STUDIO.ink }}>
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `repeating-linear-gradient(0deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px), repeating-linear-gradient(90deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 34px)`,
+          }}
+        />
+        <div className="absolute -left-32 -top-32 h-[520px] w-[520px] rounded-full" style={{ background: STUDIO.cyan, opacity: 0.08, filter: "blur(140px)" }} />
+        <div className="absolute -bottom-40 -right-24 h-[560px] w-[560px] rounded-full" style={{ background: STUDIO.coral, opacity: 0.07, filter: "blur(150px)" }} />
+      </div>
+
       <main
-        className="container relative z-10 mx-auto flex max-w-lg flex-col gap-0 pb-16 pt-6"
+        className="container relative z-10 mx-auto flex max-w-lg flex-col gap-0 pb-16 pt-6 lg:max-w-6xl lg:grid lg:grid-cols-[400px_1fr] lg:items-start lg:gap-10 lg:pt-14"
         style={{ fontFamily: STUDIO.fontDisplay }}
       >
         {/* Blueprint panel — the website's own design language for this screen,
@@ -118,11 +133,10 @@ export default function IdeaDetail() {
            app: an ink-navy technical schematic instead of a purple glass card,
            since Romiia's actual job is turning a raw idea into a proven plan. */}
         <div
-          className="relative px-5 pb-5 pt-5"
+          className="relative px-5 pb-5 pt-5 lg:sticky lg:top-10"
           style={{
             border: `1px solid ${STUDIO.line}`,
             background: `linear-gradient(180deg, ${STUDIO.panel}, ${STUDIO.ink})`,
-            backgroundImage: `linear-gradient(180deg, ${STUDIO.panel}, ${STUDIO.ink}), repeating-linear-gradient(0deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 28px), repeating-linear-gradient(90deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 28px)`,
           }}
         >
           <CornerBrackets />
@@ -144,7 +158,7 @@ export default function IdeaDetail() {
           </div>
 
           <h1
-            className="mt-4 text-[30px] font-semibold leading-[1.1]"
+            className="mt-4 text-[30px] font-semibold leading-[1.1] lg:text-[36px]"
             style={{ color: STUDIO.text }}
           >
             {brandTitle}
@@ -160,11 +174,13 @@ export default function IdeaDetail() {
           </div>
         </div>
 
-        <div className="h-7" />
-
+        {/* Right column on desktop (a single grid cell, so the sticky panel
+           at left actually gets a partner column instead of every child
+           becoming its own grid cell) — stacks normally below lg. */}
+        <div className="mt-7 flex flex-col lg:mt-0">
         {/* Build path — a literal connected line down the page, since the
            product's whole premise is a concrete path from idea to proof. */}
-        <div className="relative flex flex-col gap-3 pl-8">
+        <div className="relative flex flex-col gap-3 pl-8 lg:pl-9">
           <div
             className="absolute left-[11px] top-2 bottom-2 w-px"
             style={{ background: `linear-gradient(${STUDIO.cyan}66, ${STUDIO.cyan}0D)` }}
@@ -258,6 +274,7 @@ export default function IdeaDetail() {
           <MessageCircle size={15} style={{ color: STUDIO.cyan }} />
           <span style={{ color: STUDIO.cyan }}>&gt;</span> chat with this idea
         </button>
+        </div>
       </main>
 
       <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} />
