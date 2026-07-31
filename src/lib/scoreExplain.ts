@@ -84,6 +84,11 @@ function fallbackText(reason: string): string {
   return `Couldn't generate this — ${reason}`;
 }
 
+/** Same root cause as deepDive.ts's json_validate_failed fix: gpt-oss-120b
+ *  spends part of max_tokens on hidden reasoning before writing JSON, and a
+ *  demanding schema pushed that over budget, tripping Groq's server-side
+ *  json_object validator (400, empty failed_generation) before we ever got
+ *  content to parse. reasoning_effort:"low" + more max_tokens headroom. */
 async function generateScoreExplain(idea: IdeaContent): Promise<{ se: ScoreExplain; ok: boolean }> {
   const region = guessRegion();
 
@@ -117,8 +122,9 @@ Explain these three scores and name the 2 real examples now.`;
       payload: {
         model: "openai/gpt-oss-120b",
         response_format: { type: "json_object" },
+        reasoning_effort: "low",
         temperature: 0.5,
-        max_tokens: 2200,
+        max_tokens: 3200,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

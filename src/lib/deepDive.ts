@@ -74,6 +74,16 @@ function fallbackDeepDive(idea: IdeaContent, reason: string): DeepDive {
   };
 }
 
+/** Root cause of the "json_validate_failed" 400 Groq started throwing once
+ *  this prompt got longer/stricter: gpt-oss-120b is a reasoning model — by
+ *  default (reasoning_effort "medium") it burns a chunk of max_tokens on
+ *  hidden chain-of-thought before it ever writes the JSON answer. A demanding
+ *  20-point, "exactly 2 sentences each" schema made it reason harder, eating
+ *  most of the budget and leaving little/nothing for the actual JSON —
+ *  Groq's own json_object validator then rejects the request outright
+ *  server-side (empty failed_generation, since there was nothing to parse).
+ *  reasoning_effort:"low" caps that spend; max_tokens raised for headroom
+ *  (the groq path in ai-proxy forwards payload uncapped). */
 async function generateDeepDive(idea: IdeaContent, founderContext: string): Promise<{ dd: DeepDive; ok: boolean }> {
   const system = `You are a sharp startup strategist. For THIS specific idea, return ONLY JSON with EXACTLY 5 points in each array. Every point is EXACTLY 2 full sentences, roughly 25-40 words total — enough to actually inform a decision, but disciplined, not a punchy fragment and not a long paragraph. Be specific throughout: name the real user, channel, number, tactic or mechanism, and say WHY it matters for this idea specifically. NO clichés, NO filler, NO "timing favors this", NO "the market is huge", NO restating the point without adding anything. Return:
 {"pitch":["","","","",""],"moat":["","","","",""],"description":["","","","",""],"monetization":["","","","",""]}
@@ -99,8 +109,9 @@ Write the 5-point briefing for each section now — specific, accurate, no fille
       payload: {
         model: "openai/gpt-oss-120b",
         response_format: { type: "json_object" },
+        reasoning_effort: "low",
         temperature: 0.45,
-        max_tokens: 4096,
+        max_tokens: 6000,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
