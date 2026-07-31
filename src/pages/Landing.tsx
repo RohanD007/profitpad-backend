@@ -1,10 +1,50 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 import { Lightbulb, ShieldCheck, Hammer, Sparkles, Globe2, MessageCircle, ArrowRight } from "lucide-react";
 import { LiveBackground } from "@/components/LiveBackground";
-import { GradientText, ScoreSnapshot, PrimaryButton, SecondaryButton, FadeInStagger, FadeInItem } from "@/components/Brand";
+import { GradientText, ScoreSnapshot, PrimaryButton, SecondaryButton } from "@/components/Brand";
 import { BRAND, STUDIO, GRADIENTS } from "@/lib/theme";
+
+gsap.registerPlugin(ScrollTrigger, SplitText);
+
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** Fades + rises the direct children matching `selector` in once the
+ *  container scrolls into view — GSAP's ScrollTrigger doing what
+ *  motion-primitives' AnimatedGroup does on mount, but genuinely tied to
+ *  scroll position instead of firing the moment the page loads regardless
+ *  of whether the section is anywhere near the viewport. */
+function useScrollReveal<T extends HTMLElement>(itemSelector: string) {
+  const ref = useRef<T | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const items = el.querySelectorAll<HTMLElement>(itemSelector);
+    if (items.length === 0) return;
+    if (prefersReducedMotion()) {
+      gsap.set(items, { opacity: 1, y: 0 });
+      return;
+    }
+    gsap.set(items, { opacity: 0, y: 26 });
+    const tween = gsap.to(items, {
+      opacity: 1,
+      y: 0,
+      duration: 0.7,
+      ease: "power3.out",
+      stagger: 0.09,
+      scrollTrigger: { trigger: el, start: "top 82%", once: true },
+    });
+    return () => {
+      tween.scrollTrigger?.kill();
+      tween.kill();
+    };
+  }, [itemSelector]);
+  return ref;
+}
 
 // ---------------------------------------------------------------------------
 // Signature element: the hero doesn't illustrate the product, it performs it.
@@ -40,7 +80,7 @@ function HeroScoreDemo() {
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (prefersReducedMotion()) return;
     const id = setInterval(() => setI((n) => (n + 1) % DEMO_IDEAS.length), 4200);
     return () => clearInterval(id);
   }, []);
@@ -88,6 +128,9 @@ function HeroScoreDemo() {
 // ---------------------------------------------------------------------------
 // Steps — a real ordered sequence (idea → validate → build), so a numbered,
 // connected path encodes something true rather than decorating the section.
+// The connecting line draws itself in as the section scrolls into view
+// (GSAP ScrollTrigger, scrubbed to scroll position) instead of just
+// appearing — the section's one "signature" motion moment.
 // ---------------------------------------------------------------------------
 const STEPS = [
   {
@@ -135,11 +178,55 @@ const FEATURES = [
 ];
 
 function StepPath() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const line = lineRef.current;
+    if (!container || !line) return;
+    const rows = container.querySelectorAll<HTMLElement>(".step-row");
+
+    if (prefersReducedMotion()) {
+      gsap.set(rows, { opacity: 1, y: 0 });
+      gsap.set(line, { scaleY: 1 });
+      return;
+    }
+
+    gsap.set(rows, { opacity: 0, y: 24 });
+    gsap.set(line, { scaleY: 0, transformOrigin: "top" });
+
+    const reveal = gsap.to(rows, {
+      opacity: 1,
+      y: 0,
+      duration: 0.7,
+      ease: "power3.out",
+      stagger: 0.2,
+      scrollTrigger: { trigger: container, start: "top 80%", once: true },
+    });
+    const draw = gsap.to(line, {
+      scaleY: 1,
+      ease: "none",
+      scrollTrigger: { trigger: container, start: "top 78%", end: "bottom 60%", scrub: 0.6 },
+    });
+
+    return () => {
+      reveal.scrollTrigger?.kill();
+      reveal.kill();
+      draw.scrollTrigger?.kill();
+      draw.kill();
+    };
+  }, []);
+
   return (
-    <div className="relative mx-auto flex max-w-xl flex-col gap-8 pl-9 sm:pl-10">
-      <div className="absolute bottom-3 left-[13px] top-3 w-px sm:left-[15px]" style={{ background: `linear-gradient(180deg, ${BRAND.lavender}55, ${BRAND.mauve}22)` }} />
+    <div ref={containerRef} className="relative mx-auto flex max-w-xl flex-col gap-8 pl-9 sm:pl-10">
+      <div
+        ref={lineRef}
+        className="absolute bottom-3 left-[13px] top-3 w-px sm:left-[15px]"
+        style={{ background: `linear-gradient(180deg, ${BRAND.lavender}, ${BRAND.mauve}55)` }}
+      />
       {STEPS.map((step, idx) => (
-        <FadeInItem key={step.title} className="relative">
+        <div key={step.title} className="step-row relative">
           <span
             className="absolute -left-9 top-1 flex h-7 w-7 items-center justify-center rounded-full sm:-left-10"
             style={{ background: BRAND.surface, border: `1.5px solid ${BRAND.lavender}88`, color: BRAND.lavender }}
@@ -154,13 +241,89 @@ function StepPath() {
           </span>
           <h3 className="mb-1.5 text-[19px] font-semibold text-white">{step.title}</h3>
           <p className="max-w-md text-[14px] leading-relaxed text-white/55">{step.body}</p>
-        </FadeInItem>
+        </div>
       ))}
     </div>
   );
 }
 
+function FeatureGrid() {
+  const ref = useScrollReveal<HTMLDivElement>(".feature-card");
+  return (
+    <div ref={ref} className="grid gap-4 sm:grid-cols-2">
+      {FEATURES.map((f) => (
+        <div
+          key={f.title}
+          className="feature-card flex h-full flex-col gap-3 rounded-[22px] p-6"
+          style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: `${f.accent}22`, color: f.accent }}>
+            {f.icon}
+          </div>
+          <h3 className="text-[16px] font-semibold text-white">{f.title}</h3>
+          <p className="text-[13.5px] leading-relaxed text-white/55">{f.body}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CtaPanel() {
+  const ref = useScrollReveal<HTMLDivElement>(".cta-panel");
+  return (
+    <div ref={ref}>
+      <div
+        className="cta-panel relative mx-auto flex max-w-2xl flex-col items-center gap-5 overflow-hidden rounded-[32px] px-8 py-14 text-center"
+        style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 70px rgba(0,0,0,0.4)" }}
+      >
+        <div
+          className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full opacity-30"
+          style={{ background: BRAND.violet, filter: "blur(90px)" }}
+        />
+        <h2 className="relative text-[26px] font-semibold text-white sm:text-[30px]" style={{ fontFamily: STUDIO.fontDisplay }}>
+          Same account, same ideas, any device
+        </h2>
+        <p className="relative max-w-md text-[14.5px] text-white/60">
+          Sign in with the same account you use on the Romiia iOS app — your ideas are end-to-end
+          encrypted and stay in sync everywhere you work.
+        </p>
+        <Link to="/signup" className="relative w-full sm:w-auto">
+          <PrimaryButton className="!w-auto gap-2 px-8">
+            <span className="flex items-center gap-2">
+              Create your account
+              <ArrowRight size={16} />
+            </span>
+          </PrimaryButton>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export default function Landing() {
+  const heroLineRef = useRef<HTMLSpanElement>(null);
+  const heroGradientRef = useRef<HTMLSpanElement>(null);
+
+  // Signature hero moment: the headline's first line splits into words and
+  // rises into place (GSAP SplitText) instead of just being visible on
+  // load — the gradient second line is deliberately NOT split, since
+  // background-clip:text gradients don't survive being re-wrapped into
+  // per-word spans; it gets a simple fade+rise immediately after instead.
+  useEffect(() => {
+    if (!heroLineRef.current || prefersReducedMotion()) return;
+    const split = SplitText.create(heroLineRef.current, { type: "words" });
+    gsap.set(split.words, { yPercent: 130, opacity: 0 });
+    const tl = gsap.timeline({ delay: 0.1 });
+    tl.to(split.words, { yPercent: 0, opacity: 1, duration: 0.85, ease: "power4.out", stagger: 0.06 });
+    if (heroGradientRef.current) {
+      tl.fromTo(heroGradientRef.current, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, "-=0.4");
+    }
+    return () => {
+      tl.kill();
+      split.revert();
+    };
+  }, []);
+
   return (
     <div className="relative min-h-screen overflow-x-hidden">
       <LiveBackground />
@@ -195,9 +358,11 @@ export default function Landing() {
               className="max-w-xl text-[40px] font-semibold leading-[1.08] tracking-tight text-white sm:text-[56px]"
               style={{ fontFamily: STUDIO.fontDisplay }}
             >
-              Most ideas die from guessing.
+              <span ref={heroLineRef} className="inline-block">Most ideas die from guessing.</span>
               <br />
-              <GradientText>Prove yours first.</GradientText>
+              <span ref={heroGradientRef} className="inline-block">
+                <GradientText>Prove yours first.</GradientText>
+              </span>
             </h1>
             <p className="max-w-md text-[17px] leading-relaxed text-white/60">
               Romiia scores your idea on demand, profit and feasibility, helps you validate it with real
@@ -232,9 +397,7 @@ export default function Landing() {
               From a hunch to something real
             </h2>
           </div>
-          <FadeInStagger>
-            <StepPath />
-          </FadeInStagger>
+          <StepPath />
         </section>
 
         {/* Features */}
@@ -244,50 +407,12 @@ export default function Landing() {
               Built to be trusted with your idea
             </h2>
           </div>
-          <FadeInStagger className="grid gap-4 sm:grid-cols-2">
-            {FEATURES.map((f) => (
-              <FadeInItem key={f.title}>
-                <div
-                  className="flex h-full flex-col gap-3 rounded-[22px] p-6"
-                  style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: `${f.accent}22`, color: f.accent }}>
-                    {f.icon}
-                  </div>
-                  <h3 className="text-[16px] font-semibold text-white">{f.title}</h3>
-                  <p className="text-[13.5px] leading-relaxed text-white/55">{f.body}</p>
-                </div>
-              </FadeInItem>
-            ))}
-          </FadeInStagger>
+          <FeatureGrid />
         </section>
 
         {/* Cross-device CTA */}
         <section className="container py-16 sm:py-24">
-          <div
-            className="relative mx-auto flex max-w-2xl flex-col items-center gap-5 overflow-hidden rounded-[32px] px-8 py-14 text-center"
-            style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 70px rgba(0,0,0,0.4)" }}
-          >
-            <div
-              className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full opacity-30"
-              style={{ background: BRAND.violet, filter: "blur(90px)" }}
-            />
-            <h2 className="relative text-[26px] font-semibold text-white sm:text-[30px]" style={{ fontFamily: STUDIO.fontDisplay }}>
-              Same account, same ideas, any device
-            </h2>
-            <p className="relative max-w-md text-[14.5px] text-white/60">
-              Sign in with the same account you use on the Romiia iOS app — your ideas are end-to-end
-              encrypted and stay in sync everywhere you work.
-            </p>
-            <Link to="/signup" className="relative w-full sm:w-auto">
-              <PrimaryButton className="!w-auto gap-2 px-8">
-                <span className="flex items-center gap-2">
-                  Create your account
-                  <ArrowRight size={16} />
-                </span>
-              </PrimaryButton>
-            </Link>
-          </div>
+          <CtaPanel />
         </section>
       </main>
 
