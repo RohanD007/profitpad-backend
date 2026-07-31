@@ -70,46 +70,52 @@ export default function History() {
   return (
     <AppShell activeTab="history">
       <main ref={mainRef} className="container relative z-10 max-w-2xl pt-6">
-        <div className="hist-header-reveal mb-2 flex items-center justify-between">
-          <div>
-            <h1 className="text-[28px] font-semibold tracking-wide">
-              <GradientText gradient={GRADIENTS.titleAlt}>Romiia</GradientText>
+        <div className="hist-header-reveal mb-3 flex items-start justify-between">
+          <div className="flex flex-col gap-1">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Your ventures</span>
+            <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
+              <GradientText gradient={GRADIENTS.titleAlt}>History</GradientText>
             </h1>
             <p className="text-[13px] font-medium text-white/50">
               {filtered.length} saved {filtered.length === 1 ? "idea" : "ideas"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-1">
             <button
               ref={viewToggleBounce.ref}
               onClick={() => { viewToggleBounce.onTap(); setShowGrid((s) => !s); }}
-              className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.08] text-white/85"
+              className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-white/[0.08] text-white/85"
+              style={{ border: "1px solid rgba(255,255,255,0.10)" }}
             >
               {showGrid ? <List size={15} /> : <Grid2x2 size={15} />}
             </button>
             {filtered.length > 0 && (
-              <button onClick={() => setConfirmDeleteAll(true)} className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.08] text-white/55">
+              <button onClick={() => setConfirmDeleteAll(true)} className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-white/[0.08] text-white/55" style={{ border: "1px solid rgba(255,255,255,0.10)" }}>
                 <Trash2 size={15} />
               </button>
             )}
           </div>
         </div>
 
-        <div className="hist-header-reveal my-3 flex gap-3">
+        <div className="hist-header-reveal my-3 flex gap-2 rounded-full p-1" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}>
           {(["newest", "oldest", "favorites"] as SortMode[]).map((m) => (
             <button
               key={m}
               onClick={() => setSort(m)}
-              className="rounded-full px-4 py-2 text-[14px] font-semibold text-white capitalize"
-              style={{ background: sort === m ? GRADIENTS.titleAlt : "rgba(255,255,255,0.15)" }}
+              className="flex-1 rounded-full px-4 py-2.5 text-[13.5px] font-semibold capitalize transition-colors"
+              style={
+                sort === m
+                  ? { background: GRADIENTS.titleAlt, color: "#fff", boxShadow: "0 6px 16px rgba(126,112,180,0.35)" }
+                  : { color: "rgba(255,255,255,0.55)" }
+              }
             >
               {m}
             </button>
           ))}
         </div>
 
-        <div className="hist-header-reveal mb-4 flex items-center gap-2 rounded-2xl bg-white/[0.12] px-4 py-3.5">
-          <Search size={16} className="text-white/60" />
+        <div className="hist-header-reveal mb-4 flex items-center gap-2.5 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}>
+          <Search size={16} className="text-white/50" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -212,25 +218,28 @@ function HistoryRow({
   return (
     <div
       onClick={onOpen}
-      className="flex cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.07)" }}
+      className="flex cursor-pointer items-center gap-3.5 rounded-2xl px-4 py-3.5 transition-colors hover:bg-white/[0.06]"
+      style={{ background: "rgba(255,255,255,0.045)", border: isBuilding ? `1px solid ${BRAND.lavender}55` : "1px solid rgba(255,255,255,0.07)" }}
     >
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
+        <Hammer size={15} />
+      </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[16px] font-semibold text-white">{idea.title}</p>
         <p className="text-[12.5px] text-white/45">{idea.createdAt ? new Date(idea.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</p>
       </div>
       {isBuilding && (
-        <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold tracking-wide text-white" style={{ background: GRADIENTS.primaryButton }}>
+        <span className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold tracking-wide text-white" style={{ background: GRADIENTS.primaryButton }}>
           <Hammer size={9} /> BUILDING
         </span>
       )}
-      <button onClick={(e) => { e.stopPropagation(); onFav(); }}>
+      <button onClick={(e) => { e.stopPropagation(); onFav(); }} className="shrink-0">
         <Heart size={15} fill={idea.isFavorite ? BRAND.mauve : "none"} color={idea.isFavorite ? BRAND.mauve : "rgba(255,255,255,0.3)"} />
       </button>
-      <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-white/25 hover:text-white/60">
+      <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="shrink-0 text-white/25 hover:text-white/60">
         <X size={15} />
       </button>
-      <ChevronRight size={13} className="text-white/25" />
+      <ChevronRight size={13} className="shrink-0 text-white/25" />
     </div>
   );
 }
@@ -239,17 +248,20 @@ function HistoryGridCard({ idea, isBuilding, onOpen }: { idea: StoredIdea; isBui
   return (
     <div
       onClick={onOpen}
-      className="flex h-[150px] cursor-pointer flex-col justify-between rounded-[18px] p-3.5"
+      className="relative flex h-[158px] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] p-3.5"
       style={{
         background: "rgba(255,255,255,0.05)",
         border: isBuilding ? `1.5px solid ${BRAND.mauve}99` : "1px solid rgba(255,255,255,0.07)",
       }}
     >
-      <div className="flex items-start justify-between gap-1">
+      {isBuilding && (
+        <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full opacity-[0.22]" style={{ background: BRAND.mauve, filter: "blur(36px)" }} />
+      )}
+      <div className="relative flex items-start justify-between gap-1">
         <p className="line-clamp-3 text-[15.5px] font-semibold text-white">{idea.title}</p>
         {idea.isFavorite && <Heart size={13} fill={BRAND.mauve} color={BRAND.mauve} className="mt-0.5 shrink-0" />}
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="relative flex flex-col gap-1.5">
         {isBuilding && (
           <span className="flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[9.5px] font-bold tracking-wide text-white" style={{ background: GRADIENTS.primaryButton }}>
             <Hammer size={8} /> BUILDING

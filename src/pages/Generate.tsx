@@ -120,17 +120,20 @@ export default function Generate() {
   return (
     <AppShell activeTab="generate">
       <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-16 pt-8 text-center">
-        <div className="gen-reveal flex flex-col items-center gap-1">
-          <Sparkles size={26} style={{ color: BRAND.mauve }} />
-          <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide">
+        <div className="gen-reveal flex flex-col items-center gap-2.5">
+          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-white/55" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
+            <Sparkles size={11} style={{ color: BRAND.mauve }} />
+            New venture
+          </div>
+          <h1 className="text-[42px] font-semibold leading-[1.05] tracking-tight">
             <GradientText gradient={GRADIENTS.titleAlt}>Generate</GradientText>
           </h1>
-          <h1 className="text-[40px] font-semibold leading-[1.1] tracking-wide text-white">Your Idea</h1>
-          <p className="pt-1.5 text-[15px] font-semibold text-white/75">Turn your spark into a high-signal idea.</p>
+          <h1 className="text-[42px] font-semibold leading-[1.05] tracking-tight text-white">Your Idea</h1>
+          <p className="pt-1 text-[15px] font-semibold text-white/70">Turn your spark into a high-signal idea.</p>
         </div>
 
         <div
-          className="gen-reveal mt-6 w-full rounded-[30px] p-4"
+          className="gen-reveal relative mt-7 w-full overflow-hidden rounded-[32px] p-5"
           style={{
             background: "rgba(255,255,255,0.035)",
             border: "1px solid transparent",
@@ -139,7 +142,8 @@ export default function Generate() {
             backgroundClip: "padding-box, border-box",
           }}
         >
-          <div className="mb-3 flex items-center gap-2.5 px-1">
+          <div className="pointer-events-none absolute -left-16 -top-16 h-40 w-40 rounded-full opacity-[0.18]" style={{ background: BRAND.lavender, filter: "blur(56px)" }} />
+          <div className="relative mb-3 flex items-center gap-2.5 px-1">
             <Sparkles size={20} style={{ color: BRAND.mauve }} />
             <p className="text-[19px] font-semibold">
               <GradientText gradient={GRADIENTS.titleAlt}>What do you want to build?</GradientText>
@@ -150,14 +154,14 @@ export default function Generate() {
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Your idea in a sentence..."
             rows={5}
-            className="w-full resize-none rounded-[26px] bg-black/25 p-5 text-[18px] font-semibold text-white/90 placeholder:text-white/30 focus:outline-none"
+            className="relative w-full resize-none rounded-[26px] bg-black/25 p-5 text-[18px] font-semibold text-white/90 placeholder:text-white/30 focus:outline-none"
             style={{ border: "1px solid rgba(255,255,255,0.10)" }}
           />
         </div>
 
-        <div className="gen-reveal mt-4 w-full">
+        <div className="gen-reveal mt-5 w-full">
           <div className="mb-3.5 flex items-center justify-between px-2">
-            <span className="text-[13px] font-semibold tracking-widest text-white/55">NEED A SPARK?</span>
+            <span className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-white/45">Need a spark?</span>
             <button
               onClick={refreshSparks}
               className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-[12px] font-semibold text-white/90"
@@ -177,8 +181,10 @@ export default function Generate() {
                   className="spark-tile flex items-center gap-3 rounded-2xl bg-white/[0.045] px-3.5 py-4 text-left transition-transform active:scale-[0.97]"
                   style={{ border: "1px solid rgba(255,255,255,0.10)" }}
                 >
-                  <span style={{ color: s.a }}>
-                    <Icon size={21} />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `${s.a}22` }}>
+                    <span style={{ color: s.a }}>
+                      <Icon size={17} />
+                    </span>
                   </span>
                   <span className="truncate text-[15px] font-semibold text-white/90">
                     {s.tagLabel.split(" ").slice(0, 3).join(" ")}
@@ -195,8 +201,8 @@ export default function Generate() {
           ref={generateBounce.ref}
           onClick={() => { generateBounce.onTap(); onGenerate(); }}
           disabled={stage !== "idle" || !prompt.trim()}
-          className="gen-reveal mt-5 flex h-[58px] w-full items-center justify-center gap-3 rounded-full text-[20px] font-semibold text-white shadow-lg disabled:opacity-50"
-          style={{ background: GRADIENTS.primaryButton, boxShadow: `0 8px 20px ${BRAND.violet}4D` }}
+          className="gen-reveal mt-6 flex h-[60px] w-full items-center justify-center gap-3 rounded-full text-[20px] font-semibold text-white shadow-lg disabled:opacity-50"
+          style={{ background: GRADIENTS.primaryButton, boxShadow: `0 10px 26px ${BRAND.violet}55` }}
         >
           <Zap size={19} />
           {buttonLabel}

@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mail, Lock, ShieldCheck, Eye, EyeOff, Lock as LockIcon, X, Hash } from "lucide-react";
+import { Mail, Lock, ShieldCheck, Eye, EyeOff, Lock as LockIcon, X, Hash, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LiveBackground } from "@/components/LiveBackground";
 import { useEntranceStagger, usePressBounce } from "@/components/Brand";
@@ -72,17 +72,29 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
   return (
     <div className="relative min-h-screen">
       <LiveBackground />
-      <div ref={containerRef} className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-6 px-6 py-10">
+      <div ref={containerRef} className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-7 px-6 py-12">
         {/* brandHeader */}
-        <div className="auth-reveal flex flex-col items-center gap-3">
-          <img
-            src="/assets/romiia-logo.png"
-            alt="Romiia"
-            className="h-[84px] w-[84px] rounded-[22px] object-cover"
-            style={{ border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 8px 24px rgba(165,133,160,0.5)" }}
-          />
+        <div className="auth-reveal flex flex-col items-center gap-4">
+          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
+            <Sparkles size={11} style={{ color: "#A79BD0" }} />
+            Your AI cofounder
+          </div>
+
+          <div className="relative">
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[130px] w-[130px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-60"
+              style={{ background: "radial-gradient(circle, rgba(167,155,208,0.55), rgba(126,112,180,0) 70%)", filter: "blur(18px)" }}
+            />
+            <img
+              src="/assets/romiia-logo.png"
+              alt="Romiia"
+              className="relative h-[88px] w-[88px] rounded-[24px] object-cover"
+              style={{ border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 14px 34px rgba(126,112,180,0.45)" }}
+            />
+          </div>
+
           <h1
-            className="text-[44px] font-semibold"
+            className="text-[50px] font-semibold leading-none tracking-tight"
             style={{
               backgroundImage: "linear-gradient(90deg, #A585A0, #A79BD0)",
               WebkitBackgroundClip: "text",
@@ -92,119 +104,145 @@ export default function AuthScreen({ initialMode }: { initialMode: "signIn" | "s
           >
             Romiia
           </h1>
-          <p className="text-center text-[15px] font-medium text-white/72">
+          <p className="text-center text-[15px] font-medium text-white/70">
             {isSignUp ? "Create your account to start building." : "Welcome back. Sign in to continue."}
           </p>
         </div>
 
         {/* glassCard */}
         <div
-          className="auth-reveal flex w-full flex-col gap-4 rounded-[30px] p-[22px]"
-          style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.14)", boxShadow: "0 24px 48px rgba(0,0,0,0.35)" }}
+          className="auth-reveal relative w-full overflow-hidden rounded-[32px] p-6"
+          style={{
+            background: "rgba(255,255,255,0.055)",
+            backdropFilter: "blur(22px)",
+            border: "1px solid rgba(255,255,255,0.13)",
+            boxShadow: "0 28px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.09)",
+          }}
         >
-          {/* modeSwitcher */}
-          <div className="flex gap-1 rounded-full p-1" style={{ background: "rgba(255,255,255,0.08)" }}>
-            <button
-              onClick={() => { setMode("signIn"); clearMessages(); }}
-              className="flex-1 rounded-full py-2.5 text-[14px] font-semibold"
-              style={!isSignUp ? { background: "linear-gradient(90deg, #A585A0, #A79BD0)", color: "#fff" } : { color: "rgba(255,255,255,0.6)" }}
-            >
-              Sign In
-            </button>
-            <button
-              onClick={() => { setMode("signUp"); clearMessages(); }}
-              className="flex-1 rounded-full py-2.5 text-[14px] font-semibold"
-              style={isSignUp ? { background: "linear-gradient(90deg, #A585A0, #A79BD0)", color: "#fff" } : { color: "rgba(255,255,255,0.6)" }}
-            >
-              Create Account
-            </button>
-          </div>
+          <div
+            className="pointer-events-none absolute -top-24 left-1/2 h-44 w-72 -translate-x-1/2 rounded-full opacity-[0.16]"
+            style={{ background: "#7E70B4", filter: "blur(70px)" }}
+          />
 
-          {/* Email field */}
-          <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
-            <Mail size={17} className="shrink-0 text-white/55" />
-            <input
-              type="email"
-              autoComplete="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
-            />
-          </div>
-
-          {/* Password field */}
-          <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
-            <Lock size={17} className="shrink-0 text-white/55" />
-            <input
-              type={showPassword ? "text" : "password"}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !isSignUp && submit()}
-              className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
-            />
-            <button type="button" onClick={() => setShowPassword((s) => !s)} className="shrink-0 text-white/55">
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-
-          {isSignUp && (
-            <div className="flex h-14 items-center gap-3 rounded-2xl px-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}>
-              <ShieldCheck size={17} className="shrink-0 text-white/55" />
-              <input
-                type="password"
-                autoComplete="new-password"
-                placeholder="Confirm password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && submit()}
-                className="w-full bg-transparent text-white placeholder:text-white/40 focus:outline-none"
+          <div className="relative flex flex-col gap-4">
+            {/* modeSwitcher — sliding pill indicator */}
+            <div className="relative flex rounded-full p-1" style={{ background: "rgba(255,255,255,0.07)" }}>
+              <div
+                className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full transition-transform duration-300 ease-out"
+                style={{
+                  background: "linear-gradient(90deg, #A585A0, #A79BD0)",
+                  boxShadow: "0 6px 16px rgba(126,112,180,0.4)",
+                  transform: isSignUp ? "translateX(calc(100% + 4px))" : "translateX(0)",
+                }}
               />
-            </div>
-          )}
-
-          {!isSignUp && (
-            <div className="flex justify-end">
-              <button onClick={() => setShowForgot(true)} className="text-[13px] font-semibold text-white/75">
-                Forgot password?
+              <button
+                onClick={() => { setMode("signIn"); clearMessages(); }}
+                className="relative z-10 flex-1 rounded-full py-2.5 text-[14px] font-semibold transition-colors"
+                style={{ color: !isSignUp ? "#fff" : "rgba(255,255,255,0.55)" }}
+              >
+                Sign In
+              </button>
+              <button
+                onClick={() => { setMode("signUp"); clearMessages(); }}
+                className="relative z-10 flex-1 rounded-full py-2.5 text-[14px] font-semibold transition-colors"
+                style={{ color: isSignUp ? "#fff" : "rgba(255,255,255,0.55)" }}
+              >
+                Create Account
               </button>
             </div>
-          )}
 
-          {errorMessage && (
-            <p className="rounded-2xl px-3 py-3 text-[14px] font-semibold" style={{ background: "rgba(220,38,38,0.12)", color: "rgba(248,113,113,0.95)" }}>
-              {errorMessage}
-            </p>
-          )}
+            {/* Email field */}
+            <div className="flex items-center gap-3 rounded-2xl py-2 pl-2 pr-4" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
+                <Mail size={16} />
+              </div>
+              <input
+                type="email"
+                autoComplete="email"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-11 w-full bg-transparent text-[15px] text-white placeholder:text-white/40 focus:outline-none"
+              />
+            </div>
 
-          {/* primaryButton */}
-          <button
-            ref={submitBounce.ref}
-            onClick={() => { submitBounce.onTap(); submit(); }}
-            disabled={isLoading || !canSubmit}
-            className="flex h-[58px] items-center justify-center rounded-2xl text-[18px] font-semibold text-white disabled:opacity-45"
-            style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)", boxShadow: canSubmit ? "0 8px 18px rgba(165,133,160,0.45)" : undefined }}
-          >
-            {isLoading ? (
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-            ) : isSignUp ? (
-              "Create Account"
-            ) : (
-              "Sign In"
+            {/* Password field */}
+            <div className="flex items-center gap-3 rounded-2xl py-2 pl-2 pr-4" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #7EE8FA, #7E70B4)" }}>
+                <Lock size={16} />
+              </div>
+              <input
+                type={showPassword ? "text" : "password"}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && !isSignUp && submit()}
+                className="h-11 w-full bg-transparent text-[15px] text-white placeholder:text-white/40 focus:outline-none"
+              />
+              <button type="button" onClick={() => setShowPassword((s) => !s)} className="shrink-0 text-white/50">
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+
+            {isSignUp && (
+              <div className="flex items-center gap-3 rounded-2xl py-2 pl-2 pr-4" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #43E97B, #38F9D7)" }}>
+                  <ShieldCheck size={16} />
+                </div>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Confirm password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && submit()}
+                  className="h-11 w-full bg-transparent text-[15px] text-white placeholder:text-white/40 focus:outline-none"
+                />
+              </div>
             )}
-          </button>
 
-          {/* secondaryToggle */}
-          <div className="flex items-center justify-center gap-1.5 text-[14px]">
-            <span className="text-white/60">{isSignUp ? "Already have an account?" : "New here?"}</span>
+            {!isSignUp && (
+              <div className="flex justify-end">
+                <button onClick={() => setShowForgot(true)} className="text-[13px] font-semibold text-white/70">
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            {errorMessage && (
+              <p className="rounded-2xl px-3 py-3 text-[14px] font-semibold" style={{ background: "rgba(220,38,38,0.12)", color: "rgba(248,113,113,0.95)" }}>
+                {errorMessage}
+              </p>
+            )}
+
+            {/* primaryButton */}
             <button
-              onClick={() => { setMode(isSignUp ? "signIn" : "signUp"); clearMessages(); }}
-              className="font-semibold text-white"
+              ref={submitBounce.ref}
+              onClick={() => { submitBounce.onTap(); submit(); }}
+              disabled={isLoading || !canSubmit}
+              className="flex h-[60px] items-center justify-center rounded-[20px] text-[18px] font-semibold text-white disabled:opacity-45"
+              style={{ background: "linear-gradient(90deg, #A585A0, #A79BD0)", boxShadow: canSubmit ? "0 10px 26px rgba(126,112,180,0.5)" : undefined }}
             >
-              {isSignUp ? "Sign in" : "Create one"}
+              {isLoading ? (
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              ) : isSignUp ? (
+                "Create Account"
+              ) : (
+                "Sign In"
+              )}
             </button>
+
+            {/* secondaryToggle */}
+            <div className="flex items-center justify-center gap-1.5 text-[14px]">
+              <span className="text-white/60">{isSignUp ? "Already have an account?" : "New here?"}</span>
+              <button
+                onClick={() => { setMode(isSignUp ? "signIn" : "signUp"); clearMessages(); }}
+                className="font-semibold text-white"
+              >
+                {isSignUp ? "Sign in" : "Create one"}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -63,7 +63,8 @@ export default function Support() {
         <button onClick={() => navigate("/app/profile")} className="support-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
           <ChevronLeft size={18} />
         </button>
-        <h1 className="support-reveal mb-6 text-[32px] font-semibold">
+        <span className="support-reveal mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Help center</span>
+        <h1 className="support-reveal mb-6 text-[32px] font-semibold tracking-tight">
           <GradientText gradient="linear-gradient(90deg, #A79BD0, #A585A0)">Support</GradientText>
         </h1>
 
@@ -125,10 +126,10 @@ function SupportRow({ icon, colors, title, subtitle, onClick }: { icon: React.Re
     <button
       ref={bounce.ref}
       onClick={() => { bounce.onTap(); onClick(); }}
-      className="flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+      className="flex items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left transition-colors hover:bg-white/[0.06]"
+      style={{ background: "rgba(255,255,255,0.045)", border: "1px solid rgba(255,255,255,0.08)" }}
     >
-      <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})` }}>
+      <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[16px] text-white" style={{ background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})` }}>
         {icon}
       </div>
       <div className="min-w-0 flex-1">

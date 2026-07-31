@@ -31,7 +31,8 @@ export default function Privacy() {
         <button onClick={() => navigate("/app/profile")} className="priv-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
           <ChevronLeft size={18} />
         </button>
-        <h1 className="priv-reveal mb-6 text-[32px] font-semibold">
+        <span className="priv-reveal mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Data & controls</span>
+        <h1 className="priv-reveal mb-6 text-[32px] font-semibold tracking-tight">
           <GradientText gradient="linear-gradient(90deg, #A79BD0, #A585A0)">Privacy</GradientText>
         </h1>
 

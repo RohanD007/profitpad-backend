@@ -9,7 +9,7 @@ import { fetchFounderProfile } from "@/lib/founderProfile";
 import { completedCount, MILESTONES } from "@/lib/buildJourney";
 import { getCommittedId } from "@/lib/commit";
 import { AppShell } from "@/components/AppShell";
-import { Surface, PrimaryButton, HomeStat, GradientText, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { Surface, PrimaryButton, GradientText, ScoreRow, Sheet, useEntranceStagger, usePressBounce } from "@/components/Brand";
 // FadeInStagger/FadeInItem (framer-motion) replaced by useEntranceStagger
 // (GSAP) above, matching the rest of this revamp.
 import { ActivityCalendarSheet } from "@/components/ActivityCalendarSheet";
@@ -74,33 +74,47 @@ export default function Dashboard() {
 
   return (
     <AppShell activeTab="home">
-      <main ref={mainRef} className="container relative z-10 flex max-w-xl flex-col items-center gap-4 pb-40 pt-6 text-center">
-        <div className="dash-reveal flex flex-col items-center gap-1.5 pt-2">
-          <h1 className="text-[34px] font-semibold tracking-wide">
-            <GradientText>Romiia</GradientText>
-          </h1>
-          <p className="text-[15px] font-medium text-white/60">{greeting(name)}</p>
+      <main ref={mainRef} className="container relative z-10 flex max-w-xl flex-col gap-5 pb-40 pt-6">
+        <div className="dash-reveal flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1.5 text-left">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Control center</span>
+            <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
+              <GradientText>{greeting(name)}</GradientText>
+            </h1>
+          </div>
+          <button
+            ref={streakBounce.ref}
+            onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
+            className="mt-1 flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2"
+            style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+          >
+            <span>🔥</span>
+            <span className="text-[13px] font-semibold text-white/90">
+              {streak.current > 0 ? streak.current : "—"}
+            </span>
+            <ChevronRight size={12} className="text-white/40" />
+          </button>
         </div>
 
-        <button
-          ref={streakBounce.ref}
-          onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
-          className="dash-reveal flex items-center gap-2 rounded-full px-4 py-2"
-          style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
-        >
-          <span>🔥</span>
-          <span className="text-[13px] font-semibold text-white/90">
-            {streak.current > 0 ? `${streak.current} day streak` : "View activity"}
-          </span>
-          {streak.current > 0 && streak.best > streak.current && (
-            <span className="text-[12px] font-semibold text-white/55">· best {streak.best}</span>
-          )}
-          <ChevronRight size={13} className="text-white/50" />
-        </button>
-
-        <div className="dash-reveal grid w-full grid-cols-2 gap-2.5">
-          <HomeStat value={ideas?.length ?? 0} label="Ideas" icon={<Flame size={14} />} accent={BRAND.lavender} />
-          <HomeStat value={favCount} label="Favorites" icon={<Heart size={14} />} accent={BRAND.mauve} />
+        <div className="dash-reveal grid w-full grid-cols-2 gap-3">
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
+              <Flame size={16} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[19px] font-semibold leading-none text-white">{ideas?.length ?? 0}</p>
+              <p className="mt-1 text-[11.5px] font-medium text-white/55">Ideas</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ background: "linear-gradient(135deg, #C6A6C6, #A585A0)" }}>
+              <Heart size={16} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[19px] font-semibold leading-none text-white">{favCount}</p>
+              <p className="mt-1 text-[11.5px] font-medium text-white/55">Favorites</p>
+            </div>
+          </div>
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -109,20 +123,26 @@ export default function Dashboard() {
         {(featured || rest.length > 0) && (
           <div className="flex w-full flex-col gap-2.5">
             {featured && (
-              <div ref={featuredCardRef} className="dash-reveal" style={{ borderRadius: 22 }}>
-                <Link to={`/app/idea/${featured.id}`} className="w-full text-left">
-                  <Surface radius={22} className="flex flex-col gap-3 p-[18px]">
-                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide" style={{ color: BRAND.lavender }}>
-                      <Hammer size={11} />
-                      <span>YOU'RE BUILDING</span>
+              <div ref={featuredCardRef} className="dash-reveal relative overflow-hidden" style={{ borderRadius: 26 }}>
+                <div
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full opacity-[0.22]"
+                  style={{ background: BRAND.lavender, filter: "blur(60px)" }}
+                />
+                <Link to={`/app/idea/${featured.id}`} className="relative block w-full text-left">
+                  <Surface radius={26} className="flex flex-col gap-4 p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
+                        <Hammer size={11} />
+                        <span>YOU'RE BUILDING</span>
+                      </div>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[44px] font-semibold leading-none text-white">
+                          {Math.round((featured.score + featured.monetizationPotential + featured.potential) / 3)}
+                        </span>
+                        <span className="text-[13px] font-medium text-white/40">/100</span>
+                      </div>
                     </div>
-                    <p className="text-left text-[22px] font-semibold text-white">{featured.title}</p>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-[40px] font-semibold text-white">
-                        {Math.round((featured.score + featured.monetizationPotential + featured.potential) / 3)}
-                      </span>
-                      <span className="text-[14px] font-medium text-white/40">/ 100</span>
-                    </div>
+                    <p className="text-left text-[24px] font-semibold leading-snug text-white">{featured.title}</p>
                     <div className="flex flex-col gap-1.5">
                       <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
                       <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
@@ -145,7 +165,7 @@ export default function Dashboard() {
                         />
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 pt-0.5 text-[13px] font-semibold" style={{ color: BRAND.pink }}>
+                    <div className="flex items-center gap-1 pt-0.5 text-[13.5px] font-semibold" style={{ color: BRAND.pink }}>
                       <ArrowRight size={12} />
                       <span>Open your build</span>
                     </div>
@@ -157,8 +177,11 @@ export default function Dashboard() {
             {rest.map((idea) => (
               <div className="dash-reveal" key={idea.id}>
                 <Link to={`/app/idea/${idea.id}`} className="w-full text-left">
-                  <Surface radius={16} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0 text-left">
+                  <Surface radius={18} className="flex items-center gap-3 px-4 py-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white" style={{ background: "linear-gradient(135deg, #7EE8FA, #7E70B4)" }}>
+                      <Hammer size={15} />
+                    </div>
+                    <div className="min-w-0 flex-1 text-left">
                       <p className="truncate text-[14.5px] font-semibold text-white">{idea.title}</p>
                       <p className="truncate text-[12px] font-medium text-white/55">{idea.tagline}</p>
                     </div>
@@ -171,14 +194,14 @@ export default function Dashboard() {
         )}
 
         {ideas && ideas.length === 0 && (
-          <Surface radius={16} className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-            <p className="text-[14.5px] font-semibold text-white">Pick one to build</p>
-            <p className="text-[12px] font-medium text-white/55">Generate your first idea and make it your daily focus.</p>
+          <Surface radius={20} className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+            <p className="text-[15px] font-semibold text-white">Pick one to build</p>
+            <p className="text-[12.5px] font-medium text-white/55">Generate your first idea and make it your daily focus.</p>
           </Surface>
         )}
 
         {ideas && ideas.length > 0 && !featured && (
-          <Surface radius={16} className="flex items-center gap-2.5 px-4 py-3.5 text-left">
+          <Surface radius={18} className="flex items-center gap-2.5 px-4 py-3.5 text-left">
             <Hammer size={15} style={{ color: BRAND.mauve }} />
             <div className="min-w-0 flex-1">
               <p className="text-[14.5px] font-semibold text-white">Pick one to build</p>
@@ -195,7 +218,7 @@ export default function Dashboard() {
         <button
           ref={howItWorksBounce.ref}
           onClick={() => { howItWorksBounce.onTap(); setShowHowItWorks(true); }}
-          className="text-[14px] font-medium text-white/55"
+          className="self-center text-[14px] font-medium text-white/55"
         >
           How it works
         </button>

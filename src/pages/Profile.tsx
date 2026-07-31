@@ -27,13 +27,17 @@ export default function Profile() {
   return (
     <AppShell activeTab="profile">
       <main ref={mainRef} className="container relative z-10 max-w-lg pt-6 text-center">
-        <h1 className="profile-reveal mb-5 text-[28px] font-semibold tracking-wide">
-          <GradientText gradient={GRADIENTS.titleAlt}>Romiia</GradientText>
+        <span className="profile-reveal mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Your account</span>
+        <h1 className="profile-reveal mb-6 text-[30px] font-semibold tracking-tight">
+          <GradientText gradient={GRADIENTS.titleAlt}>Profile</GradientText>
         </h1>
 
-        <div className="profile-reveal mb-7 flex flex-col items-center gap-2">
-          <div className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.12)" }}>
-            <UserCircle2 size={54} className="text-white/85" />
+        <div className="profile-reveal mb-7 flex flex-col items-center gap-2.5">
+          <div className="relative">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[104px] w-[104px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-50" style={{ background: "radial-gradient(circle, rgba(167,155,208,0.5), rgba(126,112,180,0) 70%)", filter: "blur(14px)" }} />
+            <div className="relative flex h-[80px] w-[80px] items-center justify-center rounded-full bg-white/10" style={{ border: "1px solid rgba(255,255,255,0.14)" }}>
+              <UserCircle2 size={56} className="text-white/85" />
+            </div>
           </div>
           <p className="text-[19px] font-semibold text-white">{redact ? "Hidden" : name || "Romiia User"}</p>
           <div className="flex items-center gap-1.5 text-[12px] font-medium text-white/55">
@@ -101,10 +105,10 @@ function MenuTile({
     <button
       ref={bounce.ref}
       onClick={() => { bounce.onTap(); onClick(); }}
-      className="profile-reveal flex items-center gap-3 rounded-2xl px-4 py-3.5"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+      className="profile-reveal flex items-center gap-3.5 rounded-2xl px-4 py-3.5 transition-colors hover:bg-white/[0.06]"
+      style={{ background: "rgba(255,255,255,0.045)", border: "1px solid rgba(255,255,255,0.08)" }}
     >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: gradient }}>
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: gradient }}>
         {icon}
       </div>
       <div className="min-w-0 flex-1">

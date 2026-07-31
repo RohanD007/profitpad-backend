@@ -83,10 +83,11 @@ export default function FounderProfilePage() {
         </button>
 
         <div className="fp-reveal">
-          <h1 className="mb-2 text-[32px] font-semibold">
+          <span className="mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Personalization</span>
+          <h1 className="mb-2 text-[32px] font-semibold tracking-tight">
             <GradientText gradient={GRADIENTS.titleAlt}>Founder Profile</GradientText>
           </h1>
-          <p className="mb-7 text-[14px] font-medium text-white/70">
+          <p className="mb-7 text-[14px] font-medium leading-relaxed text-white/70">
             The more Romiia knows about you, the more every idea and answer is made FOR you.
           </p>
         </div>
@@ -150,8 +151,8 @@ export default function FounderProfilePage() {
             ref={saveBounce.ref}
             onClick={() => { saveBounce.onTap(); onSave(); }}
             disabled={saving}
-            className="fp-reveal mt-1 flex h-[54px] w-full items-center justify-center rounded-full text-[18px] font-semibold text-white disabled:opacity-50"
-            style={{ background: saved ? GRADIENTS.success : GRADIENTS.primaryButton }}
+            className="fp-reveal mt-1 flex h-[58px] w-full items-center justify-center rounded-[20px] text-[18px] font-semibold text-white shadow-lg disabled:opacity-50"
+            style={{ background: saved ? GRADIENTS.success : GRADIENTS.primaryButton, boxShadow: "0 10px 26px rgba(126,112,180,0.4)" }}
           >
             {saved ? "Saved ✓" : saving ? "Saving…" : "Save Profile"}
           </button>
