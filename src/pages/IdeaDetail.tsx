@@ -23,8 +23,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LiveBackground } from "@/components/LiveBackground";
 import { AppShell } from "@/components/AppShell";
-import { BigRowButton, GradientText, PillTabBar, ScoreSnapshot, Sheet, Surface } from "@/components/Brand";
-import { BRAND, GRADIENTS, premiumPalette } from "@/lib/theme";
+import { PillTabBar, Sheet, Surface } from "@/components/Brand";
+import { BRAND, GRADIENTS, STUDIO } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 type SheetId = "build" | "journey" | "strategy" | "breakdown" | "agent" | "chat" | null;
@@ -105,149 +105,158 @@ export default function IdeaDetail() {
 
   const brandTitle = displayTitle(idea.title);
   const tagline = displayTagline(idea);
-  // premiumPalette(seed:) — every idea gets its own consistent accent instead
-  // of one fixed brand gradient (mirrors GenerateView.swift/HistoryResultScreen).
-  const palette = premiumPalette(idea.styleSeed);
+  const shortId = idea.id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
   return (
     <AppShell activeTab={null}>
-      <main className="container relative z-10 flex max-w-lg flex-col gap-0 pb-16 pt-3">
-        {/* compactHeader */}
-        <div className="relative flex items-center justify-center pb-1">
-          <button
-            onClick={() => navigate(-1)}
-            className="absolute left-0 flex h-[38px] w-[38px] items-center justify-center rounded-full bg-white/[0.12] text-white"
+      <main
+        className="container relative z-10 mx-auto flex max-w-lg flex-col gap-0 pb-16 pt-6"
+        style={{ fontFamily: STUDIO.fontDisplay }}
+      >
+        {/* Blueprint panel — the website's own design language for this screen,
+           deliberately distinct from the iOS-mirrored screens elsewhere in the
+           app: an ink-navy technical schematic instead of a purple glass card,
+           since Romiia's actual job is turning a raw idea into a proven plan. */}
+        <div
+          className="relative px-5 pb-5 pt-5"
+          style={{
+            border: `1px solid ${STUDIO.line}`,
+            background: `linear-gradient(180deg, ${STUDIO.panel}, ${STUDIO.ink})`,
+            backgroundImage: `linear-gradient(180deg, ${STUDIO.panel}, ${STUDIO.ink}), repeating-linear-gradient(0deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 28px), repeating-linear-gradient(90deg, ${STUDIO.lineFaint} 0 1px, transparent 1px 28px)`,
+          }}
+        >
+          <CornerBrackets />
+
+          <div className="flex items-center justify-between">
+            <button
+              onClick={() => navigate(-1)}
+              className="flex h-8 w-8 items-center justify-center"
+              style={{ border: `1px solid ${STUDIO.line}`, color: STUDIO.cyan }}
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span
+              className="text-[10px] font-medium tracking-[0.22em]"
+              style={{ fontFamily: STUDIO.fontMono, color: `${STUDIO.cyan}99` }}
+            >
+              IDEA · #{shortId}
+            </span>
+          </div>
+
+          <h1
+            className="mt-4 text-[30px] font-semibold leading-[1.1]"
+            style={{ color: STUDIO.text }}
           >
-            <ChevronLeft size={17} />
-          </button>
-          <div className="flex flex-col items-center gap-1 px-12 text-center">
-            <h1 className="truncate text-[31px] font-semibold leading-tight">
-              <GradientText gradient={`linear-gradient(90deg, #fff, ${palette.b})`}>{brandTitle}</GradientText>
-            </h1>
-            <p className="line-clamp-2 text-[15px] font-semibold text-white/75">{tagline}</p>
+            {brandTitle}
+          </h1>
+          <p className="mt-1.5 text-[14px] leading-snug" style={{ color: STUDIO.textMuted, fontFamily: "inherit" }}>
+            {tagline}
+          </p>
+
+          <div className="mt-5 grid grid-cols-3 gap-2.5">
+            <Gauge label="DEMAND" value={idea.score} color={STUDIO.cyan} />
+            <Gauge label="PROFIT" value={idea.monetizationPotential} color={STUDIO.coral} />
+            <Gauge label="FEASIBLE" value={idea.potential} color={STUDIO.green} />
           </div>
         </div>
 
-        <div className="h-3" />
+        <div className="h-7" />
 
-        {/* commitRow */}
-        <button
-          onClick={toggleCommit}
-          className="flex items-center gap-2.5 rounded-2xl px-4 py-3 text-left"
-          style={
-            committed
-              ? { background: `linear-gradient(90deg, ${BRAND.violet}8C, ${BRAND.mauve}8C)`, border: "1px solid rgba(255,255,255,0.18)" }
-              : { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }
-          }
-        >
-          {committed ? <Check size={16} className="text-white" /> : <Flag size={14} className="text-white" />}
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold text-white">{committed ? "You're building this" : "Build this one"}</p>
-            <p className="text-[11.5px] font-medium text-white/55">
-              {committed ? "It's your focus on Home — tap to stop" : "Make it your daily focus on Home"}
-            </p>
+        {/* Build path — a literal connected line down the page, since the
+           product's whole premise is a concrete path from idea to proof. */}
+        <div className="relative flex flex-col gap-3 pl-8">
+          <div
+            className="absolute left-[11px] top-2 bottom-2 w-px"
+            style={{ background: `linear-gradient(${STUDIO.cyan}66, ${STUDIO.cyan}0D)` }}
+          />
+
+          <PathRow
+            icon={committed ? <Check size={15} /> : <Flag size={14} />}
+            title={committed ? "You're building this" : "Build this one"}
+            subtitle={committed ? "It's your focus on Home — tap to stop" : "Make it your daily focus on Home"}
+            accent={STUDIO.coral}
+            active={committed}
+            onClick={toggleCommit}
+          />
+
+          <PathRow
+            icon={<Sparkles size={15} />}
+            title="Landing Page & Build Kit"
+            subtitle="Preview your page and build your MVP"
+            accent={STUDIO.cyan}
+            onClick={() => setSheet("build")}
+          />
+
+          <PathRow
+            icon={<Flag size={14} />}
+            title="Build journey"
+            subtitle={`${journeyDone} of ${MILESTONES.length} steps proven`}
+            accent={STUDIO.green}
+            onClick={() => setSheet("journey")}
+            trailing={
+              <span className="flex flex-col items-end gap-1">
+                <span className="text-[12px] font-semibold" style={{ color: STUDIO.text, fontFamily: STUDIO.fontMono }}>
+                  {journeyDone}/{MILESTONES.length}
+                </span>
+                <span className="h-[3px] w-14 overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                  <span
+                    className="block h-full"
+                    style={{ width: `${Math.max(6, (journeyDone / MILESTONES.length) * 100)}%`, background: STUDIO.green }}
+                  />
+                </span>
+              </span>
+            }
+          />
+
+          <PathRow
+            icon={<Zap size={15} />}
+            title="Romiia Agent"
+            subtitle="Publish, verify progress & plan your next move"
+            accent={STUDIO.cyan}
+            onClick={() => setSheet("agent")}
+          />
+
+          <div className="relative">
+            <span
+              className="absolute -left-[21px] top-[19px] h-[9px] w-[9px] rotate-45 border"
+              style={{ borderColor: STUDIO.cyan, background: STUDIO.ink }}
+            />
+            <ValidateCard idea={idea} />
           </div>
-          {!committed && <ChevronRight size={13} className="text-white/50" />}
-        </button>
 
-        <div className="h-3" />
+          <PathRow
+            icon={<Layers size={15} />}
+            title="Strategy"
+            subtitle="Pitch, moat & next move"
+            accent={STUDIO.cyan}
+            onClick={() => setSheet("strategy")}
+          />
 
-        {/* HistoryTapToViewPosterCard — bordered in the idea's premiumPalette */}
-        <BigRowButton
-          title="Landing Page & Build Kit"
-          subtitle="Preview your page and build your MVP"
-          icon={<Sparkles size={18} />}
-          bubbleColor="rgba(198,166,198,0.18)"
-          iconColor={palette.b}
-          borderGradient={[palette.a, palette.d]}
-          onClick={() => setSheet("build")}
-        />
+          <PathRow
+            icon={<FileText size={15} />}
+            title="Breakdown"
+            subtitle="Description & monetization"
+            accent={STUDIO.green}
+            onClick={() => setSheet("breakdown")}
+          />
+        </div>
 
-        <div className="h-3" />
+        <div className="h-6" />
 
-        {/* IdeaSnapshotCard */}
-        <ScoreSnapshot demand={idea.score} profit={idea.monetizationPotential} feasibility={idea.potential} />
-
-        <div className="h-3" />
-
-        {/* buildJourneyButton */}
-        <button
-          onClick={() => setSheet("journey")}
-          className="flex items-center gap-3 rounded-[18px] px-3.5 py-3"
-          style={{ background: "rgba(0,0,0,0.18)", border: "1px solid rgba(255,255,255,0.08)" }}
-        >
-          <div className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-full" style={{ background: `${BRAND.green}33` }}>
-            <Flag size={15} style={{ color: BRAND.green }} />
-          </div>
-          <div className="min-w-0 flex-1 text-left">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-[16.5px] font-semibold text-white">Build journey</span>
-              <span className="text-[13px] font-semibold text-white/75">{journeyDone}/{MILESTONES.length}</span>
-            </div>
-            <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full" style={{ width: `${Math.max(4, (journeyDone / MILESTONES.length) * 100)}%`, background: GRADIENTS.success }} />
-            </div>
-          </div>
-          <ChevronRight size={13} className="shrink-0 text-white/50" />
-        </button>
-
-        <div className="h-3" />
-
-        {/* agentButton */}
-        <BigRowButton
-          title="Romiia Agent"
-          subtitle="Publish, verify progress & plan your next move"
-          icon={<Zap size={18} />}
-          bubbleColor="rgba(0,179,255,0.20)"
-          iconColor={BRAND.blue}
-          onClick={() => setSheet("agent")}
-        />
-
-        <div className="h-3" />
-
-        {/* ValidateCard — inline expandable, not a sheet */}
-        <ValidateCard idea={idea} />
-
-        <div className="h-3" />
-
-        {/* insightsButton = Strategy */}
-        <BigRowButton
-          title="Strategy"
-          subtitle="Pitch, moat & next move"
-          icon={<Layers size={18} />}
-          bubbleColor="rgba(167,155,208,0.20)"
-          iconColor={BRAND.mauve}
-          onClick={() => setSheet("strategy")}
-        />
-
-        <div className="h-3" />
-
-        {/* detailsButton = Breakdown */}
-        <BigRowButton
-          title="Breakdown"
-          subtitle="Description & monetization"
-          icon={<FileText size={18} />}
-          bubbleColor="rgba(67,233,123,0.20)"
-          iconColor={BRAND.green}
-          onClick={() => setSheet("breakdown")}
-        />
-
-        <div className="h-4" />
-
-        {/* chatButton */}
+        {/* Chat — a console/terminal panel rather than a rounded pill, so it
+           reads as "open a channel" instead of just another list row. */}
         <button
           onClick={() => setSheet("chat")}
-          className="flex h-[54px] w-full items-center justify-center gap-2 rounded-[26px] text-[18px] font-semibold text-white"
+          className="flex h-[54px] w-full items-center justify-center gap-2.5 text-[15px] font-semibold"
           style={{
-            background: "rgba(0,0,0,0.20)",
-            border: "2.5px solid transparent",
-            backgroundImage: `linear-gradient(rgba(10,9,15,0.95), rgba(10,9,15,0.95)), ${GRADIENTS.chatBorder}`,
-            backgroundOrigin: "border-box",
-            backgroundClip: "padding-box, border-box",
+            fontFamily: STUDIO.fontMono,
+            color: STUDIO.text,
+            border: `1px solid ${STUDIO.line}`,
+            background: STUDIO.panelSoft,
           }}
         >
-          <MessageCircle size={16} />
-          Chat With This Idea
+          <MessageCircle size={15} style={{ color: STUDIO.cyan }} />
+          <span style={{ color: STUDIO.cyan }}>&gt;</span> chat with this idea
         </button>
       </main>
 
@@ -258,6 +267,100 @@ export default function IdeaDetail() {
       <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} />
       <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} onPatch={applyPatch} />
     </AppShell>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Blueprint building blocks — signature look for this screen (see STUDIO in
+// lib/theme.ts for the rationale). Small, self-contained, reused across the
+// header and the build path below.
+// ---------------------------------------------------------------------------
+
+function CornerBrackets() {
+  const arm = "14px";
+  const base: React.CSSProperties = { position: "absolute", width: arm, height: arm, borderColor: STUDIO.cyan, opacity: 0.6 };
+  return (
+    <>
+      <span style={{ ...base, top: -1, left: -1, borderTop: "1.5px solid", borderLeft: "1.5px solid" }} />
+      <span style={{ ...base, top: -1, right: -1, borderTop: "1.5px solid", borderRight: "1.5px solid" }} />
+      <span style={{ ...base, bottom: -1, left: -1, borderBottom: "1.5px solid", borderLeft: "1.5px solid" }} />
+      <span style={{ ...base, bottom: -1, right: -1, borderBottom: "1.5px solid", borderRight: "1.5px solid" }} />
+    </>
+  );
+}
+
+/** A technical readout instead of a stacked progress bar — counts up on
+ *  mount so the numbers feel measured rather than just printed. */
+function Gauge({ label, value, color }: { label: string; value: number; color: string }) {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const duration = 650;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(value * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  const ticks = 10;
+  const filled = Math.round((value / 100) * ticks);
+
+  return (
+    <div className="flex flex-col gap-2 px-2.5 py-2.5" style={{ border: `1px solid ${STUDIO.line}`, background: STUDIO.lineFaint }}>
+      <span className="text-[9px] font-medium tracking-[0.16em]" style={{ fontFamily: STUDIO.fontMono, color: STUDIO.textFaint }}>
+        {label}
+      </span>
+      <span className="text-[24px] font-semibold leading-none" style={{ color: STUDIO.text }}>{display}</span>
+      <div className="flex gap-[3px]">
+        {Array.from({ length: ticks }).map((_, i) => (
+          <span key={i} className="h-[4px] flex-1" style={{ background: i < filled ? color : "rgba(255,255,255,0.08)" }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One node on the build path — a diamond marker on the connecting line plus
+ *  a squared-off panel row (deliberately not a rounded pill, to keep the
+ *  technical/blueprint read consistent with the header). */
+function PathRow({
+  icon, title, subtitle, accent, trailing, onClick, active,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  accent: string;
+  trailing?: React.ReactNode;
+  onClick: () => void;
+  active?: boolean;
+}) {
+  return (
+    <div className="relative">
+      <span
+        className="absolute -left-[21px] top-1/2 h-[9px] w-[9px] -translate-y-1/2 rotate-45 border"
+        style={{ borderColor: accent, background: STUDIO.ink }}
+      />
+      <button
+        onClick={onClick}
+        className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors"
+        style={{ border: `1px solid ${active ? accent : STUDIO.line}`, background: active ? `${accent}14` : STUDIO.panelSoft }}
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center" style={{ border: `1px solid ${accent}55`, color: accent }}>
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14.5px] font-semibold" style={{ color: STUDIO.text }}>{title}</span>
+          <span className="block truncate text-[11.5px]" style={{ color: STUDIO.textMuted, fontFamily: "system-ui, sans-serif" }}>{subtitle}</span>
+        </span>
+        {trailing ?? <ChevronRight size={13} style={{ color: STUDIO.textFaint }} />}
+      </button>
+    </div>
   );
 }
 
