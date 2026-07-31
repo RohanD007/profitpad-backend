@@ -214,7 +214,6 @@ export default function IdeaDetail() {
             <h1
               ref={titleRef}
               className="text-[32px] font-semibold leading-[1.12] text-white sm:text-[40px]"
-              style={{ fontFamily: STUDIO.fontDisplay }}
             >
               {brandTitle}
             </h1>
