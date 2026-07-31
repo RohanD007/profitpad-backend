@@ -217,7 +217,7 @@ export default function IdeaDetail() {
             >
               {brandTitle}
             </h1>
-            <p ref={taglineRef} className="mt-3 truncate text-[15px] leading-relaxed text-white/60">
+            <p ref={taglineRef} className="mt-3 line-clamp-2 text-[15px] leading-relaxed text-white/60">
               {tagline}
             </p>
           </div>
