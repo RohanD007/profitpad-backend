@@ -329,6 +329,13 @@ final class AuthManager: ObservableObject {
         guard let userID else { return }
         encryptionSyncError = nil
 
+        // Trim here (not just at call sites) so every caller derives the same
+        // key from the "same" password. signIn/signUp trimmed before calling
+        // this, but resolvePasswordReentry (the new re-entry prompt) passed
+        // the raw SecureField text straight through — a stray leading/
+        // trailing space from autofill would silently derive a DIFFERENT key
+        // and fail to unwrap even when the password was actually correct.
+        let password = password.trimmingCharacters(in: .whitespacesAndNewlines)
         let kek = EncryptionManager.shared.deriveKEK(password: password, userID: userID)
 
         guard let wrapped = await fetchWrappedKey(userID: userID) else {
