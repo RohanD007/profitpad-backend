@@ -22,7 +22,6 @@ import { loadMove, completeMoveAndPlanNext, getMomentum, type CoPilotMove } from
 import { recordActivity } from "@/lib/streak";
 import { runAgent, loadAgentRuns, type AgentRun } from "@/lib/agent";
 import { isCommitted, commitToBuild, clearCommitment } from "@/lib/commit";
-import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -546,10 +545,6 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
   const [openPrompt, setOpenPrompt] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  const [deploying, setDeploying] = useState(false);
-  const [deployedUrl, setDeployedUrl] = useState<string | null>(null);
-  const [deployNote, setDeployNote] = useState<string | null>(null);
-  const [deployNeedsConnect, setDeployNeedsConnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -593,31 +588,6 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
       setError(err instanceof Error ? err.message : "Couldn't publish.");
     } finally {
       setPublishing(false);
-    }
-  };
-
-  const deployFree = async () => {
-    if (!html) return;
-    setDeploying(true);
-    setDeployNote(null);
-    setDeployNeedsConnect(false);
-    try {
-      const result = await deployToHatchable(html, idea.title);
-      setDeployedUrl(result.url);
-      setDeployNote(
-        result.isDraft
-          ? "Deployed as a private preview — open it in your Hatchable dashboard and click \"Promote to live\" to make it public."
-          : "Deployed. This link is private to your Hatchable account until you upgrade to a Builder plan and promote it to public.",
-      );
-    } catch (err) {
-      if (err instanceof HatchableNotConnectedError) {
-        setDeployNeedsConnect(true);
-        setDeployNote(err.message);
-      } else {
-        setDeployNote(err instanceof Error ? err.message : "Couldn't deploy to Hatchable.");
-      }
-    } finally {
-      setDeploying(false);
     }
   };
 
@@ -708,30 +678,6 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
                       {publishedUrl}
                     </a>
                   </Surface>
-                )}
-
-                <SmallButton onClick={deployFree} disabled={deploying}>
-                  {deploying ? "Deploying…" : "Deploy with a free domain"}
-                </SmallButton>
-                {deployedUrl && (
-                  <Surface radius={14} className="flex items-center justify-between gap-3 px-3.5 py-3">
-                    <a href={deployedUrl} target="_blank" rel="noreferrer" className="truncate text-sm underline" style={{ color: BRAND.cyan }}>
-                      {deployedUrl}
-                    </a>
-                  </Surface>
-                )}
-                {deployNote && (
-                  <p className="text-[12px] font-medium leading-relaxed text-white/55">
-                    {deployNote}
-                    {deployNeedsConnect && (
-                      <>
-                        {" "}
-                        <button onClick={() => navigate("/app/account")} className="underline" style={{ color: BRAND.cyan }}>
-                          Connect Hatchable
-                        </button>
-                      </>
-                    )}
-                  </p>
                 )}
 
                 <button onClick={() => loadCode(true)} disabled={genCode} className="flex h-10 items-center justify-center gap-1.5 text-[13px] font-semibold text-white/60">
