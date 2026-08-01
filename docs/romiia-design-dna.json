@@ -1,0 +1,189 @@
+{
+  "meta": {
+    "name": "Romiia — Product Design DNA",
+    "description": "Design DNA profile for Romiia's own app/website UI (Dashboard, History, Generate, Profile, settings), extracted from the shipped design system rather than an external reference. Distinct from the per-idea landing pages src/lib/landingPage.ts generates on the fly — this is the brand's own identity, used to keep future UI work consistent instead of ad hoc.",
+    "source_references": [
+      "src/lib/theme.ts (BRAND, GRADIENTS, STUDIO)",
+      "src/components/Brand.tsx (Surface, PrimaryButton, useEntranceStagger, usePressBounce)",
+      "ProfitPad/Services/EncryptionManager.swift + SwiftUI views (iOS app — the website is a pixel-matched port)"
+    ],
+    "created_at": "2026-08-01"
+  },
+  "design_system": {
+    "color": {
+      "palette_type": "analogous",
+      "primary": { "hex": "#A79BD0", "role": "lavender — primary brand accent, titles, active states" },
+      "secondary": { "hex": "#A585A0", "role": "mauve — paired with lavender in gradients, secondary accent" },
+      "accent": { "hex": "#7E70B4", "role": "violet — primary button gradient, deeper accent" },
+      "neutral": {
+        "scale": ["#0B0B14", "#17171F", "rgba(255,255,255,0.07)", "rgba(255,255,255,0.55)", "#FFFFFF"],
+        "usage": "near-black sheet/page background, dark surface cards, faint 7% white strokes for borders, 55% white for secondary text, full white for primary text"
+      },
+      "semantic": {
+        "success": "#43E97B",
+        "warning": "#FFB000",
+        "error": "#FF6B6B",
+        "info": "#00B3FF"
+      },
+      "surface": {
+        "background": "#0B0B14",
+        "card": "#17171F",
+        "elevated": "rgba(255,255,255,0.07) border over #17171F"
+      },
+      "contrast_strategy": "dark-on-dark with high-contrast white text; color reserved for accents, icons and gradients rather than large fills"
+    },
+    "typography": {
+      "type_scale": {
+        "display": { "size": "36px", "weight": "600", "line_height": "1.05", "tracking": "tight" },
+        "heading_1": { "size": "25-28px", "weight": "600", "line_height": "1.2", "tracking": "tight" },
+        "heading_2": { "size": "21px", "weight": "600", "line_height": "1.2", "tracking": "normal" },
+        "heading_3": { "size": "15-16px", "weight": "600", "line_height": "1.3", "tracking": "normal" },
+        "body": { "size": "14-14.5px", "weight": "500", "line_height": "1.4", "tracking": "normal" },
+        "body_small": { "size": "12-12.5px", "weight": "500", "line_height": "1.4", "tracking": "normal" },
+        "caption": { "size": "11-11.5px", "weight": "500-600", "line_height": "1.3", "tracking": "normal" },
+        "overline": { "size": "10.5px", "weight": "700-800", "line_height": "1", "tracking": "wide" }
+      },
+      "font_families": {
+        "heading": "system-ui sans-serif (SF Pro on iOS/Safari); Space Grotesk for the STUDIO/technical-schematic variant used in build-kit surfaces",
+        "body": "system-ui sans-serif",
+        "mono": "IBM Plex Mono (STUDIO variant, data readouts)"
+      },
+      "font_style_notes": "geometric system sans, no external heading font by default; STUDIO variant layers in Space Grotesk + IBM Plex Mono for a technical-schematic feel on build-kit/data surfaces only"
+    },
+    "spacing": {
+      "base_unit": "4px",
+      "scale": "4/8/12/16/20/24/32px, generous 5-6px gaps between stacked cards",
+      "content_density": "comfortable",
+      "section_rhythm": "consistent ~20-24px vertical gaps between major blocks; 32px rounded hero bands get extra internal padding (24px)"
+    },
+    "layout": {
+      "grid_system": "single-column mobile-first stack, 2-column stat grid where paired",
+      "max_content_width": "max-w-xl (36rem) container, centered",
+      "columns": "1 (content), 2 (stat cards)",
+      "gutter": "12px (gap-3)",
+      "breakpoints": "mobile-first; app is a mobile-width experience even on desktop web",
+      "alignment_tendency": "left-aligned text, centered container"
+    },
+    "shape": {
+      "border_radius": { "small": "13-15px", "medium": "18-22px", "large": "26-32px", "pill": "9999px (full)" },
+      "border_usage": "subtle 1px hairline (rgba(255,255,255,0.07-0.12)) on cards and pills",
+      "divider_style": "none — spacing and card boundaries do the separating, not rules"
+    },
+    "elevation": {
+      "shadow_style": "soft diffused",
+      "levels": {
+        "low": "0 6px 18px rgba(0,0,0,0.28)",
+        "medium": "0 10px 26px rgba(0,0,0,0.34)",
+        "high": "0 20px 50px rgba(126,112,180,0.22) / 0 30px 80px rgba(0,0,0,0.55) for modals"
+      },
+      "depth_cues": "soft glow blobs (blurred brand-color circles) behind hero panels, layered dark surfaces, breathing box-shadow on the one actionable card"
+    },
+    "iconography": {
+      "style": "lucide-react, outline",
+      "stroke_weight": "regular (default lucide stroke)",
+      "size_scale": "11 / 12 / 14 / 15 / 18px depending on context",
+      "preferred_set": "lucide-react"
+    },
+    "motion": {
+      "easing": "power3.out / power4.out (GSAP) for entrances, elastic.out(1, 0.5) for press bounce, power2.in/out for sheet open-close",
+      "duration_scale": { "micro": "0.26-0.34s", "normal": "0.4-0.65s", "macro": "0.8-0.9s" },
+      "entrance_pattern": "staggered fade+rise (useEntranceStagger) on page load, ~0.045s stagger per item",
+      "exit_pattern": "quick fade+scale-down (power2.in) for sheets/modals",
+      "philosophy": "purposeful, not decorative — motion confirms an action happened (press bounce, entrance reveal) rather than running ambiently everywhere"
+    },
+    "components": {
+      "button_style": "PrimaryButton — full-width pill/rounded-2xl, brand gradient fill, subtle hover scale (1.015) + shadow bloom",
+      "input_style": "rounded fields on dark surface with hairline border, icon-bubble prefix in gradient rounded square for auth screens",
+      "card_style": "Surface component — dark #17171F fill, 1px rgba(255,255,255,0.07) border, large radius (18-32px depending on hierarchy)",
+      "navigation_pattern": "persistent 4-tab bottom bar (Home/Generate/History/Profile)",
+      "modal_style": "Sheet — bottom-anchored panel, ultrathin-material-style backdrop, power4.out entrance",
+      "list_style": "stacked Surface rows with icon-bubble leading element + chevron trailing affordance",
+      "component_notes": "icon-bubble pattern (gradient rounded-square housing a lucide icon) repeats across stat cards, list rows and auth fields as the primary 'leading visual' device"
+    }
+  },
+  "design_style": {
+    "aesthetic": {
+      "mood": ["premium", "calm", "focused", "quietly confident", "founder-grade"],
+      "visual_metaphor": "a private command center / cockpit for one person's one venture, not a public social feed",
+      "era_influence": "contemporary iOS-native premium SaaS (2024-2026 dark-mode glass aesthetic)",
+      "genre": "indie-creative productivity tool, adjacent to premium consumer SaaS",
+      "personality_traits": ["disciplined", "encouraging", "unshowy"],
+      "adjectives": ["dark", "gradient-accented", "glassy", "purposeful", "minimal-but-warm"]
+    },
+    "visual_language": {
+      "complexity": "moderate",
+      "ornamentation": "subtle accents (glow blobs, gradient fills) — never decorative for its own sake",
+      "whitespace_usage": "generous around hero content, tighter within grouped list rows",
+      "visual_weight_distribution": "single clear focal card per screen (featured/committed idea), everything else recedes",
+      "focal_strategy": "single hero element (the one thing you should act on today)",
+      "contrast_level": "high text contrast, low color contrast (color reserved for accents against a near-black field)",
+      "texture_usage": "blurred gradient glow blobs as the only 'texture' — no noise, no patterns, no photography"
+    },
+    "composition": {
+      "hierarchy_method": "scale contrast + spatial isolation (the committed idea gets its own large glowing card, everything else is small/list-form)",
+      "balance_type": "asymmetric within a centered single column",
+      "flow_direction": "top-to-bottom, hero → stats/actions → primary CTA",
+      "grouping_strategy": "Surface cards group related content; hairline borders and dark fill separate groups instead of dividers",
+      "negative_space_role": "lets the one important card breathe and signals what NOT to focus on"
+    },
+    "imagery": {
+      "photo_treatment": "none — no photography in the product UI",
+      "illustration_style": "none — icon-bubble + gradient in place of illustration",
+      "graphic_elements": "blurred gradient glow blobs, conic-gradient score rings, gradient text fills for the wordmark",
+      "pattern_usage": "none",
+      "image_shape": "n/a"
+    },
+    "interaction_feel": {
+      "feedback_style": "scale + glow on press/hover, never a flat color swap alone",
+      "hover_behavior": "subtle lift/scale (1.015) + shadow bloom on primary actions, chevron nudge on list rows",
+      "transition_personality": "smooth, confident, slightly springy on entrance (never bouncy/cartoonish)",
+      "loading_style": "quiet text ('Loading your ideas…') or skeleton-less inline state, no heavy spinners",
+      "microinteraction_density": "moderate — press bounce and entrance stagger are consistent, but not layered on every element"
+    },
+    "brand_voice_in_ui": {
+      "tone": "direct, encouraging, founder-to-founder",
+      "formality": "casual-professional",
+      "cta_style": "direct imperative ('Generate new idea', 'Open your build')",
+      "empty_state_approach": "short, action-oriented nudge ('Pick one to build') rather than illustration-heavy empty states",
+      "error_tone": "plain, specific, never apologetic filler"
+    }
+  },
+  "visual_effects": {
+    "overview": {
+      "effect_intensity": "subtle-accent",
+      "performance_tier": "lightweight",
+      "fallback_strategy": "prefers-reduced-motion disables GSAP entrance/breathing animations; content is always visible by default without motion",
+      "primary_technology": "GSAP (CSS-driven, no Canvas/WebGL in the product UI itself)"
+    },
+    "background_effects": {
+      "type": "gradient-animation",
+      "description": "one or two large blurred radial glow blobs (brand lavender/mauve) positioned behind hero panels, static placement (not drifting) to keep the product UI calm",
+      "technology": "CSS (blur filter + opacity), no keyframe drift in the product chrome — drifting blobs are reserved for generated idea landing pages, not this app's own UI",
+      "params": { "color_palette": ["#A79BD0", "#A585A0"], "speed": "static", "density": "1-2 blobs per panel", "opacity": "0.14-0.22", "blend_mode": "normal" }
+    },
+    "particle_systems": { "enabled": false },
+    "3d_elements": { "enabled": false },
+    "shader_effects": { "enabled": false },
+    "scroll_effects": {
+      "parallax": { "enabled": false },
+      "scroll_triggered_animations": { "enabled": false, "trigger_points": "n/a — entrance stagger fires on mount instead of on scroll, since screens are short/single-view" },
+      "scroll_morphing": { "enabled": false }
+    },
+    "text_effects": {
+      "type": "gradient-fill",
+      "description": "the Romiia wordmark and select headline accents use a lavender-to-pink/mauve linear-gradient background-clip:text treatment",
+      "technology": "CSS background-clip: text",
+      "params": { "split_strategy": "none", "animation_per_unit": "none", "stagger": "none", "effect_style": "static gradient fill, no animation" }
+    },
+    "cursor_effects": { "enabled": false },
+    "image_effects": { "type": "none", "description": "no photography/imagery in the product UI", "technology": "n/a" },
+    "glassmorphism_neumorphism": {
+      "enabled": true,
+      "style": "frosted-layers",
+      "params": { "blur_radius": "moderate (sheet/modal backdrops)", "transparency": "dark surface at ~90-95% opacity over blurred backdrop", "border_treatment": "1px rgba(255,255,255,0.1-0.14) hairline", "shadow_type": "soft diffused, layered", "light_source_angle": "n/a — no directional lighting cue, ambient glow only" }
+    },
+    "canvas_drawings": { "enabled": false },
+    "svg_animations": { "enabled": false },
+    "composite_notes": "The product's own UI intentionally uses a RESTRAINED subset of what's technically possible — static glow blobs, gradient text, GSAP entrance/press motion, and sheet glassmorphism — reserving heavier effects (drifting blobs, mesh gradients, scroll-triggered reveals, signature interactive devices) for the per-idea generated landing pages (src/lib/landingPage.ts), which each get their own freshly-invented Design DNA per idea rather than reusing this brand profile. This file is the brand's OWN identity; landingPage.ts intentionally diverges per idea."
+  }
+}

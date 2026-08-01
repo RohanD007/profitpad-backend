@@ -86,7 +86,6 @@ export default function Dashboard() {
   // shows the "pick one to build" nudge instead, same as the app's empty state.
   const committedId = getCommittedId();
   const featured = ideas?.find((i) => i.id === committedId) ?? null;
-  const rest = ideas ? ideas.filter((i) => i.id !== featured?.id) : [];
   const favCount = ideas?.filter((i) => i.isFavorite).length ?? 0;
 
   return (
@@ -132,15 +131,20 @@ export default function Dashboard() {
         </div>
 
         <div className="dash-reveal grid w-full grid-cols-2 gap-3">
-          <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+          <Link
+            to="/app/history"
+            className="group flex items-center gap-3 rounded-2xl px-4 py-4 transition-colors active:scale-[0.98]"
+            style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+          >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
               <Flame size={18} />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-[21px] font-semibold leading-none text-white">{ideas?.length ?? 0}</p>
               <p className="mt-1 text-[11.5px] font-medium text-white/55">Ideas</p>
             </div>
-          </div>
+            <ChevronRight size={14} className="shrink-0 text-white/30 transition-transform group-hover:translate-x-0.5" />
+          </Link>
           <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #C6A6C6, #A585A0)" }}>
               <Heart size={18} />
@@ -155,73 +159,52 @@ export default function Dashboard() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!ideas && !error && <p className="pt-4 text-sm text-white/50">Loading your ideas…</p>}
 
-        {(featured || rest.length > 0) && (
-          <div className="flex w-full flex-col gap-2.5">
-            {featured && (
-              <div ref={featuredCardRef} className="dash-reveal relative overflow-hidden" style={{ borderRadius: 26 }}>
-                <div
-                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full opacity-[0.22]"
-                  style={{ background: BRAND.lavender, filter: "blur(60px)" }}
-                />
-                <Link to={`/app/idea/${featured.id}`} className="relative block w-full text-left">
-                  <Surface radius={26} className="flex flex-col gap-4 p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex flex-col gap-2.5">
-                        <div className="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
-                          <Hammer size={11} />
-                          <span>YOU'RE BUILDING</span>
-                        </div>
-                        <p className="text-left text-[25px] font-semibold leading-snug text-white">{featured.title}</p>
-                      </div>
-                      <ScoreRing value={(featured.score + featured.monetizationPotential + featured.potential) / 3} />
+        {featured && (
+          <div ref={featuredCardRef} className="dash-reveal relative overflow-hidden" style={{ borderRadius: 26 }}>
+            <div
+              className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full opacity-[0.22]"
+              style={{ background: BRAND.lavender, filter: "blur(60px)" }}
+            />
+            <Link to={`/app/idea/${featured.id}`} className="relative block w-full text-left">
+              <Surface radius={26} className="flex flex-col gap-4 p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-wide" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
+                      <Hammer size={11} />
+                      <span>YOU'RE BUILDING</span>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
-                      <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
-                      <ScoreRow label="Feasibility" value={featured.potential} icon={<Hammer size={11} />} accent={BRAND.green} />
-                    </div>
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <div className="flex items-center justify-between text-[11.5px] font-semibold">
-                        <span className="text-white/55">Build journey</span>
-                        <span className="text-white/80">
-                          {completedCount(featured.id)} of {MILESTONES.length} steps
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            background: GRADIENTS.success,
-                            width: `${Math.max(4, (completedCount(featured.id) / MILESTONES.length) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 pt-0.5 text-[13.5px] font-semibold" style={{ color: BRAND.pink }}>
-                      <ArrowRight size={12} />
-                      <span>Open your build</span>
-                    </div>
-                  </Surface>
-                </Link>
-              </div>
-            )}
-
-            {rest.map((idea) => (
-              <div className="dash-reveal" key={idea.id}>
-                <Link to={`/app/idea/${idea.id}`} className="w-full text-left">
-                  <Surface radius={18} className="flex items-center gap-3 px-4 py-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white" style={{ background: "linear-gradient(135deg, #7EE8FA, #7E70B4)" }}>
-                      <Hammer size={15} />
-                    </div>
-                    <div className="min-w-0 flex-1 text-left">
-                      <p className="truncate text-[14.5px] font-semibold text-white">{idea.title}</p>
-                      <p className="truncate text-[12px] font-medium text-white/55">{idea.tagline}</p>
-                    </div>
-                    <ChevronRight size={14} className="shrink-0 text-white/35" />
-                  </Surface>
-                </Link>
-              </div>
-            ))}
+                    <p className="text-left text-[25px] font-semibold leading-snug text-white">{featured.title}</p>
+                  </div>
+                  <ScoreRing value={(featured.score + featured.monetizationPotential + featured.potential) / 3} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <ScoreRow label="Demand" value={featured.score} icon={<Flame size={11} />} accent={BRAND.lavender} />
+                  <ScoreRow label="Profit" value={featured.monetizationPotential} icon={<DollarSign size={11} />} accent={BRAND.cyan} />
+                  <ScoreRow label="Feasibility" value={featured.potential} icon={<Hammer size={11} />} accent={BRAND.green} />
+                </div>
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <div className="flex items-center justify-between text-[11.5px] font-semibold">
+                    <span className="text-white/55">Build journey</span>
+                    <span className="text-white/80">
+                      {completedCount(featured.id)} of {MILESTONES.length} steps
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        background: GRADIENTS.success,
+                        width: `${Math.max(4, (completedCount(featured.id) / MILESTONES.length) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 pt-0.5 text-[13.5px] font-semibold" style={{ color: BRAND.pink }}>
+                  <ArrowRight size={12} />
+                  <span>Open your build</span>
+                </div>
+              </Surface>
+            </Link>
           </div>
         )}
 

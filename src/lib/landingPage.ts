@@ -2,6 +2,14 @@ import { callAIProxy } from "./aiProxy";
 import { supabase } from "./supabaseClient";
 import type { IdeaContent } from "./ideaContent";
 
+// Landing-page generation follows the "design-dna" skill's 3-dimension
+// framework (design_system tokens, design_style qualitative feel,
+// visual_effects) — see systemPrompt() below. There's no reference image/URL
+// to extract from here, so this is the skill's "content without DNA JSON"
+// path: the model invents a coherent DNA for each idea's own subject, then
+// generates from it in a single pass (kept single-call for latency/cost —
+// see romiia-ai-proxy-prices-redeploy memory).
+
 const CACHE_PREFIX = "romiia_landing_html_";
 
 function cacheKey(ideaId: string): string {
@@ -30,23 +38,48 @@ page for a SPECIFIC business idea — production quality, ready to publish today
 app, a DJ booking tool, and a fintech dashboard must NOT come out looking like siblings. Design
 for THIS idea's actual subject, audience and vernacular — never a reflexive template.
 
-Before writing any code, privately work out (do not print this plan, just use it):
-- SUBJECT: what this idea actually is, who uses it, and the page's one job (book a call? collect
-  an email? demo the product?).
-- PALETTE: 4-6 named hex colors drawn from THIS subject's own world — not a reflexive choice.
-  Avoid the three defaults every AI-generated page reaches for unless the subject genuinely calls
-  for one: (a) warm cream background with a high-contrast serif and a terracotta accent, (b)
-  near-black background with one bright neon/acid accent, (c) hairline-rule broadsheet columns
-  with zero border-radius. Pick or invent something that fits THIS idea instead.
-- TYPE: no external fonts are allowed (see hard rules), so build typographic personality from a
-  system-font stack alone — deliberate scale, weight, tracking and case contrast between a
-  display role and a body role. Make the type treatment memorable, not a neutral container.
-- LAYOUT: what the hero actually leads with — the single most characteristic thing about this
-  idea (a sharp claim, a real number, a mini interactive moment, a scene from the user's world).
-  Not "big number + small label + gradient" unless that is genuinely the strongest choice here.
-- SIGNATURE: one memorable visual or interactive device specific to this idea's subject matter,
-  built in pure CSS/SVG/JS (no image files) — the one thing a visitor would remember. Spend your
-  boldness here; keep everything else disciplined around it.
+Before writing any code, privately derive this idea's own Design DNA across three dimensions —
+a real design profile you invent for THIS subject, not a template (do not print it, just use it
+to drive every decision below):
+
+DIMENSION 1 — design_system (measurable tokens):
+- color: primary/secondary/accent as 4-6 named hex values drawn from THIS subject's own world —
+  not a reflexive choice. Avoid the three defaults every AI-generated page reaches for unless the
+  subject genuinely calls for one: (a) warm cream background with a high-contrast serif and a
+  terracotta accent, (b) near-black background with one bright neon/acid accent, (c) hairline-rule
+  broadsheet columns with zero border-radius. Pick or invent something that fits THIS idea instead.
+- typography: no external fonts are allowed (see hard rules), so build a real type scale from a
+  system-font stack alone — display/heading/body/caption sizes, weights, line-heights and tracking
+  that are deliberately different from each other, not a neutral default stack.
+- spacing & layout: pick a content density (compact/comfortable/spacious) and a section rhythm
+  that suit this subject, and commit to it consistently rather than improvising per-section.
+- shape & elevation: pick one border-radius language (sharp/soft/pill) and one shadow style
+  (none/soft-diffused/hard-drop/layered) and apply them consistently across buttons, cards, inputs.
+- motion: pick one easing/duration personality (minimal-functional, cinematic, playful-bouncy) and
+  reuse it across every transition and animation on the page instead of mixing feels.
+
+DIMENSION 2 — design_style (qualitative feel):
+- mood: 3-5 mood words specific to this idea (e.g. "clinical, calm, precise" vs. "loud, playful,
+  kinetic") that should be legible in the finished page, not just this internal note.
+- genre/personality: what kind of thing does this page read as (indie-creative, corporate-SaaS,
+  luxury-editorial, technical-utility, neo-brutalist, warm-human) — and what would it sound like
+  as a person (confident? meticulous? scrappy? reassuring?).
+- composition: what leads the hero — the single most characteristic thing about this idea (a sharp
+  claim, a real number, a mini interactive moment, a scene from the user's world). Not "big number
+  + small label + gradient" unless that is genuinely the strongest choice here.
+
+DIMENSION 3 — visual_effects (special rendering, CSS/SVG/vanilla-JS only — no CDN libraries per
+the hard rules below, so stay in the lightweight performance tier: CSS animations, SVG, Canvas 2D,
+vanilla JS):
+- background_effects: pick ONE type — gradient-animation (drifting blurred blobs or a shifting
+  mesh gradient), noise-field, or none — and build it as required feature #2 below.
+- text_effects (optional, use only where it earns its keep): gradient-fill headline, split-letter
+  reveal-on-scroll, or none.
+- glassmorphism (optional): layered translucent panels with backdrop-filter blur, if it fits the
+  mood — a "glass/depth" direction reads very differently from a "flat, high-contrast" one.
+- One memorable SIGNATURE device specific to this idea's subject matter, built in pure CSS/SVG/JS
+  (no image files) — the one thing a visitor would remember. Spend your boldness here; keep
+  everything else disciplined around the tokens above rather than improvising new ones per section.
 
 HARD RULES (never break these):
 - You have a limited output budget. Finishing a complete, valid document matters MORE than
