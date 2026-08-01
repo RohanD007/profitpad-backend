@@ -26,6 +26,12 @@ final class AuthManager: ObservableObject {
     /// forever with no error anywhere. Surfaced here so the UI (or at least
     /// logging/support) can see it instead of guessing.
     @Published var encryptionSyncError: String?
+    /// True when checkEncryptionHealth() finds this device's cached key
+    /// doesn't actually decrypt the account's ideas — set on ordinary app
+    /// launch (session restore), not just explicit sign-in, since that's the
+    /// path a stale Keychain-cached key survives through untouched. The UI
+    /// should show a "re-enter your password" prompt while this is true.
+    @Published var needsPasswordReentry = false
 
     /// Deep-link target the Supabase reset email redirects back to.
     static let passwordResetRedirect = URL(string: "profitpad://password-reset")!
@@ -272,6 +278,12 @@ final class AuthManager: ObservableObject {
         // Load this device's cached data key (no password needed across relaunches).
         EncryptionManager.shared.loadFromKeychain(userID: session.user.id)
 
+        // Runs on EVERY authenticated session — ordinary relaunch included,
+        // not just an explicit sign-in — so a Keychain-cached key that's
+        // stale relative to the server gets caught here instead of silently
+        // staying wrong indefinitely (see checkEncryptionHealth doc comment).
+        await checkEncryptionHealth()
+
         await createProfileIfNeeded()
     }
 
@@ -281,6 +293,7 @@ final class AuthManager: ObservableObject {
         isAuthenticated = false
         isPasswordRecovery = false
         encryptionSyncError = nil
+        needsPasswordReentry = false
         EncryptionManager.shared.lock()
     }
 
@@ -343,6 +356,28 @@ final class AuthManager: ObservableObject {
             // completePasswordReset already makes explicitly, not silently).
             encryptionSyncError = "This device's encryption key doesn't match your account's current key. Your ideas won't sync until this is resolved."
         }
+    }
+
+    /// Runs on every ordinary app launch (session restore) — see
+    /// applyAuthenticatedSession — not just explicit sign-in, since that's
+    /// exactly the path where a Keychain-cached key from before this
+    /// account's server-side key changed elsewhere can keep getting silently
+    /// reused forever with zero indication anything's wrong. No password
+    /// needed to RUN this check, only to fix it if it fires.
+    func checkEncryptionHealth() async {
+        guard isAuthenticated, EncryptionManager.shared.isUnlocked else { return }
+        needsPasswordReentry = await CloudIdeaService.shared.hasUndecryptableIdeas()
+    }
+
+    /// Called from the "re-enter your password" prompt once this fires.
+    /// Reuses unlockEncryption's real fetch-and-verify logic instead of
+    /// trusting anything cached, then re-checks so the prompt only clears on
+    /// an actual, confirmed fix.
+    func resolvePasswordReentry(password: String) async -> Bool {
+        await unlockEncryption(password: password)
+        if encryptionSyncError != nil { return false }
+        await checkEncryptionHealth()
+        return !needsPasswordReentry
     }
 
     /// Re-wraps the current data key with a new password (after change/reset). If
