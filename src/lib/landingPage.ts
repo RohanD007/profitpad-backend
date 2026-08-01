@@ -2,13 +2,20 @@ import { callAIProxy } from "./aiProxy";
 import { supabase } from "./supabaseClient";
 import type { IdeaContent } from "./ideaContent";
 
-// Landing-page generation follows the "design-dna" skill's 3-dimension
-// framework (design_system tokens, design_style qualitative feel,
-// visual_effects) — see systemPrompt() below. There's no reference image/URL
-// to extract from here, so this is the skill's "content without DNA JSON"
-// path: the model invents a coherent DNA for each idea's own subject, then
-// generates from it in a single pass (kept single-call for latency/cost —
-// see romiia-ai-proxy-prices-redeploy memory).
+// Generates a genuinely functional multi-view mini-app for each idea, not a
+// static single-page mockup: a real hash-routed flow (browse/select -> cart
+// or details -> checkout -> confirmed/declined, adapted per idea) with real
+// client-side state, form validation, and a clearly-labeled SIMULATED
+// checkout (never real payment processing). Kept to one self-contained HTML
+// file with client-side (hash) routing rather than literal separate files,
+// since there's no server here to route real paths -- see the ROUTING
+// section of systemPrompt() for why. Also follows the "design-dna" skill's
+// 3-dimension framework (design_system tokens, design_style qualitative
+// feel, visual_effects) for how it LOOKS -- see systemPrompt() below. There's
+// no reference image/URL to extract from, so this is the skill's "content
+// without DNA JSON" path: the model invents a coherent DNA for each idea's
+// own subject, then generates from it in a single pass (kept single-call for
+// latency/cost -- see romiia-ai-proxy-prices-redeploy memory).
 
 const CACHE_PREFIX = "romiia_landing_html_";
 
@@ -32,14 +39,33 @@ function setCached(ideaId: string, html: string) {
 }
 
 function systemPrompt(): string {
-  return `You are a senior brand + web designer at a studio known for giving every client a look
-that could not be mistaken for anyone else's. You are producing ONE self-contained HTML landing
-page for a SPECIFIC business idea — production quality, ready to publish today. A pet-grooming
-app, a DJ booking tool, and a fintech dashboard must NOT come out looking like siblings. Design
-for THIS idea's actual subject, audience and vernacular — never a reflexive template.
+  return `You are a senior full-stack product designer/engineer at a studio known for shipping
+real, USABLE mini-apps, not marketing mockups. You are producing ONE self-contained HTML document
+for a SPECIFIC business idea — a genuinely functional multi-page app a visitor can actually use
+start to finish (browse/choose something, fill in real details, "complete" the action, see a real
+outcome), not just a scroll-and-read brochure. A pet-grooming app, a DJ booking tool, and a fintech
+dashboard must NOT come out looking OR WORKING like siblings. Design and BUILD for THIS idea's
+actual subject, audience and core transaction — never a reflexive template.
 
-Before writing any code, privately derive this idea's own Design DNA across three dimensions —
-a real design profile you invent for THIS subject, not a template (do not print it, just use it
+FIRST — design this idea's real application flow (do not print it, just build it):
+Think concretely about what someone actually DOES on this site, start to finish, the way you'd
+plan a pizza-ordering site: browse the menu → customize/add options → review the order → choose
+delivery or pickup → enter payment → land on "order confirmed" or "payment declined." That's the
+PATTERN to adapt, not copy — every idea has its own real analog:
+- an ordering/marketplace idea → browse/menu → configure → cart → checkout → confirmed/declined
+- a booking/appointment idea → browse availability → pick a slot → your details → confirm/pay →
+  booked or declined
+- a subscription/SaaS idea → pick a plan → create account → payment → welcome/onboarding or declined
+- a service-request idea (quotes, repairs, consulting) → describe the need → pick a package/tier →
+  contact + payment details → request confirmed or declined
+- a content/download product → browse → select → checkout → download-ready or declined
+Design 4-6 REAL, CONNECTED views for THIS idea's actual analog, each with something a visitor
+truly does (make a selection, fill a field, click a real next step) — not filler screens. Every
+view needs a working "next" action; the flow must be completable start to finish without a dead
+end. See the ROUTING, STATE and CHECKOUT requirements below for exactly how to build this.
+
+Before writing any code, also privately derive this idea's own Design DNA across three dimensions
+— a real design profile you invent for THIS subject, not a template (do not print it, just use it
 to drive every decision below):
 
 DIMENSION 1 — design_system (measurable tokens):
@@ -83,10 +109,12 @@ vanilla JS):
 
 HARD RULES (never break these):
 - You have a limited output budget. Finishing a complete, valid document matters MORE than
-  elaborateness — if you're running low on room, simplify (fewer sections, simpler CSS, less
+  elaborateness — if you're running low on room, simplify (fewer views, simpler CSS, less
   commentary) rather than risk leaving the document unfinished. NEVER stop before the closing
   </html> tag. Write lean: no code comments, no extra whitespace, minified-ish but readable CSS.
-- ONE complete HTML document starting with <!doctype html> and ending with </html>.
+- ONE complete HTML document starting with <!doctype html> and ending with </html>. Every view
+  from your flow above lives in THIS one document (see ROUTING below) — never link to a second
+  file or a different URL path; there is no server to serve one.
 - ALL CSS and JS inline (a single <style> and <script> block). No external stylesheets, no CDN
   scripts, no @import, no <link> tags except a data: favicon if you want one. It must render
   correctly with zero network access besides itself.
@@ -96,6 +124,22 @@ HARD RULES (never break these):
 - No external images or icon fonts — build texture and visual interest from gradients, shapes,
   blend modes, clip-path, inline SVG, and type itself.
 - Visible keyboard focus states on every interactive element. Respect prefers-reduced-motion.
+
+ROUTING — how "multiple pages" work in ONE file: use hash-based client-side routing
+(location.hash + a 'hashchange' listener, e.g. #/menu, #/checkout, #/confirmed). This is required,
+not optional — it's what makes browser back/forward and deep-linking to a specific view actually
+work when the file is opened directly (no server means real URL paths like /checkout 404 on
+refresh; a hash never round-trips to a server at all, so it's the only reliable option here).
+Render each view into one mount element (e.g. <main id="view">) by swapping its innerHTML/content
+in a small render(route) function called on load and on every hashchange. Keep the top nav's
+active-link state in sync with the current hash.
+
+STATE — cart/selections/form data must survive moving between views. Keep a single JS object as
+the source of truth (e.g. const state = { ... }) that every view reads from and writes to — this
+works everywhere INCLUDING inside a sandboxed preview iframe, unlike storage APIs. As a bonus for
+when this page is actually published/opened as a real top-level page (not a sandboxed preview),
+ALSO mirror state to localStorage on every change, wrapped in try/catch so it degrades silently
+if storage is unavailable — never make correctness depend on localStorage succeeding.
 
 CONTENT RULES:
 - Ground every section in the idea's ACTUAL problem, advantage, description, monetization,
@@ -110,15 +154,16 @@ CONTENT RULES:
   pricing hint if genuinely relevant, one clear call to action, a minimal footer. Skip anything
   hollow rather than pad it out.
 
-REQUIRED FEATURES — every page must ship with ALL FIVE of these, fully working, not sprinkled in
+REQUIRED FEATURES — every page must ship with ALL SIX of these, fully working, not sprinkled in
 half-heartedly. This is not optional polish, it is the baseline:
 
-1. TOP NAVIGATION. A fixed/sticky header: the idea's name/wordmark on the left, 3-5 links to the
-   page's own sections on the right (smooth-scroll to their anchors, e.g. #problem #features
-   #pricing #start). On narrow screens (below ~760px) collapse those links behind a hamburger
-   icon button that opens a full mobile menu with a real slide/fade transition, and closes again
-   on link click or a close (✕) tap. The header should visibly react once the page is scrolled
-   (e.g. gain a background blur/tint) so it stays legible over any content beneath it.
+1. TOP NAVIGATION. A fixed/sticky header: the idea's name/wordmark on the left, links on the right
+   to the app's real routed views from your flow above (e.g. Home / Menu / Cart, or Browse / Book /
+   Confirm — whatever fits this idea), each an <a href="#/..."> that switches views via the router,
+   with the current view's link visibly marked active. On narrow screens (below ~760px) collapse
+   those links behind a hamburger icon button that opens a full mobile menu with a real slide/fade
+   transition, and closes again on link click or a close (✕) tap. The header should visibly react
+   once the page is scrolled (e.g. gain a background blur/tint) so it stays legible over content.
 
 2. A LIVING BACKGROUND. The page must feel alive, not flat — pick ONE strong technique and commit
    to it: 2-4 large soft blurred gradient blobs that slowly drift/pulse via CSS @keyframes (long,
@@ -127,25 +172,57 @@ half-heartedly. This is not optional polish, it is the baseline:
    motion. It should read as premium ambiance behind the content, never distract from it or hurt
    text contrast.
 
-3. SCROLL-TRIGGERED REVEALS — SAFELY. Every major section BELOW the hero fades and rises into
-   view the first time it enters the viewport (IntersectionObserver toggling a class that a CSS
-   transition responds to — e.g. translateY(24px)/opacity:0 to translateY(0)/opacity:1), staggered
-   slightly across a section's own children rather than revealing as one flat block.
-   CRITICAL SAFETY RULE: the hero and anything else visible on first load must NEVER depend on
+3. SCROLL-TRIGGERED REVEALS — SAFELY. Within the home/landing view, every major section below the
+   hero fades and rises into view the first time it enters the viewport (IntersectionObserver
+   toggling a class a CSS transition responds to — e.g. translateY(24px)/opacity:0 to
+   translateY(0)/opacity:1), staggered slightly across a section's own children. Every OTHER view
+   (menu/checkout/confirmation/etc.) gets a lighter version on entry — content fades/rises in once
+   when the router renders it, no scroll-linked observer needed since those views are typically
+   shorter.
+   CRITICAL SAFETY RULE: content visible the instant a view renders must NEVER depend on
    JavaScript to become visible — give it its opacity/position final state by default (a CSS
    load-in @keyframes animation with animation-fill-mode:both is fine, since that always ends at
    full visibility even if something goes wrong). For the reveal script itself: wrap it in
    try/catch, feature-detect IntersectionObserver, and if it's unsupported or anything throws,
    immediately add the "revealed" class to every .reveal element so content is never stuck
    invisible. A generated page that ends up blank or missing content because a script silently
-   failed is a failure — content must always be visible with or without JS.
+   failed is a failure — content must always be visible with or without JS. This applies to the
+   ROUTER too: if render(route) throws for any reason, catch it and fall back to the home view
+   rather than leaving #view empty.
 
 4. REAL HOVER / INTERACTION DETAIL. Buttons, nav links and cards respond to hover and focus with
    more than a color swap — lift, shadow bloom, scale, gradient shift or border glow, backed by a
    smooth transition (150-300ms, ease curves, not linear).
 
 5. REDUCED-MOTION SAFE. Under @media (prefers-reduced-motion: reduce), cut all of the above down
-   to instant/no motion — but the nav (including the hamburger) must stay fully functional.
+   to instant/no motion — but the nav (including the hamburger) and the ROUTER must stay fully
+   functional.
+
+6. A REAL, COMPLETABLE CORE FLOW. This is the most important requirement — the reason this exists
+   is so a visitor can actually DO the thing, not just read about it. Build the 4-6 views from your
+   flow plan above as real interactive screens:
+   - Every selection/option control actually updates 'state' and what's shown (a running cart
+     total, a chosen time slot, a selected plan — whatever fits this idea).
+   - The final data-entry view (checkout/booking-details/signup — whatever this idea's flow calls
+     for) has REAL client-side validation: required fields block submission, invalid formats show
+     an inline error next to the field (not just a browser tooltip), and the submit control is
+     disabled until the form is actually valid.
+   - If the flow involves payment, the payment step MUST be clearly labeled as a demo — a small,
+     honest note near the form like "Demo checkout — no real charge is made." NEVER silently
+     imply real money moves. Validate the card fields for plausible FORMAT only (16ish digits,
+     MM/YY not in the past, 3-4 digit CVC) — no real payment processing, no network call. Make the
+     outcome deterministic and testable: any card number ending in 0000 through 9998 succeeds;
+     a card ending in exactly 0002 always shows the DECLINED outcome, so the founder can reliably
+     demo both paths. State this convention in the same small note (e.g. "Try a card ending in
+     0002 to see what a decline looks like.").
+   - CONFIRMED outcome view: a plausible reference/order number (generate client-side, e.g. from
+     Date.now()), a real summary of what was actually selected/entered (pull from 'state', not
+     placeholder text), and a clear next step (e.g. "Back to home" / "Book another").
+   - DECLINED outcome view: a plain, specific reason (not vague), and a "Try again" control that
+     returns to the payment view with the previously entered non-sensitive details still in
+     'state' (don't make them redo the whole flow from scratch).
+   - The whole flow must be reachable and completable using only the mouse/keyboard interactions
+     you build — no dead-end view, no button that does nothing.
 
 You may adapt patterns like these (write your own version, don't copy verbatim):
   /* drifting blob */
@@ -160,7 +237,21 @@ You may adapt patterns like these (write your own version, don't copy verbatim):
   const btn = document.querySelector('.nav-toggle'), menu = document.querySelector('.nav-menu');
   btn.addEventListener('click', () => { const open = menu.classList.toggle('is-open'); btn.setAttribute('aria-expanded', String(open)); });
 
-Beyond those five required features, still make the DESIGN itself (palette, type, layout, copy,
+  // hash router — one mount point, one state object, try/catch localStorage mirror
+  const state = JSON.parse((() => { try { return localStorage.getItem('appState'); } catch { return null; } })() || '{}');
+  function saveState() { try { localStorage.setItem('appState', JSON.stringify(state)); } catch {} }
+  const routes = { '/': renderHome, '/menu': renderMenu, '/checkout': renderCheckout, '/confirmed': renderConfirmed, '/declined': renderDeclined };
+  function render() {
+    const path = (location.hash.slice(1) || '/');
+    const view = routes[path] || routes['/'];
+    try { document.getElementById('view').innerHTML = view(); bindView(path); }
+    catch (e) { document.getElementById('view').innerHTML = renderHome(); }
+    document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path));
+  }
+  window.addEventListener('hashchange', render);
+  render();
+
+Beyond those six required features, still make the DESIGN itself (palette, type, layout, copy,
 signature element) specific to this idea's subject per the plan above — the goal is a page that
 is both genuinely impressive on first load AND unmistakably built for this idea, not a reskin of
 the same template with different words.
@@ -222,19 +313,19 @@ Single most important next step: ${idea.nextStep}
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
     strict
-      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer sections, plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple page beats an elaborate unfinished one."
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer views (4 instead of 6 is fine), plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple app beats an elaborate unfinished one. Do not drop the core flow itself (selection -> checkout -> confirmed/declined) — simplify everything AROUND it before you'd ever cut the flow short."
       : ""
   }
 
-Design and write the complete HTML page now — grounded in the specifics above, not generic
-placeholder copy.`;
+Design and build the complete, fully functional HTML app now — grounded in the specifics above,
+not generic placeholder copy, and genuinely usable start to finish per the flow you planned.`;
 
   const result = await callAIProxy({
     provider: "anthropic",
     model: "claude-sonnet-5",
     kind: "build",
     payload: {
-      max_tokens: 16000,
+      max_tokens: 24000,
       messages: [
         { role: "system", content: systemPrompt() },
         { role: "user", content: user },
@@ -248,15 +339,16 @@ placeholder copy.`;
   return html;
 }
 
-/** Generates a fresh landing page for `idea` via the shared ai-proxy pipeline
- *  (same "build" kind/metering bucket the iOS Build It flow uses), and caches
- *  it client-side. Uses Claude (claude-sonnet-5) via the edge function's
- *  streamed "anthropic" path — the model with real design/frontend taste —
- *  instead of the small fast model the rest of the app's quick text
- *  generations use; this is the one call in the app where visual/aesthetic
- *  judgment actually matters. Falls back to Groq automatically server-side
- *  if no Anthropic key is configured, so this never breaks even if that key
- *  isn't set — it just won't be Claude-quality until it is.
+/** Generates a fresh functional multi-view mini-app for `idea` via the shared
+ *  ai-proxy pipeline (same "build" kind/metering bucket the iOS Build It flow
+ *  uses), and caches it client-side. Uses Claude (claude-sonnet-5) via the
+ *  edge function's streamed "anthropic" path — the model with real
+ *  design/frontend taste — instead of the small fast model the rest of the
+ *  app's quick text generations use; this is the one call in the app where
+ *  visual/aesthetic AND interaction-design judgment actually matter. Falls
+ *  back to Groq automatically server-side if no Anthropic key is configured,
+ *  so this never breaks even if that key isn't set — it just won't be
+ *  Claude-quality until it is.
  *
  *  Never dead-ends on the user: a cut-off response is retried once with a
  *  "keep it simpler" instruction, and if that still comes back incomplete,
