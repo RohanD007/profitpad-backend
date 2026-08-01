@@ -1,0 +1,271 @@
+// ============================================================================
+//  Romiia — hatchable-deploy Edge Function
+//
+//  Deploys a generated idea's app to the FOUNDER'S OWN Hatchable account
+//  (hatchable.com) — a free AI-app-hosting platform — so they get a real,
+//  shareable *.hatchable.site URL without leaving Romiia.
+//
+//  Deliberately per-founder, not a shared Romiia-owned Hatchable account:
+//  Hatchable is designed around one human's own account (their own AI client
+//  connects to it), and a shared account would hit Hatchable's real limits
+//  fast (20 create_project calls/day across ALL of Romiia's users). Each
+//  founder connects their own free Hatchable account once (pastes an API
+//  token from hatchable.com/console/settings/api-keys into Account Settings)
+//  and deploys under their own quota instead.
+//
+//  Speaks the Hatchable MCP server directly (https://hatchable.com/mcp,
+//  Streamable HTTP transport, JSON-RPC 2.0) since Hatchable doesn't expose a
+//  separate plain REST API — MCP tool calls ARE the API. This has NOT been
+//  tested against a real Hatchable account/token (none available in the
+//  build environment) — the JSON-RPC envelope and MCP lifecycle
+//  (initialize -> notifications/initialized -> tools/call) follow the
+//  documented MCP spec version Hatchable advertises (2025-03-26), but exact
+//  response shapes for create_project/write_files/deploy weren't published
+//  in Hatchable's docs, so result parsing below is defensive/best-effort.
+//  First real deploy may need a debugging pass against actual responses.
+//
+//  One Hatchable project per Romiia account, reused across deploys (never
+//  create_project more than once per account) so ordinary use never burns
+//  the founder's daily project-creation quota.
+//
+//  Deploy:  supabase functions deploy hatchable-deploy
+//  Run once first: supabase_hatchable_setup.sql (adds profiles columns)
+// ============================================================================
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+
+const HATCHABLE_MCP_URL = "https://hatchable.com/mcp";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Minimal MCP-over-Streamable-HTTP client: JSON-RPC 2.0 requests to a single
+// POST endpoint. The server may answer with a plain JSON body or an SSE
+// stream (text/event-stream) — handle both. Session id (if the server sends
+// one) is captured after `initialize` and reused on every later call.
+// ---------------------------------------------------------------------------
+class McpError extends Error {}
+
+class HatchableClient {
+  private token: string;
+  private sessionId: string | null = null;
+  private nextId = 1;
+
+  constructor(token: string) {
+    this.token = token;
+  }
+
+  private async raw(body: unknown): Promise<any> {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "Accept": "application/json, text/event-stream",
+      "Authorization": `Bearer ${this.token}`,
+    };
+    if (this.sessionId) headers["Mcp-Session-Id"] = this.sessionId;
+
+    const res = await fetch(HATCHABLE_MCP_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+
+    const sid = res.headers.get("Mcp-Session-Id");
+    if (sid) this.sessionId = sid;
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new McpError(`Hatchable returned ${res.status}: ${text.slice(0, 400)}`);
+    }
+
+    // Notifications (no "id") get a 202/empty response — nothing to parse.
+    if (res.status === 202) return null;
+
+    const contentType = res.headers.get("content-type") ?? "";
+    const text = await res.text();
+    if (!text) return null;
+
+    if (contentType.includes("event-stream")) {
+      // SSE: take the LAST "data: {...}" line — the final JSON-RPC response
+      // for this request (earlier lines, if any, are typically progress).
+      let last: any = null;
+      for (const line of text.split("\n")) {
+        const t = line.trim();
+        if (!t.startsWith("data:")) continue;
+        const payload = t.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try { last = JSON.parse(payload); } catch { /* ignore keepalive/partial */ }
+      }
+      return last;
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new McpError(`Hatchable returned non-JSON response: ${text.slice(0, 400)}`);
+    }
+  }
+
+  private async call(method: string, params?: unknown): Promise<any> {
+    const id = this.nextId++;
+    const resp = await this.raw({ jsonrpc: "2.0", id, method, params });
+    if (resp?.error) {
+      throw new McpError(resp.error.message ?? JSON.stringify(resp.error));
+    }
+    return resp?.result;
+  }
+
+  private async notify(method: string, params?: unknown): Promise<void> {
+    await this.raw({ jsonrpc: "2.0", method, params });
+  }
+
+  async initialize(): Promise<void> {
+    await this.call("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "romiia", version: "1.0" },
+    });
+    await this.notify("notifications/initialized");
+  }
+
+  /** Calls an MCP tool and returns its result, unwrapped as best-effort:
+   *  prefers `structuredContent` (if the tool declares an output schema),
+   *  falls back to JSON-parsing the first text content block, falls back to
+   *  the raw text itself. Throws on `isError: true`. */
+  async callTool(name: string, args: Record<string, unknown>): Promise<any> {
+    const result = await this.call("tools/call", { name, arguments: args });
+    if (!result) throw new McpError(`Hatchable tool "${name}" returned no result.`);
+
+    const textBlocks: string[] = Array.isArray(result.content)
+      ? result.content.filter((c: any) => c?.type === "text").map((c: any) => String(c.text ?? ""))
+      : [];
+    const rawText = textBlocks.join("\n");
+
+    if (result.isError) {
+      throw new McpError(`Hatchable tool "${name}" failed: ${rawText || "unknown error"}`);
+    }
+
+    if (result.structuredContent) return result.structuredContent;
+    if (rawText) {
+      try { return JSON.parse(rawText); } catch { return { text: rawText }; }
+    }
+    return result;
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ error: "unauthorized" }, 401);
+
+  const supa = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+    auth: { persistSession: false },
+  });
+
+  const { data: userData, error: userErr } = await supa.auth.getUser(jwt);
+  if (userErr || !userData?.user) return json({ error: "unauthorized" }, 401);
+  const userId = userData.user.id;
+
+  let payload: any;
+  try {
+    payload = await req.json();
+  } catch {
+    return json({ error: "bad_request" }, 400);
+  }
+
+  const html: string = String(payload?.html ?? "");
+  const ideaTitle: string = String(payload?.ideaTitle ?? "Untitled idea");
+  if (!html || html.length < 50) return json({ error: "missing_html" }, 400);
+
+  const { data: profile, error: profileErr } = await supa
+    .from("profiles")
+    .select("hatchable_token, hatchable_project_id, hatchable_slug")
+    .eq("id", userId)
+    .single();
+
+  if (profileErr || !profile) return json({ error: "profile_not_found" }, 404);
+  const token: string | null = profile.hatchable_token;
+  if (!token) {
+    return json({
+      error: "not_connected",
+      message: "Connect your Hatchable account in Account Settings first (it's free — hatchable.com/console/signup).",
+    }, 400);
+  }
+
+  const client = new HatchableClient(token);
+
+  try {
+    await client.initialize();
+
+    let projectId: string | null = profile.hatchable_project_id ?? null;
+    let slug: string | null = profile.hatchable_slug ?? null;
+
+    if (!projectId) {
+      // First deploy for this Romiia account: create ONE Hatchable project,
+      // reused for every future deploy so normal use never creates a second
+      // one (Hatchable caps create_project at 20/day per account).
+      const created = await client.callTool("create_project", {
+        name: `romiia-${userId.slice(0, 8)}`,
+      });
+      projectId = created?.project_id ?? created?.projectId ?? created?.id ?? null;
+      slug = created?.slug ?? created?.project_slug ?? null;
+      const url: string | null = created?.url ?? created?.live_url ?? created?.project_url ?? null;
+
+      if (!projectId) {
+        throw new McpError(
+          `Hatchable didn't return a project id from create_project (raw: ${JSON.stringify(created).slice(0, 300)}).`,
+        );
+      }
+
+      await supa.from("profiles").update({
+        hatchable_project_id: projectId,
+        hatchable_slug: slug,
+        hatchable_url: url,
+      }).eq("id", userId);
+    }
+
+    await client.callTool("write_files", {
+      project_id: projectId,
+      files: [{ path: "public/index.html", content: html }],
+    });
+
+    const deployed = await client.callTool("deploy", {
+      project_id: projectId,
+      intent: `Deploy "${ideaTitle}" from Romiia`,
+      summary: `Auto-deployed the generated app for "${ideaTitle}" from Romiia.`,
+    });
+
+    const liveUrl: string | null =
+      deployed?.url ?? deployed?.live_url ?? deployed?.preview_url ?? deployed?.draft_url ??
+      (slug ? `https://${slug}.hatchable.site` : null);
+
+    if (liveUrl) {
+      await supa.from("profiles").update({ hatchable_url: liveUrl }).eq("id", userId);
+    }
+
+    return json({
+      projectId,
+      slug,
+      url: liveUrl,
+      isDraft: Boolean(deployed?.is_draft),
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return json({ error: "hatchable_error", message }, 502);
+  }
+});
