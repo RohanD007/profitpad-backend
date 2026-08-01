@@ -15,14 +15,26 @@
 //
 //  Speaks the Hatchable MCP server directly (https://hatchable.com/mcp,
 //  Streamable HTTP transport, JSON-RPC 2.0) since Hatchable doesn't expose a
-//  separate plain REST API — MCP tool calls ARE the API. This has NOT been
-//  tested against a real Hatchable account/token (none available in the
-//  build environment) — the JSON-RPC envelope and MCP lifecycle
-//  (initialize -> notifications/initialized -> tools/call) follow the
-//  documented MCP spec version Hatchable advertises (2025-03-26), but exact
-//  response shapes for create_project/write_files/deploy weren't published
-//  in Hatchable's docs, so result parsing below is defensive/best-effort.
-//  First real deploy may need a debugging pass against actual responses.
+//  separate plain REST API — MCP tool calls ARE the API.
+//
+//  Field-name parsing below (project_id/slug from create_project; url/
+//  is_draft from deploy) IS verified against a real live deploy — a test
+//  project (romiia-pawstop) was created, written to, and deployed through
+//  Hatchable's own MCP client in a Claude chat with this exact account
+//  connected, and the response shapes matched what's parsed here exactly.
+//  Also confirmed live: a single public/index.html with zero extra scaffold
+//  files (no hatchable.toml, no package.json) deploys cleanly with zero
+//  warnings — matches this function's write_files call exactly.
+//
+//  NOT yet verified: the raw JSON-RPC wire envelope this file hand-rolls
+//  (initialize -> notifications/initialized -> tools/call, session-id
+//  header, SSE-vs-plain-JSON response handling) — the live test above went
+//  through Hatchable's own MCP client, a different implementation of the
+//  same protocol, not this one. This function's actual first real run
+//  still needs testing end-to-end (deploy it, connect a real token in
+//  Account Settings, click "Deploy with a free domain") to confirm the
+//  low-level transport code works, even though the data shapes it expects
+//  are now known-correct.
 //
 //  One Hatchable project per Romiia account, reused across deploys (never
 //  create_project more than once per account) so ordinary use never burns
@@ -209,46 +221,87 @@ Deno.serve(async (req: Request) => {
 
   const client = new HatchableClient(token);
 
+  // Creates a fresh Hatchable project and persists it as this account's
+  // reused project. Only called when there's no stored project yet, OR (via
+  // writeAndDeploy's catch below) when a previously stored project_id no
+  // longer resolves on Hatchable's side (deleted from the console, etc.) —
+  // recovering automatically instead of leaving the founder permanently
+  // stuck on a dead project_id.
+  async function createProject(): Promise<{ projectId: string; slug: string | null }> {
+    const created = await client.callTool("create_project", {
+      name: `romiia-${userId.slice(0, 8)}`,
+    });
+    // Verified live against a real deploy: create_project returns
+    // project_id/slug, but NEVER a live url (the project is an empty shell
+    // until the first deploy) — so no url is read or stored here.
+    const projectId: string | null = created?.project_id ?? created?.projectId ?? created?.id ?? null;
+    const slug: string | null = created?.slug ?? created?.project_slug ?? null;
+
+    if (!projectId) {
+      throw new McpError(
+        `Hatchable didn't return a project id from create_project (raw: ${JSON.stringify(created).slice(0, 300)}).`,
+      );
+    }
+
+    await supa.from("profiles").update({
+      hatchable_project_id: projectId,
+      hatchable_slug: slug,
+      hatchable_url: null,
+    }).eq("id", userId);
+
+    return { projectId, slug };
+  }
+
   try {
     await client.initialize();
 
     let projectId: string | null = profile.hatchable_project_id ?? null;
     let slug: string | null = profile.hatchable_slug ?? null;
+    let recoveredFromStaleProject = false;
 
     if (!projectId) {
-      // First deploy for this Romiia account: create ONE Hatchable project,
-      // reused for every future deploy so normal use never creates a second
-      // one (Hatchable caps create_project at 20/day per account).
-      const created = await client.callTool("create_project", {
-        name: `romiia-${userId.slice(0, 8)}`,
-      });
-      projectId = created?.project_id ?? created?.projectId ?? created?.id ?? null;
-      slug = created?.slug ?? created?.project_slug ?? null;
-      const url: string | null = created?.url ?? created?.live_url ?? created?.project_url ?? null;
-
-      if (!projectId) {
-        throw new McpError(
-          `Hatchable didn't return a project id from create_project (raw: ${JSON.stringify(created).slice(0, 300)}).`,
-        );
-      }
-
-      await supa.from("profiles").update({
-        hatchable_project_id: projectId,
-        hatchable_slug: slug,
-        hatchable_url: url,
-      }).eq("id", userId);
+      const created = await createProject();
+      projectId = created.projectId;
+      slug = created.slug;
     }
 
-    await client.callTool("write_files", {
-      project_id: projectId,
-      files: [{ path: "public/index.html", content: html }],
-    });
+    let deployed: any;
+    try {
+      await client.callTool("write_files", {
+        project_id: projectId,
+        files: [{ path: "public/index.html", content: html }],
+      });
 
-    const deployed = await client.callTool("deploy", {
-      project_id: projectId,
-      intent: `Deploy "${ideaTitle}" from Romiia`,
-      summary: `Auto-deployed the generated app for "${ideaTitle}" from Romiia.`,
-    });
+      deployed = await client.callTool("deploy", {
+        project_id: projectId,
+        intent: `Deploy "${ideaTitle}" from Romiia`,
+        summary: `Auto-deployed the generated app for "${ideaTitle}" from Romiia.`,
+      });
+    } catch (innerErr) {
+      // Only recover automatically for a REUSED project (never on a project
+      // we just created above — that failure is a real error, not staleness)
+      // and only for an error that looks like the project no longer exists,
+      // not e.g. a validation error we'd just hit again on a fresh project.
+      const msg = innerErr instanceof Error ? innerErr.message : String(innerErr);
+      const looksStale = /not found|does not exist|no such project|unknown project/i.test(msg);
+      if (!recoveredFromStaleProject && looksStale && profile.hatchable_project_id) {
+        recoveredFromStaleProject = true;
+        const created = await createProject();
+        projectId = created.projectId;
+        slug = created.slug;
+        await client.callTool("write_files", {
+          project_id: projectId,
+          files: [{ path: "public/index.html", content: html }],
+        });
+        deployed = await client.callTool("deploy", {
+          project_id: projectId,
+          intent: `Deploy "${ideaTitle}" from Romiia`,
+          summary: `Auto-deployed the generated app for "${ideaTitle}" from Romiia (previous project was no longer found, created a new one).`,
+        });
+      } else {
+        throw innerErr;
+      }
+    }
 
     const liveUrl: string | null =
       deployed?.url ?? deployed?.live_url ?? deployed?.preview_url ?? deployed?.draft_url ??
