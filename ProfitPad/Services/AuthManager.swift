@@ -364,8 +364,24 @@ final class AuthManager: ObservableObject {
     /// account's server-side key changed elsewhere can keep getting silently
     /// reused forever with zero indication anything's wrong. No password
     /// needed to RUN this check, only to fix it if it fires.
+    ///
+    /// IMPORTANT: this used to guard on EncryptionManager.shared.isUnlocked
+    /// and silently return when it was false — meaning a device that had
+    /// NEVER successfully cached a key (nothing in Keychain yet: a fresh
+    /// device, a reinstall on a device whose Keychain entry never got
+    /// written, or simply a device that predates this account's encryption
+    /// being set up) would never trip this check at all. Every save/fetch in
+    /// CloudIdeaService also silently no-ops when isUnlocked is false, so the
+    /// combination was a dead end with zero error anywhere: ideas saved
+    /// locally forever and the app never once asked for the password that
+    /// would have fixed it. "Not unlocked yet" now needs the password just as
+    /// much as "unlocked with the wrong key" does.
     func checkEncryptionHealth() async {
-        guard isAuthenticated, EncryptionManager.shared.isUnlocked else { return }
+        guard isAuthenticated else { return }
+        guard EncryptionManager.shared.isUnlocked else {
+            needsPasswordReentry = true
+            return
+        }
         needsPasswordReentry = await CloudIdeaService.shared.hasUndecryptableIdeas()
     }
 
