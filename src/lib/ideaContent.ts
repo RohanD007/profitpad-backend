@@ -31,6 +31,11 @@ export interface StoredIdea extends IdeaContent {
    *  accent — mirrors idea.styleSeed on iOS. Falls back to a hash of the id
    *  for rows saved before this column was read back. */
   styleSeed: number;
+  /** This idea's live Hatchable URL, if it's ever been deployed — a plain
+   *  (unencrypted) column since it's just a public link, not idea content.
+   *  Lets Build It show the live link immediately on reopen instead of only
+   *  right after a fresh deploy. Set by the hatchable-deploy Edge Function. */
+  liveUrl: string | null;
 }
 
 function hashSeed(id: string): number {
@@ -201,7 +206,7 @@ export async function deleteAllIdeas(userId: string): Promise<void> {
 export async function loadIdeas(userId: string, dek: CryptoKey): Promise<StoredIdea[]> {
   const { data, error } = await supabase
     .from("ideas")
-    .select("id, is_favorite, enc, created_at, updated_at, style_seed")
+    .select("id, is_favorite, enc, created_at, updated_at, style_seed, live_url")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
@@ -220,6 +225,7 @@ export async function loadIdeas(userId: string, dek: CryptoKey): Promise<StoredI
         updatedAt: row.updated_at,
         isFavorite: row.is_favorite,
         styleSeed: typeof row.style_seed === "number" && row.style_seed !== 0 ? row.style_seed : hashSeed(row.id),
+        liveUrl: row.live_url ?? null,
       });
     } catch {
       // Skip rows that fail to decrypt (e.g. wrong/legacy key) rather than

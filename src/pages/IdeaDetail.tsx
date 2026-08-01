@@ -12,7 +12,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
 import { validateIdea, type ValidationResult } from "@/lib/validate";
-import { landingPageHTML, publishLandingPage } from "@/lib/landingPage";
+import { landingPageHTML } from "@/lib/landingPage";
+import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
 import { chatWithIdea, type ChatMessage } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
@@ -543,13 +544,16 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
   const [openCode, setOpenCode] = useState(false);
   const [openV1, setOpenV1] = useState(false);
   const [openPrompt, setOpenPrompt] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const [deploying, setDeploying] = useState(false);
+  const [deployedUrl, setDeployedUrl] = useState<string | null>(idea.liveUrl ?? null);
+  const [deployNote, setDeployNote] = useState<string | null>(null);
+  const [deployNeedsConnect, setDeployNeedsConnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const codeTrigger = useAccordionTrigger(openCode);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open || kit) return;
@@ -578,16 +582,28 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
     if (willOpen && !html) loadCode();
   };
 
-  const publish = async () => {
+  const deployFree = async () => {
     if (!html) return;
-    setPublishing(true);
-    setError(null);
+    setDeploying(true);
+    setDeployNote(null);
+    setDeployNeedsConnect(false);
     try {
-      setPublishedUrl(await publishLandingPage(idea.id, html));
+      const result = await deployToHatchable(html, idea.title, idea.id);
+      setDeployedUrl(result.url);
+      setDeployNote(
+        result.isDraft
+          ? "Live as a private preview — open it in your Hatchable dashboard and click \"Promote to live\" to make it public."
+          : "Live. This link is private to your Hatchable account until you upgrade to a Builder plan and promote it to public.",
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't publish.");
+      if (err instanceof HatchableNotConnectedError) {
+        setDeployNeedsConnect(true);
+        setDeployNote(err.message);
+      } else {
+        setDeployNote(err instanceof Error ? err.message : "Couldn't deploy to Hatchable.");
+      }
     } finally {
-      setPublishing(false);
+      setDeploying(false);
     }
   };
 
@@ -671,13 +687,28 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
                   ▶ Run app
                 </button>
 
-                <SmallButton onClick={publish} disabled={publishing} primary>{publishing ? "Publishing…" : "Publish live page"}</SmallButton>
-                {publishedUrl && (
+                <SmallButton onClick={deployFree} disabled={deploying} primary>
+                  {deploying ? "Deploying…" : "Deploy with a free domain"}
+                </SmallButton>
+                {deployedUrl && (
                   <Surface radius={14} className="flex items-center justify-between gap-3 px-3.5 py-3">
-                    <a href={publishedUrl} target="_blank" rel="noreferrer" className="truncate text-sm underline" style={{ color: BRAND.cyan }}>
-                      {publishedUrl}
+                    <a href={deployedUrl} target="_blank" rel="noreferrer" className="truncate text-sm underline" style={{ color: BRAND.cyan }}>
+                      {deployedUrl}
                     </a>
                   </Surface>
+                )}
+                {deployNote && (
+                  <p className="text-[12px] font-medium leading-relaxed text-white/55">
+                    {deployNote}
+                    {deployNeedsConnect && (
+                      <>
+                        {" "}
+                        <button onClick={() => navigate("/app/account")} className="underline" style={{ color: BRAND.cyan }}>
+                          Connect Hatchable
+                        </button>
+                      </>
+                    )}
+                  </p>
                 )}
 
                 <button onClick={() => loadCode(true)} disabled={genCode} className="flex h-10 items-center justify-center gap-1.5 text-[13px] font-semibold text-white/60">
