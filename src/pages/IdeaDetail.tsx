@@ -21,7 +21,7 @@ import { loadDeepDive, peekDeepDive, applyDeepDivePatch, type DeepDive } from "@
 import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
 import { loadMove, completeMoveAndPlanNext, getMomentum, type CoPilotMove } from "@/lib/copilot";
 import { recordActivity } from "@/lib/streak";
-import { runAgent, loadAgentRuns, type AgentRun } from "@/lib/agent";
+import { runAgent, loadAgentRuns, approveRedditDraft, type AgentRun, type RedditDraft } from "@/lib/agent";
 import { isCommitted, commitToBuild, clearCommitment } from "@/lib/commit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -340,7 +340,7 @@ export default function IdeaDetail() {
       <JourneySheet open={sheet === "journey"} onClose={() => { setSheet(null); setJourneyDone(Object.keys(loadProofs(idea.id)).length); }} idea={idea} />
       <StrategySheet key={refreshKey} open={sheet === "strategy"} onClose={() => setSheet(null)} idea={idea} />
       <BreakdownSheet key={refreshKey} open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
-      {dek && <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
+      {dek && user && <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} dek={dek} userId={user.id} />}
       {dek && <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} dek={dek} onPatch={applyPatch} />}
       <ScoreExplainSheet open={sheet === "explain"} onClose={() => setSheet(null)} idea={idea} />
     </AppShell>
@@ -1398,17 +1398,38 @@ function ScoreExplainSheet({ open, onClose, idea }: { open: boolean; onClose: ()
 // Romiia Agent sheet — copy matched to RomiiaAgentSheet.swift
 // ---------------------------------------------------------------------------
 
-function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey }) {
+function AgentSheet({ open, onClose, idea, dek, userId }: { open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey; userId: string }) {
   const [running, setRunning] = useState(false);
   const [runs, setRuns] = useState<AgentRun[]>(() => loadAgentRuns(idea.id).reverse());
+  const [draft, setDraft] = useState<RedditDraft | null>(null);
+  const [postingDraft, setPostingDraft] = useState(false);
+  const [postedUrl, setPostedUrl] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const run = async () => {
     setRunning(true);
+    setPostedUrl(null);
     try {
-      await runAgent(idea, dek);
+      const result = await runAgent(idea, dek, userId);
+      setDraft(result.redditDraft);
       setRuns(loadAgentRuns(idea.id).reverse());
     } finally {
       setRunning(false);
+    }
+  };
+
+  const approveDraft = async () => {
+    if (!draft) return;
+    setPostingDraft(true);
+    try {
+      const url = await approveRedditDraft(idea.id, draft);
+      setPostedUrl(url);
+      setDraft(null);
+    } catch (err) {
+      setPostedUrl(null);
+      alert(err instanceof Error ? err.message : "Couldn't post to Reddit — try again.");
+    } finally {
+      setPostingDraft(false);
     }
   };
 
@@ -1424,10 +1445,10 @@ function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
             <span className="text-[13.5px] font-semibold text-white">It never fakes proof</span>
           </div>
           <p className="text-[12.5px] font-medium text-white/65">
-            Each run checks in on your build, publishes your landing page when there's something new, and plans
-            your next move. A milestone only gets marked done when Romiia can verify it itself — like fetching a
-            live link. Everything that needs a real person (talking to users, revenue, a repeat customer) still
-            needs you.
+            Each run builds and deploys your app for real, emails anyone who's signed up on it, drafts a post for
+            where your users are (you approve it before anything goes public), and plans your next move. A
+            milestone only gets marked done when Romiia can verify it itself. Everything that needs a real person
+            — talking to users, revenue, a repeat customer — still needs you.
           </p>
         </Surface>
 
@@ -1438,19 +1459,74 @@ function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
           style={{ background: GRADIENTS.agent }}
         >
           {running ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Zap size={16} />}
-          {running ? "Checking in…" : "Run Agent"}
+          {running ? "Working…" : "Run Agent"}
         </button>
+
+        {draft && (
+          <Surface radius={18} className="flex flex-col gap-2.5 p-3.5">
+            <p className="text-[11px] font-bold tracking-wide" style={{ color: BRAND.amber }}>READY TO POST — REVIEW FIRST</p>
+            <div className="flex flex-col gap-2">
+              <label className="text-[11px] font-semibold text-white/50">Subreddit</label>
+              <input
+                value={draft.subreddit}
+                onChange={(e) => setDraft({ ...draft, subreddit: e.target.value })}
+                className="rounded-xl bg-white/[0.06] px-3 py-2 text-[13px] text-white"
+                style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+              />
+              <label className="text-[11px] font-semibold text-white/50">Title</label>
+              <input
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                className="rounded-xl bg-white/[0.06] px-3 py-2 text-[13px] text-white"
+                style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+              />
+              <label className="text-[11px] font-semibold text-white/50">Post text</label>
+              <Textarea
+                value={draft.text}
+                onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+                className="min-h-[90px] text-[13px]"
+              />
+            </div>
+            <div className="flex gap-2">
+              <SmallButton primary onClick={approveDraft} disabled={postingDraft}>
+                {postingDraft ? "Posting…" : "Approve & post"}
+              </SmallButton>
+              <SmallButton onClick={() => setDraft(null)} disabled={postingDraft}>Skip</SmallButton>
+            </div>
+          </Surface>
+        )}
+
+        {postedUrl && (
+          <Surface radius={14} className="flex items-center justify-between gap-3 px-3.5 py-3">
+            <a href={postedUrl} target="_blank" rel="noreferrer" className="truncate text-sm underline" style={{ color: BRAND.cyan }}>
+              {postedUrl}
+            </a>
+          </Surface>
+        )}
+
+        {last?.needsRedditConnect && !draft && (
+          <Surface radius={18} className="flex flex-col gap-2 p-3.5">
+            <p className="text-[13px] font-medium text-white/70">
+              Connect Reddit so the Agent can draft a post for "Post where your users are" —{" "}
+              <button onClick={() => navigate("/app/account")} className="underline" style={{ color: BRAND.cyan }}>
+                connect it in Account Settings
+              </button>.
+            </p>
+          </Surface>
+        )}
 
         {last && (
           <Surface radius={18} className="flex flex-col gap-2.5 p-3.5">
             <p className="text-[11px] font-bold tracking-wide" style={{ color: BRAND.lavender }}>THIS RUN</p>
-            {last.verifiedMilestoneIDs.length === 0 && !last.publishedURL && !last.nextMoveTitle && (
+            {last.verifiedMilestoneIDs.length === 0 && !last.publishedURL && !last.nextMoveTitle && last.emailsSent === 0 && (
               <p className="text-[13px] font-medium text-white/65">Nothing new to verify or publish yet — check back after you've made progress.</p>
             )}
             {last.verifiedMilestoneIDs.length > 0 && (
               <div className="flex items-start gap-2.5">
                 <ShieldCheck size={15} style={{ color: BRAND.green }} className="mt-0.5 shrink-0" />
-                <span className="text-[13.5px] font-semibold text-white/92">Put up a landing page</span>
+                <span className="text-[13.5px] font-semibold text-white/92">
+                  {last.verifiedMilestoneIDs.includes("b2") ? "Deployed your landing page + v1" : "Put up a landing page"}
+                </span>
               </div>
             )}
             {last.publishedURL && (
@@ -1460,9 +1536,17 @@ function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
               >
                 <ArrowUpRight size={15} style={{ color: BRAND.cyan }} className="mt-0.5 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-white/92">Landing page published</p>
+                  <p className="text-[13.5px] font-semibold text-white/92">Live app</p>
                   <p className="truncate text-[11.5px] font-medium text-white/50">{last.publishedURL}</p>
                 </div>
+              </div>
+            )}
+            {last.emailsSent > 0 && (
+              <div className="flex items-start gap-2.5">
+                <Megaphone size={15} style={{ color: BRAND.mauve }} className="mt-0.5 shrink-0" />
+                <span className="text-[13.5px] font-semibold text-white/92">
+                  Welcomed {last.emailsSent} new signup{last.emailsSent === 1 ? "" : "s"} by email
+                </span>
               </div>
             )}
             {last.nextMoveTitle && (
@@ -1502,7 +1586,9 @@ function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
 function summaryLine(run: AgentRun): string {
   const parts: string[] = [];
   if (run.verifiedMilestoneIDs.length > 0) parts.push(`Verified ${run.verifiedMilestoneIDs.length} milestone${run.verifiedMilestoneIDs.length === 1 ? "" : "s"}`);
-  if (run.publishedURL) parts.push("Published landing page");
+  if (run.publishedURL) parts.push("Deployed app");
+  if (run.emailsSent > 0) parts.push(`Emailed ${run.emailsSent} signup${run.emailsSent === 1 ? "" : "s"}`);
+  if (run.redditDraft) parts.push("Drafted a Reddit post");
   if (run.nextMoveTitle) parts.push("Planned next move");
   return parts.length ? parts.join(" · ") : "Checked in — no changes yet";
 }

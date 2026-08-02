@@ -194,7 +194,7 @@ CONTENT RULES:
   pricing hint if genuinely relevant, one clear call to action, a minimal footer. Skip anything
   hollow rather than pad it out.
 
-REQUIRED FEATURES — every page must ship with ALL SIX of these, fully working, not sprinkled in
+REQUIRED FEATURES — every page must ship with ALL SEVEN of these, fully working, not sprinkled in
 half-heartedly. This is not optional polish, it is the baseline:
 
 1. TOP NAVIGATION. A fixed/sticky header: the idea's name/wordmark on the left, links on the right
@@ -263,6 +263,18 @@ half-heartedly. This is not optional polish, it is the baseline:
      'state' (don't make them redo the whole flow from scratch).
    - The whole flow must be reachable and completable using only the mouse/keyboard interactions
      you build — no dead-end view, no button that does nothing.
+
+7. A REAL EMAIL CAPTURE. Somewhere persistent and visible on the home view (e.g. a footer strip, or
+   a small section before the footer) — "Get updates" or similarly plain copy, ONE email input plus
+   a submit button, styled with the same design system as everything else. On submit: validate it's a
+   plausible email format client-side (block obviously invalid input, show an inline error, don't just
+   rely on the input's own browser validation), then actually POST it — this is NOT decorative, it
+   must really call the endpoint given to you in the idea details below with fetch(), JSON body
+   {"ideaId": "<the exact id given to you>", "email": "<what they typed>"}, method POST. On a
+   successful response show a genuine inline confirmation (e.g. "You're on the list.") in place of the
+   form; on a network/fetch failure show a plain inline error and leave the form usable to retry. This
+   is a real integration point, not a fake "thanks" that fires regardless of whether the request
+   actually succeeded — check the response before confirming.
 
 You may adapt patterns like these (write your own version, don't copy verbatim):
   /* drifting blob */
@@ -338,7 +350,7 @@ function forceClose(html: string): string {
   return out;
 }
 
-async function requestLandingHTML(idea: IdeaContent, direction: string, strict: boolean): Promise<string> {
+async function requestLandingHTML(idea: IdeaContent, ideaId: string, direction: string, strict: boolean): Promise<string> {
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
 Problem it solves: ${idea.problem}
@@ -349,6 +361,10 @@ Key actions/features: ${idea.actions.join(", ")}
 Target platforms: ${idea.platforms.join(", ")}
 Audience/category tags: ${idea.tags.join(", ")}
 Single most important next step: ${idea.nextStep}
+
+EMAIL CAPTURE endpoint (required feature 7 — use these EXACT literal values, hardcoded, in the fetch
+call, no placeholders): POST to "https://tlimxxzfirkmxwnbwxrm.supabase.co/functions/v1/capture-lead"
+with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
 
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
@@ -472,9 +488,9 @@ export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek
   // with reworded copy.
   const direction = pickDirection(`${ideaId}:${Date.now()}`);
 
-  let html = await requestLandingHTML(idea, direction, false);
+  let html = await requestLandingHTML(idea, ideaId, direction, false);
   if (!isComplete(html)) {
-    html = await requestLandingHTML(idea, direction, true);
+    html = await requestLandingHTML(idea, ideaId, direction, true);
   }
   if (!isComplete(html)) {
     if (html.length > 400 && /<body[\s>]/i.test(html)) {

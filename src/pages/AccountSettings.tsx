@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Globe, LogOut } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronLeft, Globe, LogOut, Megaphone } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { GRADIENTS, BRAND } from "@/lib/theme";
 import { connectHatchable, disconnectHatchable, hatchableStatus } from "@/lib/hatchable";
+import { connectReddit, disconnectReddit, redditStatus, RedditNotConfiguredError } from "@/lib/reddit";
 
 export default function AccountSettings() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const mainRef = useRef<HTMLElement>(null);
   const signOutBounce = usePressBounce<HTMLButtonElement>();
   useEntranceStagger(mainRef, ".acct-reveal", []);
@@ -19,10 +21,32 @@ export default function AccountSettings() {
   const [hatchBusy, setHatchBusy] = useState(false);
   const [hatchNote, setHatchNote] = useState<string | null>(null);
 
+  const [redditConnected, setRedditConnected] = useState(false);
+  const [redditUsername, setRedditUsername] = useState<string | null>(null);
+  const [redditBusy, setRedditBusy] = useState(false);
+  const [redditNote, setRedditNote] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user) return;
     hatchableStatus(user.id).then((s) => setHatchConnected(s.connected));
+    redditStatus(user.id).then((s) => { setRedditConnected(s.connected); setRedditUsername(s.username); });
   }, [user]);
+
+  useEffect(() => {
+    const status = searchParams.get("reddit");
+    if (!status) return;
+    if (status === "connected") {
+      setRedditNote("Connected. The Agent can now draft posts for you to approve.");
+      if (user) redditStatus(user.id).then((s) => { setRedditConnected(s.connected); setRedditUsername(s.username); });
+    } else if (status === "error") {
+      setRedditNote(searchParams.get("reddit_message") || "Couldn't connect Reddit — try again.");
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("reddit");
+    next.delete("reddit_message");
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, user]);
 
   const onConnectHatchable = async () => {
     if (!user) return;
@@ -49,6 +73,30 @@ export default function AccountSettings() {
       setHatchNote("Disconnected. Ideas you've already deployed stay live on Hatchable.");
     } finally {
       setHatchBusy(false);
+    }
+  };
+
+  const onConnectReddit = async () => {
+    setRedditBusy(true);
+    setRedditNote(null);
+    try {
+      await connectReddit();
+    } catch (err) {
+      setRedditNote(err instanceof RedditNotConfiguredError ? err.message : err instanceof Error ? err.message : "Couldn't connect Reddit.");
+      setRedditBusy(false);
+    }
+  };
+
+  const onDisconnectReddit = async () => {
+    if (!user) return;
+    setRedditBusy(true);
+    try {
+      await disconnectReddit(user.id);
+      setRedditConnected(false);
+      setRedditUsername(null);
+      setRedditNote("Disconnected.");
+    } finally {
+      setRedditBusy(false);
     }
   };
 
@@ -133,6 +181,44 @@ export default function AccountSettings() {
               </div>
             )}
             {hatchNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{hatchNote}</p>}
+          </div>
+
+          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="mb-2.5 flex items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] text-white" style={{ background: "linear-gradient(135deg, #FF8A65, #A585A0)" }}>
+                <Megaphone size={14} />
+              </div>
+              <p className="text-[14px] font-semibold text-white">Reddit</p>
+            </div>
+            <p className="mb-3 text-[12.5px] font-medium leading-relaxed text-white/55">
+              Connect your own Reddit account so the Agent can draft a post where your users actually are. Nothing
+              ever posts without you approving it first, one tap, every time.
+            </p>
+
+            {redditConnected ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-[12.5px] font-semibold" style={{ color: BRAND.green }}>
+                  Connected{redditUsername ? ` as u/${redditUsername}` : ""}
+                </p>
+                <button
+                  onClick={onDisconnectReddit}
+                  disabled={redditBusy}
+                  className="self-start rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-semibold text-white/80 disabled:opacity-50"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={onConnectReddit}
+                disabled={redditBusy}
+                className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-40"
+                style={{ background: GRADIENTS.primaryButton }}
+              >
+                {redditBusy ? "Redirecting…" : "Connect Reddit"}
+              </button>
+            )}
+            {redditNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{redditNote}</p>}
           </div>
 
           <button
