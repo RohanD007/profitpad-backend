@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 gsap.registerPlugin(SplitText);
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-type SheetId = "build" | "journey" | "strategy" | "breakdown" | "agent" | "chat" | "explain" | null;
+type SheetId = "build" | "journey" | "strategy" | "breakdown" | "agent" | "chat" | "explain" | "validate" | null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const MILESTONE_ICONS: Record<string, any> = {
@@ -200,11 +200,12 @@ export default function IdeaDetail() {
   const brandTitle = displayTitle(idea.title);
   const tagline = displayTagline(idea);
 
-  const journeyPct = Math.max(4, (journeyDone / MILESTONES.length) * 100);
-
   return (
     <AppShell activeTab={null}>
-      <main ref={mainRef} className="relative z-10 mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-14">
+      <main
+        ref={mainRef}
+        className="relative z-10 mx-auto flex min-h-[calc(100svh-150px)] w-full max-w-[1040px] flex-col justify-center gap-4 px-5 py-5 sm:px-8 sm:gap-5 lg:px-10"
+      >
         <div className="flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
@@ -223,121 +224,120 @@ export default function IdeaDetail() {
           </motion.button>
         </div>
 
-        {/* Hero band — full-width, not squeezed into a side rail, so the
-           title and scores get room to breathe. Signature moment: the
-           headline splits into words and rises in (GSAP SplitText), and
-           each score arc draws itself in with a counting number (GSAP
-           timeline + tween, no plugin needed for the counter). */}
+        {/* Hero band — compact single strip instead of a tall padded card:
+           title + tagline on the left, three small score rings on the
+           right. Everything below still needs to fit in view, so this
+           trades the old airy hero for a denser one. Signature moment
+           (headline SplitText rise + counting rings) is unchanged. */}
         <div
-          className="relative flex flex-col gap-8 overflow-hidden rounded-[32px] p-7 sm:p-9 lg:flex-row lg:items-center lg:justify-between lg:gap-10"
+          className="relative flex flex-col gap-5 overflow-hidden rounded-[26px] p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6"
           style={{
             background: "rgba(255,255,255,0.05)",
             backdropFilter: "blur(20px)",
             border: "1px solid rgba(255,255,255,0.12)",
-            boxShadow: "0 30px 60px rgba(0,0,0,0.45)",
+            boxShadow: "0 24px 50px rgba(0,0,0,0.4)",
           }}
         >
           <div
-            className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full opacity-25"
+            className="pointer-events-none absolute -left-16 -top-24 h-56 w-56 rounded-full opacity-25"
             style={{ background: BRAND.violet, filter: "blur(90px)" }}
           />
           <div className="relative min-w-0 flex-1">
             <h1
               ref={titleRef}
-              className="truncate text-[32px] font-semibold leading-[1.12] text-white sm:text-[40px]"
+              className="truncate text-[24px] font-semibold leading-[1.14] text-white sm:text-[30px]"
             >
               {brandTitle}
             </h1>
-            <p ref={taglineRef} className="mt-3 line-clamp-2 text-[15px] leading-relaxed text-white/60">
+            <p ref={taglineRef} className="mt-1.5 line-clamp-1 text-[13.5px] leading-relaxed text-white/60">
               {tagline}
             </p>
           </div>
 
-          <div className="relative flex shrink-0 flex-col items-center gap-3">
-            <div className="flex gap-5 sm:gap-7">
-              <ScoreArc label="Demand" value={idea.score} accent={BRAND.lavender} delay={0.5} />
-              <ScoreArc label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} delay={0.62} />
-              <ScoreArc label="Feasible" value={idea.potential} accent={BRAND.green} delay={0.74} />
+          <div className="relative flex shrink-0 items-center gap-4">
+            <div className="flex gap-3.5 sm:gap-4">
+              <ScoreArc label="Demand" value={idea.score} accent={BRAND.lavender} delay={0.5} size={58} />
+              <ScoreArc label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} delay={0.62} size={58} />
+              <ScoreArc label="Feasible" value={idea.potential} accent={BRAND.green} delay={0.74} size={58} />
             </div>
             <button
               onClick={() => setSheet("explain")}
-              className="flex items-center gap-1.5 text-[12px] font-semibold transition-colors hover:text-white"
+              className="hidden shrink-0 items-center gap-1 text-[11px] font-semibold transition-colors hover:text-white sm:flex"
               style={{ color: `${BRAND.lavender}EB` }}
             >
-              <Sparkle size={12} />
-              Why these scores?
+              <Sparkle size={11} />
+              Why?
             </button>
           </div>
         </div>
 
-        {/* Bento grid — a genuinely different composition from a stacked
-           list: tiles react to the cursor (a soft glow that follows the
-           pointer + a subtle 3D tilt, both driven by gsap.quickTo) and
-           cascade in with a little overshoot on load. */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Tile
-            wide
-            icon={committed ? <Check size={18} /> : <Flag size={16} />}
-            title={committed ? "You're building this" : "Build this one"}
-            subtitle={committed ? "It's your focus on Home — tap to stop" : "Make it your daily focus on Home"}
+        {/* Action grid — one dense grid instead of a scrolling stack of
+           bento cards. Every card/sheet the idea has lives here as one
+           of 8 equal tiles (icon + label, tap to open), so the whole
+           page — hero + every action — sits in a single viewport instead
+           of trailing off the bottom. Validate moved from an inline
+           expandable card into its own sheet for the same reason: opening
+           it used to grow the page and force a scroll. */}
+        <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+          <TileCompact
+            icon={committed ? <Check size={17} /> : <Flag size={15} />}
+            label={committed ? "Building" : "Build this one"}
             accent={BRAND.orange}
             active={committed}
             onClick={toggleCommit}
           />
-
-          <Tile
-            icon={<Sparkles size={16} />}
-            title="Landing Page & Build Kit"
-            subtitle="Preview your page and build your MVP"
+          <TileCompact
+            icon={<Sparkles size={15} />}
+            label="Landing Page & Build Kit"
             accent={BRAND.cyan}
             onClick={() => setSheet("build")}
           />
-
-          <Tile
-            icon={<Zap size={16} />}
-            title="Romiia Agent"
-            subtitle="Publish, verify progress & plan your next move"
+          <TileCompact
+            icon={<Zap size={15} />}
+            label="Romiia Agent"
             accent={BRAND.blue}
             onClick={() => setSheet("agent")}
           />
-
-          <Tile
-            wide
-            icon={<Flag size={16} />}
-            title="Build journey"
-            subtitle={`${journeyDone} of ${MILESTONES.length} steps proven`}
+          <TileCompact
+            icon={<Flag size={15} />}
+            label="Build journey"
+            badge={`${journeyDone}/${MILESTONES.length}`}
             accent={BRAND.green}
             onClick={() => setSheet("journey")}
-          >
-            <div className="relative z-10 mt-1 h-[6px] w-full overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full" style={{ width: `${journeyPct}%`, background: GRADIENTS.success }} />
-            </div>
-          </Tile>
-
-          <ValidateCard key={refreshKey} idea={idea} />
-
-          <Tile
-            icon={<Layers size={16} />}
-            title="Strategy"
-            subtitle="Pitch, moat & next move"
+          />
+          <TileCompact
+            icon={<ShieldCheck size={15} />}
+            label="Validate"
+            accent={BRAND.cyan}
+            onClick={() => setSheet("validate")}
+          />
+          <TileCompact
+            icon={<Layers size={15} />}
+            label="Strategy"
             accent={BRAND.violet}
             onClick={() => setSheet("strategy")}
           />
-
-          <Tile
-            icon={<FileText size={16} />}
-            title="Breakdown"
-            subtitle="Description & monetization"
+          <TileCompact
+            icon={<FileText size={15} />}
+            label="Breakdown"
             accent={BRAND.mauve}
             onClick={() => setSheet("breakdown")}
           />
-
           <ChatTile onClick={() => setSheet("chat")} />
         </div>
+
+        <button
+          onClick={() => setSheet("explain")}
+          className="flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-white/50 transition-colors hover:text-white sm:hidden"
+        >
+          <Sparkle size={11} />
+          Why these scores?
+        </button>
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
       <JourneySheet open={sheet === "journey"} onClose={() => { setSheet(null); setJourneyDone(Object.keys(loadProofs(idea.id)).length); }} idea={idea} />
+      <ValidateSheet key={refreshKey} open={sheet === "validate"} onClose={() => setSheet(null)} idea={idea} />
       <StrategySheet key={refreshKey} open={sheet === "strategy"} onClose={() => setSheet(null)} idea={idea} />
       <BreakdownSheet key={refreshKey} open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
       {dek && user && <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} dek={dek} userId={user.id} />}
@@ -384,11 +384,11 @@ function displayTagline(idea: IdeaContent): string {
 // that's the one technique guaranteed to work the same way across GSAP
 // versions, rather than relying on innerText being tween-able directly.
 // ---------------------------------------------------------------------------
-function ScoreArc({ label, value, accent, delay = 0 }: { label: string; value: number; accent: string; delay?: number }) {
+function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: string; value: number; accent: string; delay?: number; size?: number }) {
   const numRef = useRef<HTMLSpanElement>(null);
   const circleRef = useRef<SVGCircleElement>(null);
-  const size = 92;
-  const r = (size - 10) / 2;
+  const strokeWidth = size >= 80 ? 7 : 5;
+  const r = (size - strokeWidth * 1.4) / 2;
   const c = 2 * Math.PI * r;
 
   useEffect(() => {
@@ -422,14 +422,14 @@ function ScoreArc({ label, value, accent, delay = 0 }: { label: string; value: n
     <div className="flex flex-col items-center gap-1.5">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-          <circle ref={circleRef} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={accent} strokeWidth="7" strokeLinecap="round" />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={strokeWidth} />
+          <circle ref={circleRef} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={accent} strokeWidth={strokeWidth} strokeLinecap="round" />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
-          <span ref={numRef} className="text-[22px] font-semibold text-white">0</span>
+          <span ref={numRef} className={cn("font-semibold text-white", size >= 80 ? "text-[22px]" : "text-[16px]")}>0</span>
         </div>
       </div>
-      <span className="text-[9.5px] font-semibold tracking-[0.14em] text-white/45" style={{ fontFamily: STUDIO.fontMono }}>
+      <span className="font-semibold tracking-[0.12em] text-white/45" style={{ fontFamily: STUDIO.fontMono, fontSize: size >= 80 ? 9.5 : 8 }}>
         {label.toUpperCase()}
       </span>
     </div>
@@ -437,21 +437,20 @@ function ScoreArc({ label, value, accent, delay = 0 }: { label: string; value: n
 }
 
 // ---------------------------------------------------------------------------
-// Tile — the bento cell. A soft glow follows the cursor and the tile tilts
-// slightly toward it (both via gsap.quickTo, so the motion is spring-smooth
-// without re-rendering React on every mousemove). Respects reduced motion.
+// TileCompact — the dense action-grid cell. Same cursor-glow + subtle 3D
+// tilt as the old bento tile (gsap.quickTo, spring-smooth, no re-render per
+// mousemove), just laid out as a small square (icon centered over a short
+// label) instead of a wide card, so 8 of them fit in two rows.
 // ---------------------------------------------------------------------------
-function Tile({
-  icon, title, subtitle, accent, onClick, wide, active, children,
+function TileCompact({
+  icon, label, accent, onClick, active, badge,
 }: {
   icon: React.ReactNode;
-  title: string;
-  subtitle: string;
+  label: string;
   accent: string;
   onClick: () => void;
-  wide?: boolean;
   active?: boolean;
-  children?: React.ReactNode;
+  badge?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
@@ -479,8 +478,8 @@ function Tile({
     const py = e.clientY - r.top;
     quickX.current?.(px);
     quickY.current?.(py);
-    quickRotX.current?.((py / r.height - 0.5) * -6);
-    quickRotY.current?.((px / r.width - 0.5) * 6);
+    quickRotX.current?.((py / r.height - 0.5) * -8);
+    quickRotY.current?.((px / r.width - 0.5) * 8);
   };
   const onLeave = () => {
     quickRotX.current?.(0);
@@ -493,10 +492,7 @@ function Tile({
       onClick={onClick}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
-      className={cn(
-        "bento-tile group relative flex flex-col gap-3 overflow-hidden rounded-[22px] p-5 text-left",
-        wide && "sm:col-span-2",
-      )}
+      className="bento-tile group relative flex aspect-square flex-col items-center justify-center gap-2 overflow-hidden rounded-[18px] p-2.5 text-center sm:aspect-auto sm:h-[102px]"
       style={{
         background: active ? `${accent}14` : BRAND.surface,
         border: `1px solid ${active ? accent : BRAND.stroke}`,
@@ -504,20 +500,21 @@ function Tile({
     >
       <span
         ref={glowRef}
-        className="pointer-events-none absolute left-0 top-0 h-[240px] w-[240px] rounded-full opacity-0 blur-[55px] transition-opacity duration-300 group-hover:opacity-30"
+        className="pointer-events-none absolute left-0 top-0 h-[160px] w-[160px] rounded-full opacity-0 blur-[45px] transition-opacity duration-300 group-hover:opacity-30"
         style={{ background: accent }}
       />
-      <span className="relative z-10 flex items-start justify-between gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${accent}22`, color: accent }}>
-          {icon}
+      {badge && (
+        <span
+          className="absolute right-1.5 top-1.5 z-10 rounded-full px-1.5 py-[1px] text-[8.5px] font-bold"
+          style={{ background: `${accent}30`, color: accent }}
+        >
+          {badge}
         </span>
-        <ChevronRight size={14} className="mt-2 shrink-0 text-white/25 transition-transform group-hover:translate-x-0.5" />
+      )}
+      <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${accent}22`, color: accent }}>
+        {icon}
       </span>
-      <span className="relative z-10">
-        <span className="block text-[15.5px] font-semibold text-white">{title}</span>
-        <span className="mt-0.5 block text-[12.5px] font-medium text-white/55">{subtitle}</span>
-      </span>
-      {children}
+      <span className="relative z-10 line-clamp-2 text-[11px] font-semibold leading-tight text-white">{label}</span>
     </button>
   );
 }
@@ -545,10 +542,12 @@ function ChatTile({ onClick }: { onClick: () => void }) {
     <button
       ref={ref}
       onClick={onClick}
-      className="bento-tile flex h-[62px] w-full items-center justify-center gap-2.5 rounded-[22px] text-[15px] font-semibold text-white sm:col-span-2"
+      className="bento-tile flex aspect-square flex-col items-center justify-center gap-2 rounded-[18px] p-2.5 text-center text-[11px] font-semibold text-white sm:aspect-auto sm:h-[102px]"
       style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
     >
-      <MessageCircle size={16} style={{ color: BRAND.lavender }} />
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
+        <MessageCircle size={15} />
+      </span>
       Chat with this idea
     </button>
   );
@@ -896,11 +895,13 @@ function Dropdown({ title, open, onToggle, children }: { title: string; open: bo
 }
 
 // ---------------------------------------------------------------------------
-// ValidateCard — INLINE expandable, matching GenerateView.swift's ValidateCard
+// ValidateSheet — reality check / demand test / real cost. Used to be an
+// inline expandable card on the main page; opening it there grew the page
+// and forced a scroll, which is exactly what the no-scroll redesign is
+// trying to avoid, so it now lives in its own sheet like Strategy/Breakdown.
 // ---------------------------------------------------------------------------
 
-function ValidateCard({ idea }: { idea: StoredIdea }) {
-  const [open, setOpen] = useState(false);
+function ValidateSheet({ open, onClose, idea }: { open: boolean; onClose: () => void; idea: StoredIdea }) {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [result, setResult] = useState<ValidationResult | null>(null);
@@ -913,41 +914,22 @@ function ValidateCard({ idea }: { idea: StoredIdea }) {
       setResult(await loadValidation(idea, idea.id));
       setLoaded(true);
     } catch {
-      // headerButton's retry row lets them try again
+      // RetryRow lets them try again
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!loaded && !loading) load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (open && !loaded && !loading) load();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div
-      className="bento-tile flex flex-col gap-3 rounded-[22px] p-5 sm:col-span-2"
-      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
-    >
-      <button
-        onClick={() => { if (!loaded && !loading) load(); setOpen((o) => !o); }}
-        className="flex w-full items-center gap-3 text-left"
-      >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${BRAND.cyan}22`, color: BRAND.cyan }}>
-          <ShieldCheck size={18} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15.5px] font-semibold text-white">Validate</span>
-          <span className="block text-[12.5px] font-medium text-white/55">Reality check, demand test & real cost</span>
-        </span>
-        {loading ? (
-          <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-        ) : (
-          <ChevronRight size={14} className={cn("shrink-0 text-white/30 transition-transform", open && "rotate-90")} />
-        )}
-      </button>
+    <Sheet open={open} onClose={onClose} title="Validate" wide>
+      <div className="flex flex-col gap-4">
+        <p className="-mt-1 text-[12.5px] font-medium text-white/55">Reality check, demand test & real cost</p>
 
-      {open && (
-        <div className="flex flex-col gap-3.5 rounded-2xl p-3.5" style={{ background: "rgba(0,0,0,0.28)" }}>
+        <div className="flex flex-col gap-3.5 rounded-2xl p-3.5" style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(255,255,255,0.12)" }}>
           <PillTabBar
             tabs={[
               { id: "reality", label: "Reality" },
@@ -1042,8 +1024,8 @@ function ValidateCard({ idea }: { idea: StoredIdea }) {
             </div>
           )}
         </div>
-      )}
-    </div>
+      </div>
+    </Sheet>
   );
 }
 
