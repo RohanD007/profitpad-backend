@@ -1698,6 +1698,29 @@ function ChatSheet({
   const [pendingPatch, setPendingPatch] = useState<ContentPatch | null>(null);
   const [pendingWebsiteEdit, setPendingWebsiteEdit] = useState<string | null>(null);
   const [applyingWebsiteEdit, setApplyingWebsiteEdit] = useState(false);
+  // Two distinct waiting states, shown one after another instead of a single
+  // opaque spinner: "thinking" while the model call is in flight (nothing to
+  // show yet), then a word-by-word reveal of the reply once it comes back —
+  // the model itself doesn't stream (its output is one JSON object, parsed
+  // for target/patch routing before any of it can be shown), so this reveals
+  // client-side at reading pace rather than popping the whole answer in at
+  // once. See revealReply below.
+  const [thinking, setThinking] = useState(false);
+  const [streamingReply, setStreamingReply] = useState<string | null>(null);
+
+  const revealReply = async (text: string) => {
+    const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
+    let acc = "";
+    setStreamingReply("");
+    for (const t of tokens) {
+      acc += t;
+      setStreamingReply(acc);
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((r) => setTimeout(r, 16 + Math.random() * 26));
+    }
+    setMessages((m) => [...m, { role: "assistant", content: text }]);
+    setStreamingReply(null);
+  };
 
   const send = async () => {
     const text = input.trim();
@@ -1706,6 +1729,7 @@ function ChatSheet({
     const history = messages;
     setMessages((m) => [...m, { role: "user", content: text }]);
     setSending(true);
+    setThinking(true);
     try {
       // Best-effort local peek at what's already generated for this idea —
       // lets the model preserve every untouched Strategy/Breakdown/Validate
@@ -1716,14 +1740,16 @@ function ChatSheet({
         validate: peekValidation(idea.id),
         hasWebsite: cachedLandingHTML(idea.id) !== null,
       });
-      setMessages((m) => [...m, { role: "assistant", content: res.reply }]);
+      setThinking(false);
       if (res.target === "content" && res.patch && Object.keys(res.patch).length) {
         setPendingPatch(res.patch);
       } else if (res.target === "website" && res.websiteInstruction) {
         setPendingWebsiteEdit(res.websiteInstruction);
       }
+      await revealReply(res.reply);
     } catch {
-      setMessages((m) => [...m, { role: "assistant", content: "Something went wrong — try again." }]);
+      setThinking(false);
+      await revealReply("Something went wrong — try again.");
     } finally {
       setSending(false);
     }
@@ -1761,6 +1787,18 @@ function ChatSheet({
               {m.content}
             </div>
           ))}
+          {thinking && (
+            <div className="flex max-w-[85%] items-center gap-2 self-start rounded-2xl bg-white/[0.06] px-4 py-2.5 text-sm text-white/50">
+              Agent is thinking
+              <ThinkingDots />
+            </div>
+          )}
+          {streamingReply !== null && (
+            <div className="max-w-[85%] self-start rounded-2xl bg-white/[0.06] px-4 py-2 text-sm text-white">
+              {streamingReply}
+              <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse bg-white/60 align-middle" />
+            </div>
+          )}
           {pendingPatch && (
             <Surface radius={14} className="self-start p-3.5">
               <p className="mb-2 text-xs font-semibold text-white/50">Proposed change</p>
@@ -1796,6 +1834,23 @@ function ChatSheet({
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/** Three dots bouncing in a staggered wave — the "still working on it" cue
+ *  shown alongside "Agent is thinking" before any reply text exists yet. */
+function ThinkingDots() {
+  return (
+    <span className="flex items-center gap-1">
+      {[0, 1, 2].map((i) => (
+        <motion.span
+          key={i}
+          className="h-1.5 w-1.5 rounded-full bg-white/50"
+          animate={{ y: [0, -3, 0], opacity: [0.4, 1, 0.4] }}
+          transition={{ duration: 0.7, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+        />
+      ))}
+    </span>
   );
 }
 
