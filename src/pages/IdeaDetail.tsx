@@ -1722,6 +1722,11 @@ function ChatSheet({
   // once. See revealReply below.
   const [thinking, setThinking] = useState(false);
   const [streamingReply, setStreamingReply] = useState<string | null>(null);
+  // Bumped on every new apply AND on every Dismiss, so a response that
+  // finally arrives after the founder already dismissed/moved on is
+  // recognized as stale and ignored instead of clobbering fresh state.
+  const websiteEditRequestId = useRef(0);
+  const patchRequestId = useRef(0);
 
   const revealReply = async (text: string) => {
     const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
@@ -1778,20 +1783,29 @@ function ChatSheet({
     // actually gets sent.
     const instruction = pendingWebsiteEdit?.trim();
     if (!instruction) return;
+    const myRequestId = ++websiteEditRequestId.current;
     setApplyingWebsiteEdit(true);
     try {
       const current = await landingPageHTML(idea, idea.id, dek);
       await editLandingPageHTML(current, idea, idea.id, dek, instruction);
+      if (websiteEditRequestId.current !== myRequestId) return; // dismissed/superseded while this was in flight
       setPendingWebsiteEdit(null);
       setMessages((m) => [...m, { role: "assistant", content: "Done — open Build It to see the updated site." }]);
     } catch (err) {
+      if (websiteEditRequestId.current !== myRequestId) return;
       // Left in place (not cleared) on failure — including a timeout, see
       // aiProxy.ts — so the founder can just hit Apply again (or tweak the
       // instruction first) instead of having to re-ask the whole question.
       setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't update the site — try again." }]);
     } finally {
-      setApplyingWebsiteEdit(false);
+      if (websiteEditRequestId.current === myRequestId) setApplyingWebsiteEdit(false);
     }
+  };
+
+  const dismissWebsiteEdit = () => {
+    websiteEditRequestId.current++; // invalidate any in-flight apply so its eventual result is ignored
+    setPendingWebsiteEdit(null);
+    setApplyingWebsiteEdit(false);
   };
 
   const applyPatch = async () => {
@@ -1803,16 +1817,26 @@ function ChatSheet({
       return;
     }
     setPatchError(null);
+    const myRequestId = ++patchRequestId.current;
     setApplyingPatch(true);
     try {
       await onPatch(parsed);
+      if (patchRequestId.current !== myRequestId) return;
       setPendingPatch(null);
       setPatchText("");
     } catch (err) {
+      if (patchRequestId.current !== myRequestId) return;
       setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't apply that change — try again." }]);
     } finally {
-      setApplyingPatch(false);
+      if (patchRequestId.current === myRequestId) setApplyingPatch(false);
     }
+  };
+
+  const dismissPatch = () => {
+    patchRequestId.current++; // invalidate any in-flight apply so its eventual result is ignored
+    setPendingPatch(null);
+    setPatchText("");
+    setPatchError(null);
   };
 
   return (
@@ -1859,9 +1883,9 @@ function ChatSheet({
                 <SmallButton primary onClick={applyPatch} disabled={applyingPatch}>
                   {applyingPatch ? "Applying…" : "Apply"}
                 </SmallButton>
-                <SmallButton onClick={() => { setPendingPatch(null); setPatchText(""); setPatchError(null); }} disabled={applyingPatch}>
-                  Dismiss
-                </SmallButton>
+                {/* Never disabled — even mid-request, so a hung call always
+                    has an escape hatch instead of trapping the founder. */}
+                <SmallButton onClick={dismissPatch}>Dismiss</SmallButton>
               </div>
             </Surface>
           )}
@@ -1879,7 +1903,9 @@ function ChatSheet({
                 <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit || !pendingWebsiteEdit.trim()}>
                   {applyingWebsiteEdit ? "Updating…" : "Apply"}
                 </SmallButton>
-                <SmallButton onClick={() => setPendingWebsiteEdit(null)} disabled={applyingWebsiteEdit}>Dismiss</SmallButton>
+                {/* Never disabled — even mid-request, so a hung call always
+                    has an escape hatch instead of trapping the founder. */}
+                <SmallButton onClick={dismissWebsiteEdit}>Dismiss</SmallButton>
               </div>
             </Surface>
           )}
