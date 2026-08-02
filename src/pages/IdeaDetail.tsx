@@ -67,6 +67,9 @@ export default function IdeaDetail() {
   const [committed, setCommitted] = useState(false);
   const [journeyDone, setJourneyDone] = useState(0);
   const [favBusy, setFavBusy] = useState(false);
+  // Which orbit-dial node is currently focused (browsed via the wheel, not
+  // yet opened) — see OrbitDial below.
+  const [activeIdx, setActiveIdx] = useState(0);
   // Bumped after any chat-driven edit to Strategy/Breakdown/Validate — those
   // sheets/cards cache their own generation in a local `dd`/`result` state
   // set once on mount, so a cache write from chat alone wouldn't show up in
@@ -225,13 +228,26 @@ export default function IdeaDetail() {
     ? `${agentRunCount} run${agentRunCount === 1 ? "" : "s"} so far — deploys, emails & drafts posts for you`
     : "Deploys, emails signups & drafts your next post — automatically";
 
+  // The seven things you can do with an idea, browsed via the orbit dial
+  // instead of a stacked list of rows — Landing Page leads since it's the
+  // thing you actually get, Chat trails since it's the open-ended one.
+  const NODES: { sheet: SheetId; icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[] = [
+    { sheet: "build", icon: <Sparkles size={19} />, title: "Landing Page & Build Kit", preview: landingPreview, accent: BRAND.cyan },
+    { sheet: "validate", icon: <ShieldCheck size={19} />, title: "Validate", preview: validatePreview, accent: BRAND.cyan },
+    { sheet: "journey", icon: <Flag size={19} />, title: "Build journey", preview: journeyPreview, accent: BRAND.green, barPct: journeyPct },
+    { sheet: "strategy", icon: <Layers size={19} />, title: "Strategy", preview: pitchPreview, accent: BRAND.violet },
+    { sheet: "breakdown", icon: <FileText size={19} />, title: "Breakdown", preview: breakdownPreview, accent: BRAND.mauve },
+    { sheet: "agent", icon: <Zap size={19} />, title: "Romiia Agent", preview: agentPreview, accent: BRAND.blue },
+    { sheet: "chat", icon: <MessageCircle size={19} />, title: "Chat with this idea", preview: "Ask anything, or edit this idea live", accent: BRAND.lavender },
+  ];
+
   return (
     <AppShell activeTab={null}>
       <main
         ref={mainRef}
-        className="relative z-10 mx-auto w-full max-w-[1180px] px-5 pb-16 pt-6 sm:px-8 sm:pb-24 sm:pt-9 lg:px-12"
+        className="relative z-10 mx-auto flex min-h-[calc(100svh-150px)] w-full max-w-[1180px] flex-col justify-center px-5 py-4 sm:px-8 sm:py-6 lg:px-12"
       >
-        <div className="mb-7 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
             className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
@@ -253,15 +269,15 @@ export default function IdeaDetail() {
            title or an App Store product name — not boxed in its own card,
            no eyebrow tag above it. Big warm display title, real paragraph
            of tagline. */}
-        <div className="mb-7 max-w-2xl">
+        <div className="mb-4 max-w-2xl">
           <h1
             ref={titleRef}
-            className="text-[36px] font-semibold leading-[1.08] text-white sm:text-[46px]"
+            className="text-[28px] font-semibold leading-[1.08] text-white sm:text-[36px]"
             style={{ fontFamily: STUDIO.fontDisplay, letterSpacing: "-0.015em" }}
           >
             {brandTitle}
           </h1>
-          <p ref={taglineRef} className="mt-3 text-[15px] leading-relaxed text-white/55">
+          <p ref={taglineRef} className="mt-1.5 line-clamp-1 text-[13.5px] leading-relaxed text-white/55">
             {tagline}
           </p>
         </div>
@@ -271,112 +287,42 @@ export default function IdeaDetail() {
            in, not an action you click, so it reads as a switch (with a
            quiet "why?" link) rather than another button on the page. */}
         <div
-          className="bento-tile mb-6 flex flex-col gap-5 rounded-[28px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          className="bento-tile mb-4 flex flex-col gap-4 rounded-[24px] p-4 sm:flex-row sm:items-center sm:justify-between"
           style={{
             background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
             border: "1px solid rgba(255,255,255,0.09)",
             boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
           }}
         >
-          <div className="flex items-center gap-5">
-            <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={78} />
-            <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-4">
+            <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={60} />
+            <div className="flex flex-col gap-1.5">
               <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
               <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
               <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
-              <button
-                onClick={() => setSheet("explain")}
-                className="flex items-center gap-1.5 text-[11px] font-semibold transition-colors hover:text-white"
-                style={{ color: `${BRAND.lavender}CC` }}
-              >
-                <Sparkle size={10} />
-                Why these scores?
-              </button>
             </div>
           </div>
 
-          <BuildToggle committed={committed} onToggle={toggleCommit} />
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSheet("explain")}
+              className="hidden items-center gap-1.5 text-[11px] font-semibold transition-colors hover:text-white sm:flex"
+              style={{ color: `${BRAND.lavender}CC` }}
+            >
+              <Sparkle size={10} />
+              Why?
+            </button>
+            <BuildToggle committed={committed} onToggle={toggleCommit} />
+          </div>
         </div>
 
-        {/* Everything worth reading or doing lives in one grouped list —
-           Landing Page & Build Kit leads (it's the thing you actually get),
-           Romiia Agent is just another row here instead of a special
-           button, and Chat sits apart at the very bottom of the page as
-           its own distinct bar. Each row still carries real cached content
-           (pitch line, actual demand read, live URL, milestone count,
-           agent run count) instead of an icon you have to tap blind to
-           decode — reads straight from localStorage (peekDeepDive /
-           peekValidation / cachedLandingHTML / loadAgentRuns), free, no
-           loading state. */}
-        <div
-          className="bento-tile overflow-hidden rounded-[28px]"
-          style={{
-            background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
-            border: "1px solid rgba(255,255,255,0.09)",
-            boxShadow: `0 30px 60px -24px ${BRAND.violet}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
-          }}
-        >
-          <InsightRow
-            icon={<Sparkles size={16} />}
-            title="Landing Page & Build Kit"
-            preview={landingPreview}
-            accent={BRAND.cyan}
-            onClick={() => setSheet("build")}
-          />
-          <InsightRow
-            icon={<ShieldCheck size={16} />}
-            title="Validate"
-            preview={validatePreview}
-            accent={BRAND.cyan}
-            onClick={() => setSheet("validate")}
-          />
-          <InsightRow
-            icon={<Flag size={16} />}
-            title="Build journey"
-            preview={journeyPreview}
-            accent={BRAND.green}
-            onClick={() => setSheet("journey")}
-            barPct={journeyPct}
-          />
-          <InsightRow
-            icon={<Layers size={16} />}
-            title="Strategy"
-            preview={pitchPreview}
-            accent={BRAND.violet}
-            onClick={() => setSheet("strategy")}
-          />
-          <InsightRow
-            icon={<FileText size={16} />}
-            title="Breakdown"
-            preview={breakdownPreview}
-            accent={BRAND.mauve}
-            onClick={() => setSheet("breakdown")}
-          />
-          <InsightRow
-            icon={<Zap size={16} />}
-            title="Romiia Agent"
-            preview={agentPreview}
-            accent={BRAND.blue}
-            onClick={() => setSheet("agent")}
-            isLast
-          />
-        </div>
-
-        {/* Chat, apart from everything else, at the very bottom of the
-           page — the one thing here that's genuinely a distinct action
-           (opening a conversation) rather than a piece of content to
-           preview, so it keeps its own bar instead of joining the list. */}
-        <button
-          onClick={() => setSheet("chat")}
-          className="bento-tile mt-6 flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
-          style={{
-            background: `linear-gradient(135deg, ${BRAND.lavender}2e, ${BRAND.violet}22)`,
-            border: `1px solid ${BRAND.lavender}40`,
-          }}
-        >
-          <MessageCircle size={17} />
-          Chat with this idea
-        </button>
+        {/* Orbit dial — instead of a stacked list of button-rows, the seven
+           things you can do live as nodes on a wheel around a center hub.
+           Tap a node to browse it (the hub and reader panel below update to
+           its icon/color/content); tap the reader panel to actually open
+           it. Radically more compact than six-plus stacked rows, so the
+           page fits in view without scrolling. */}
+        <OrbitDial nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -485,7 +431,7 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
  *  read warmer and more like an Apple/Notion property list. */
 function ScoreStat({ label, value, accent }: { label: string; value: number; accent: string }) {
   return (
-    <div className="flex items-center justify-between rounded-xl px-3.5 py-2.5" style={{ background: `${accent}14` }}>
+    <div className="flex items-center gap-3 rounded-xl px-3 py-1.5" style={{ background: `${accent}14` }}>
       <span className="flex items-center gap-2 text-[12.5px] font-medium text-white/70">
         <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: accent }} />
         {label}
@@ -550,44 +496,115 @@ function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: ()
 // Generous padding + a soft squircle icon badge, matching the sidebar's
 // warm Apple/Notion-style card language instead of a dense settings row.
 // ---------------------------------------------------------------------------
-function InsightRow({
-  icon, title, preview, accent, onClick, barPct, isLast,
+/** OrbitDial — the "way too cool" replacement for a list of button-rows.
+ *  Seven destinations sit as nodes on a wheel around a center hub instead
+ *  of stacking as rows: tap a node to browse it (hub + reader panel below
+ *  update to that node's icon/color/content, connecting spoke lights up),
+ *  tap the reader panel to actually open the sheet. A dial you turn, not a
+ *  list you scroll — and dramatically shorter than six-plus stacked rows. */
+function OrbitDial({
+  nodes, activeIdx, onSelect, onOpen,
 }: {
-  icon: React.ReactNode;
-  title: string;
-  preview: string;
-  accent: string;
-  onClick: () => void;
-  barPct?: number;
-  isLast?: boolean;
+  nodes: { icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[];
+  activeIdx: number;
+  onSelect: (i: number) => void;
+  onOpen: (i: number) => void;
 }) {
+  const size = 200;
+  const radius = 76;
+  const hub = 56;
+  const nodeSize = 36;
+  const active = nodes[activeIdx];
+  const angleFor = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / nodes.length;
+
   return (
-    <motion.button
-      onClick={onClick}
-      whileTap={{ scale: 0.99 }}
-      className={cn(
-        "group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.035] sm:px-6",
-        !isLast && "border-b",
-      )}
-      style={{ borderColor: "rgba(255,255,255,0.06)" }}
-    >
-      <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-        style={{ background: `${accent}18`, color: accent }}
+    <div className="flex flex-col items-center gap-3">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="pointer-events-none absolute inset-0">
+          {nodes.map((n, i) => {
+            const angle = angleFor(i);
+            const x = size / 2 + radius * Math.cos(angle);
+            const y = size / 2 + radius * Math.sin(angle);
+            const isActive = i === activeIdx;
+            return (
+              <line
+                key={i}
+                x1={size / 2}
+                y1={size / 2}
+                x2={x}
+                y2={y}
+                stroke={isActive ? n.accent : "rgba(255,255,255,0.08)"}
+                strokeWidth={isActive ? 1.5 : 1}
+              />
+            );
+          })}
+        </svg>
+
+        <div
+          className="absolute flex items-center justify-center rounded-full transition-colors duration-300"
+          style={{
+            width: hub,
+            height: hub,
+            left: size / 2 - hub / 2,
+            top: size / 2 - hub / 2,
+            background: `linear-gradient(135deg, ${active.accent}38, ${active.accent}10)`,
+            border: `1px solid ${active.accent}55`,
+            boxShadow: `0 0 34px ${active.accent}40`,
+            color: active.accent,
+          }}
+        >
+          {active.icon}
+        </div>
+
+        {nodes.map((n, i) => {
+          const angle = angleFor(i);
+          const x = size / 2 + radius * Math.cos(angle);
+          const y = size / 2 + radius * Math.sin(angle);
+          const isActive = i === activeIdx;
+          return (
+            <motion.button
+              key={i}
+              onClick={() => onSelect(i)}
+              whileTap={{ scale: 0.9 }}
+              className="absolute flex items-center justify-center rounded-full transition-colors"
+              style={{
+                width: nodeSize,
+                height: nodeSize,
+                left: x - nodeSize / 2,
+                top: y - nodeSize / 2,
+                background: isActive ? `linear-gradient(135deg, ${n.accent}55, ${n.accent}25)` : "rgba(255,255,255,0.05)",
+                border: `1px solid ${isActive ? `${n.accent}70` : "rgba(255,255,255,0.10)"}`,
+                color: isActive ? "#fff" : "rgba(255,255,255,0.55)",
+                boxShadow: isActive ? `0 6px 16px ${n.accent}45` : "none",
+              }}
+            >
+              {n.icon}
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <motion.button
+        key={activeIdx}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        onClick={() => onOpen(activeIdx)}
+        className="group flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-left"
+        style={{ background: `${active.accent}14`, border: `1px solid ${active.accent}30` }}
       >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="text-[14.5px] font-semibold text-white">{title}</span>
-        <span className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-white/50">{preview}</span>
-        {typeof barPct === "number" && (
-          <span className="mt-2 block h-[4px] w-full max-w-[260px] overflow-hidden rounded-full bg-white/8">
-            <span className="block h-full rounded-full" style={{ width: `${barPct}%`, background: accent }} />
-          </span>
-        )}
-      </span>
-      <ChevronRight size={14} className="shrink-0 text-white/20 transition-transform group-hover:translate-x-0.5 group-hover:text-white/40" />
-    </motion.button>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-white">{active.title}</span>
+          <span className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-white/55">{active.preview}</span>
+          {typeof active.barPct === "number" && (
+            <span className="mt-1.5 block h-[3px] w-full max-w-[200px] overflow-hidden rounded-full bg-white/8">
+              <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
+            </span>
+          )}
+        </span>
+        <ChevronRight size={14} className="shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: active.accent }} />
+      </motion.button>
+    </div>
   );
 }
 
