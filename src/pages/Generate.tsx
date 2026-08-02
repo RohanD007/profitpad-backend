@@ -166,20 +166,7 @@ export default function Generate() {
           <div className="absolute right-[18%] top-[62%] h-[300px] w-[300px] rounded-full opacity-[0.13]" style={{ background: BRAND.mauve, filter: "blur(100px)" }} />
         </div>
 
-        {/* Whole composition sits on one glass pane — subtle translucency +
-            blur so the ambient blobs behind it bleed through softly, instead
-            of every piece floating separately on flat black. */}
-        <div
-          className="gen-reveal flex w-full max-w-lg flex-col items-center gap-[clamp(18px,3.6vh,40px)] rounded-[36px] px-5 py-7 text-center sm:px-8 sm:py-9"
-          style={{
-            background: "linear-gradient(165deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))",
-            border: "1px solid rgba(255,255,255,0.09)",
-            backdropFilter: "blur(28px)",
-            WebkitBackdropFilter: "blur(28px)",
-            boxShadow: "0 30px 80px rgba(0,0,0,0.35), inset 0 1px 0 0 rgba(255,255,255,0.06)",
-          }}
-        >
-        <div className="flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(10px)" }}>
+        <div className="gen-reveal flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
           <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
           <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-white/55">New venture</span>
         </div>
@@ -188,25 +175,25 @@ export default function Generate() {
             actual window height instead of a fixed size. Solid color, no
             gradient text. */}
         <h1
-          className="max-w-md font-semibold leading-[1.12] tracking-tight text-white"
+          className="gen-reveal max-w-md font-semibold leading-[1.12] tracking-tight text-white"
           style={{ fontSize: "clamp(34px, 5.6vh, 64px)" }}
         >
           What should we <span style={{ color: BRAND.lavender }}>build</span> today?
         </h1>
 
-        <div className="w-full">
+        <div className="gen-reveal w-full max-w-lg">
           {/* Unified composer — textarea + embedded send button in one
               surface. Solid-color border on focus, no gradient. */}
           <div
             className="relative rounded-[28px] p-[1.5px] transition-colors duration-300 sm:rounded-[32px]"
             style={{
-              background: focused ? BRAND.lavender : "rgba(255,255,255,0.14)",
-              boxShadow: focused ? `0 20px 60px ${BRAND.violet}40` : "0 16px 40px rgba(0,0,0,0.3)",
+              background: focused ? BRAND.lavender : "rgba(255,255,255,0.12)",
+              boxShadow: focused ? `0 20px 60px ${BRAND.violet}40` : "0 20px 60px rgba(0,0,0,0.35)",
             }}
           >
             <div
               className="relative flex items-end gap-3 rounded-[27px] p-4 sm:rounded-[31px] sm:p-5"
-              style={{ background: "rgba(20,17,28,0.55)", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)" }}
+              style={{ background: "rgba(13,11,19,0.92)", backdropFilter: "blur(20px)" }}
             >
               <div className="relative min-w-0 flex-1 text-left">
                 <textarea
@@ -291,7 +278,7 @@ export default function Generate() {
                         whileHover={{ y: -2 }}
                         whileTap={{ scale: 0.96 }}
                         transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                        className="spark-tile relative flex flex-col items-start gap-2.5 overflow-hidden rounded-2xl py-3 pl-4 pr-3 text-left backdrop-blur-sm"
+                        className="spark-tile relative flex flex-col items-start gap-2.5 overflow-hidden rounded-2xl py-3 pl-4 pr-3 text-left"
                         style={{
                           background: `linear-gradient(155deg, ${s.a}16, rgba(255,255,255,0.03))`,
                           border: `1px solid ${s.a}30`,
@@ -313,7 +300,6 @@ export default function Generate() {
           </div>
 
           {error && <p className="gen-reveal mt-2 text-[13px] font-medium text-destructive">{error}</p>}
-        </div>
         </div>
       </main>
     </AppShell>
