@@ -220,6 +220,10 @@ export default function IdeaDetail() {
   const journeyPreview = `${journeyDone} of ${MILESTONES.length} milestones proven`;
   const journeyPct = Math.max(4, (journeyDone / MILESTONES.length) * 100);
   const compositeScore = Math.round((idea.score + idea.monetizationPotential + idea.potential) / 3);
+  const agentRunCount = loadAgentRuns(idea.id).length;
+  const agentPreview = agentRunCount > 0
+    ? `${agentRunCount} run${agentRunCount === 1 ? "" : "s"} so far — deploys, emails & drafts posts for you`
+    : "Deploys, emails signups & drafts your next post — automatically";
 
   return (
     <AppShell activeTab={null}>
@@ -246,19 +250,10 @@ export default function IdeaDetail() {
         </div>
 
         {/* Page title sits bare on the page background, like a Notion doc
-           title or an App Store product name — not boxed in its own card.
-           A soft pill eyebrow (the idea's own tag) instead of a mono
-           label, a big warm display title, and a real paragraph of
-           tagline instead of a truncated line. */}
-        <div className="mb-9 max-w-2xl">
-          {idea.tags?.[0] && (
-            <span
-              className="mb-3 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold"
-              style={{ background: `${BRAND.lavender}1c`, color: BRAND.lavender }}
-            >
-              {idea.tags[0]}
-            </span>
-          )}
+           title or an App Store product name — not boxed in its own card,
+           no eyebrow tag above it. Big warm display title, real paragraph
+           of tagline. */}
+        <div className="mb-7 max-w-2xl">
           <h1
             ref={titleRef}
             className="text-[36px] font-semibold leading-[1.08] text-white sm:text-[46px]"
@@ -271,116 +266,117 @@ export default function IdeaDetail() {
           </p>
         </div>
 
-        {/* Desktop-native two-column layout instead of one narrow centered
-           column stretched across a wide screen: a main content column for
-           the insight list, and a real sidebar for readiness + actions —
-           the way an actual product/document page (Notion, Apple's App
-           Store product pages) is laid out, not a mobile screen scaled up.
-           Stacks to one column on small screens. */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px] lg:items-start lg:gap-8">
-          {/* Main column — everything worth reading, grouped into one soft
-             warm card with dividers between rows instead of five separate
-             floating boxes. Each row still carries real cached content
-             (pitch line, actual demand read, live URL, milestone count)
-             instead of an icon you have to tap blind to decode — reads
-             straight from localStorage (peekDeepDive / peekValidation /
-             cachedLandingHTML), free, no loading state. */}
-          <div
-            className="bento-tile overflow-hidden rounded-[28px]"
-            style={{
-              background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
-              border: "1px solid rgba(255,255,255,0.09)",
-              boxShadow: `0 30px 60px -24px ${BRAND.violet}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
-            }}
-          >
-            <InsightRow
-              icon={<ShieldCheck size={16} />}
-              title="Validate"
-              preview={validatePreview}
-              accent={BRAND.cyan}
-              onClick={() => setSheet("validate")}
-            />
-            <InsightRow
-              icon={<Flag size={16} />}
-              title="Build journey"
-              preview={journeyPreview}
-              accent={BRAND.green}
-              onClick={() => setSheet("journey")}
-              barPct={journeyPct}
-            />
-            <InsightRow
-              icon={<Sparkles size={16} />}
-              title="Landing Page & Build Kit"
-              preview={landingPreview}
-              accent={BRAND.cyan}
-              onClick={() => setSheet("build")}
-            />
-            <InsightRow
-              icon={<Layers size={16} />}
-              title="Strategy"
-              preview={pitchPreview}
-              accent={BRAND.violet}
-              onClick={() => setSheet("strategy")}
-            />
-            <InsightRow
-              icon={<FileText size={16} />}
-              title="Breakdown"
-              preview={breakdownPreview}
-              accent={BRAND.mauve}
-              onClick={() => setSheet("breakdown")}
-              isLast
-            />
-          </div>
-
-          {/* Sidebar — Chat/Agent up top (so they're never at risk of
-             sitting near the fixed bottom chrome), then the readiness
-             snapshot, then one bold primary CTA at the very bottom (the
-             one action that matters most, closing out the sidebar). */}
-          <aside className="flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-3">
-              <SecondaryAction icon={<MessageCircle size={16} />} label="Chat" accent={BRAND.lavender} onClick={() => setSheet("chat")} />
-              <SecondaryAction icon={<Zap size={16} />} label="Romiia Agent" accent={BRAND.blue} onClick={() => setSheet("agent")} />
-            </div>
-
-            <div
-              className="bento-tile flex flex-col items-center gap-4 rounded-[28px] p-6 text-center"
-              style={{
-                background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
-                border: "1px solid rgba(255,255,255,0.09)",
-                boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
-              }}
-            >
-              <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={104} />
-              <div className="flex w-full flex-col gap-2">
-                <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
-                <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
-                <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
-              </div>
+        {/* Readiness snapshot + the build toggle share one strip instead of
+           a big orange CTA button — committing to an idea is a state you're
+           in, not an action you click, so it reads as a switch (with a
+           quiet "why?" link) rather than another button on the page. */}
+        <div
+          className="bento-tile mb-6 flex flex-col gap-5 rounded-[28px] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+          style={{
+            background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+            border: "1px solid rgba(255,255,255,0.09)",
+            boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
+          }}
+        >
+          <div className="flex items-center gap-5">
+            <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={78} />
+            <div className="flex flex-col gap-2">
+              <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
+              <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
+              <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
               <button
                 onClick={() => setSheet("explain")}
-                className="flex items-center gap-1.5 text-[12px] font-semibold transition-colors hover:text-white"
+                className="flex items-center gap-1.5 text-[11px] font-semibold transition-colors hover:text-white"
                 style={{ color: `${BRAND.lavender}CC` }}
               >
-                <Sparkle size={11} />
+                <Sparkle size={10} />
                 Why these scores?
               </button>
             </div>
+          </div>
 
-            <button
-              onClick={toggleCommit}
-              className="bento-tile flex items-center justify-center gap-2.5 rounded-2xl py-4 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
-              style={{
-                background: committed
-                  ? `linear-gradient(135deg, ${BRAND.green}, ${BRAND.teal})`
-                  : `linear-gradient(135deg, ${BRAND.orange}, ${BRAND.amber})`,
-                boxShadow: `0 16px 32px -12px ${committed ? BRAND.green : BRAND.orange}55`,
-              }}
-            >
-              {committed ? <Check size={17} /> : <Flag size={16} />}
-              {committed ? "Building this one" : "Build this one"}
-            </button>
-          </aside>
+          <BuildToggle committed={committed} onToggle={toggleCommit} />
         </div>
+
+        {/* Everything worth reading or doing lives in one grouped list —
+           Landing Page & Build Kit leads (it's the thing you actually get),
+           Romiia Agent is just another row here instead of a special
+           button, and Chat sits apart at the very bottom of the page as
+           its own distinct bar. Each row still carries real cached content
+           (pitch line, actual demand read, live URL, milestone count,
+           agent run count) instead of an icon you have to tap blind to
+           decode — reads straight from localStorage (peekDeepDive /
+           peekValidation / cachedLandingHTML / loadAgentRuns), free, no
+           loading state. */}
+        <div
+          className="bento-tile overflow-hidden rounded-[28px]"
+          style={{
+            background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+            border: "1px solid rgba(255,255,255,0.09)",
+            boxShadow: `0 30px 60px -24px ${BRAND.violet}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
+          }}
+        >
+          <InsightRow
+            icon={<Sparkles size={16} />}
+            title="Landing Page & Build Kit"
+            preview={landingPreview}
+            accent={BRAND.cyan}
+            onClick={() => setSheet("build")}
+          />
+          <InsightRow
+            icon={<ShieldCheck size={16} />}
+            title="Validate"
+            preview={validatePreview}
+            accent={BRAND.cyan}
+            onClick={() => setSheet("validate")}
+          />
+          <InsightRow
+            icon={<Flag size={16} />}
+            title="Build journey"
+            preview={journeyPreview}
+            accent={BRAND.green}
+            onClick={() => setSheet("journey")}
+            barPct={journeyPct}
+          />
+          <InsightRow
+            icon={<Layers size={16} />}
+            title="Strategy"
+            preview={pitchPreview}
+            accent={BRAND.violet}
+            onClick={() => setSheet("strategy")}
+          />
+          <InsightRow
+            icon={<FileText size={16} />}
+            title="Breakdown"
+            preview={breakdownPreview}
+            accent={BRAND.mauve}
+            onClick={() => setSheet("breakdown")}
+          />
+          <InsightRow
+            icon={<Zap size={16} />}
+            title="Romiia Agent"
+            preview={agentPreview}
+            accent={BRAND.blue}
+            onClick={() => setSheet("agent")}
+            isLast
+          />
+        </div>
+
+        {/* Chat, apart from everything else, at the very bottom of the
+           page — the one thing here that's genuinely a distinct action
+           (opening a conversation) rather than a piece of content to
+           preview, so it keeps its own bar instead of joining the list. */}
+        <button
+          onClick={() => setSheet("chat")}
+          className="bento-tile mt-6 flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
+          style={{
+            background: `linear-gradient(135deg, ${BRAND.lavender}2e, ${BRAND.violet}22)`,
+            border: `1px solid ${BRAND.lavender}40`,
+          }}
+        >
+          <MessageCircle size={17} />
+          Chat with this idea
+        </button>
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -502,26 +498,45 @@ function ScoreStat({ label, value, accent }: { label: string; value: number; acc
 /** A quieter secondary action beside the bold primary CTA — soft pastel
  *  tint, rounded-2xl, icon + label stacked, matching the sidebar's warm
  *  card language instead of a flat toolbar segment. */
-function SecondaryAction({
-  icon, label, accent, onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  accent: string;
-  onClick: () => void;
-}) {
+/** Committing to an idea is a state, not a one-off click — so instead of a
+ *  filled CTA button this is a labeled switch: icon + status text on the
+ *  left, a sliding pill toggle on the right. Still a real <button> for
+ *  accessibility/click target, just styled like a settings row rather than
+ *  a gradient call-to-action. */
+function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: () => void }) {
   return (
-    <motion.button
-      onClick={onClick}
-      whileTap={{ scale: 0.97 }}
-      className="bento-tile flex flex-col items-center justify-center gap-2 rounded-2xl py-3.5 transition-colors hover:brightness-110"
-      style={{ background: `${accent}14`, border: `1px solid ${accent}2a` }}
+    <button
+      onClick={onToggle}
+      className="flex shrink-0 items-center justify-between gap-4 rounded-2xl px-4 py-3 transition-colors sm:min-w-[240px]"
+      style={{
+        background: committed ? `${BRAND.green}14` : "rgba(255,255,255,0.035)",
+        border: `1px solid ${committed ? `${BRAND.green}35` : "rgba(255,255,255,0.09)"}`,
+      }}
     >
-      <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: `${accent}22`, color: accent }}>
-        {icon}
+      <span className="flex items-center gap-2.5 text-left">
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ background: committed ? `${BRAND.green}22` : "rgba(255,255,255,0.06)", color: committed ? BRAND.green : "rgba(255,255,255,0.6)" }}
+        >
+          {committed ? <Check size={15} /> : <Flag size={14} />}
+        </span>
+        <span>
+          <span className="block text-[13.5px] font-semibold text-white">{committed ? "Building this one" : "Build this one"}</span>
+          <span className="block text-[11px] text-white/45">{committed ? "Tap to unmark" : "Start your build journey"}</span>
+        </span>
       </span>
-      <span className="text-[12px] font-semibold text-white/85">{label}</span>
-    </motion.button>
+      <span
+        className="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+        style={{ background: committed ? BRAND.green : "rgba(255,255,255,0.15)" }}
+      >
+        <motion.span
+          layout
+          transition={{ type: "spring", stiffness: 500, damping: 32 }}
+          className="absolute top-0.5 h-5 w-5 rounded-full bg-white"
+          style={{ left: committed ? 22 : 2 }}
+        />
+      </span>
+    </button>
   );
 }
 
