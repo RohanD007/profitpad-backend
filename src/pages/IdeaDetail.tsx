@@ -1665,7 +1665,10 @@ function ChatSheet({
   return (
     <Sheet open={open} onClose={onClose} title={`Chat About: ${idea.title}`} wide>
       <div className="flex flex-col gap-3">
-        <div className="flex min-h-[280px] flex-col gap-3 rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
+        {/* Capped + internally scrollable so the Send button and input stay
+            reachable right below it, instead of getting pushed further down
+            the sheet's own scroll as the conversation grows. */}
+        <div className="flex max-h-[45vh] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
           {messages.length === 0 && <p className="text-sm text-white/45">Ask anything, or tell it what to change — the idea's fields, Strategy, Breakdown, Validate, or the generated website.</p>}
           {messages.map((m, i) => (
             <div

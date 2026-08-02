@@ -119,7 +119,7 @@ export default function Generate() {
 
   return (
     <AppShell activeTab="generate">
-      <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-16 pt-8 text-center">
+      <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col items-center gap-1 pb-40 pt-8 text-center">
         <div className="gen-reveal flex flex-col items-center gap-3">
           <div className="flex items-center gap-2.5">
             <img src="/assets/romiia-logo.png" alt="" className="h-9 w-9 rounded-[11px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 6px 18px rgba(126,112,180,0.4)" }} />
@@ -221,19 +221,29 @@ export default function Generate() {
           </div>
         </div>
 
-        {error && <p className="pt-3 text-sm text-destructive">{error}</p>}
-
-        <button
-          ref={generateBounce.ref}
-          onClick={() => { generateBounce.onTap(); onGenerate(); }}
-          disabled={stage !== "idle" || !prompt.trim()}
-          className="gen-reveal mt-6 flex h-[60px] w-full items-center justify-center gap-3 rounded-full text-[20px] font-semibold text-white shadow-lg disabled:opacity-50"
-          style={{ background: GRADIENTS.primaryButton, boxShadow: `0 10px 26px ${BRAND.violet}55` }}
-        >
-          <Zap size={19} />
-          {buttonLabel}
-        </button>
       </main>
+
+      {/* Fixed action dock — the primary Generate button stays reachable at
+          all times, above the tab bar + AI disclaimer, so it's never hidden
+          behind a scroll no matter how much spark/copy content is above it. */}
+      <div className="fixed inset-x-0 bottom-[104px] z-20 flex justify-center px-4">
+        <div
+          className="w-full max-w-lg rounded-[28px] p-2.5"
+          style={{ background: "rgba(10,8,16,0.6)", backdropFilter: "blur(18px)", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 16px 40px rgba(0,0,0,0.35)" }}
+        >
+          {error && <p className="px-2 pb-2 text-center text-[13px] font-medium text-destructive">{error}</p>}
+          <button
+            ref={generateBounce.ref}
+            onClick={() => { generateBounce.onTap(); onGenerate(); }}
+            disabled={stage !== "idle" || !prompt.trim()}
+            className="flex h-[58px] w-full items-center justify-center gap-3 rounded-full text-[19px] font-semibold text-white shadow-lg disabled:opacity-50"
+            style={{ background: GRADIENTS.primaryButton, boxShadow: `0 10px 26px ${BRAND.violet}55` }}
+          >
+            <Zap size={19} />
+            {buttonLabel}
+          </button>
+        </div>
+      </div>
     </AppShell>
   );
 }

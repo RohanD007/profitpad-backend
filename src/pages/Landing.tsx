@@ -345,9 +345,10 @@ export default function Landing() {
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="container grid gap-14 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-10">
-          <div className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
+        {/* Hero — sized to the viewport below the sticky header so the CTA
+            is always visible on load, no scroll required to find it. */}
+        <section className="container flex min-h-[calc(100svh-65px)] flex-col justify-center gap-8 py-8 lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-10">
+          <div className="flex flex-col items-center gap-4 text-center sm:gap-5 lg:items-start lg:text-left">
             <span
               className="rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-white/60"
               style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", fontFamily: STUDIO.fontMono }}
@@ -355,7 +356,7 @@ export default function Landing() {
               AI COFOUNDER · IDEA TO PROOF
             </span>
             <h1
-              className="max-w-xl text-[40px] font-semibold leading-[1.08] tracking-tight text-white sm:text-[56px]"
+              className="max-w-xl text-[32px] font-semibold leading-[1.1] tracking-tight text-white sm:text-[44px] lg:text-[54px]"
               style={{ fontFamily: STUDIO.fontDisplay }}
             >
               <span ref={heroLineRef} className="inline-block">Most ideas die from guessing.</span>
@@ -364,25 +365,25 @@ export default function Landing() {
                 <GradientText>Prove yours first.</GradientText>
               </span>
             </h1>
-            <p className="max-w-md text-[17px] leading-relaxed text-white/60">
+            <p className="max-w-md text-[14.5px] leading-relaxed text-white/60 sm:text-[16px]">
               Romiia scores your idea on demand, profit and feasibility, helps you validate it with real
               people, and walks you through building it — with proof at every step, not checkboxes.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+            <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3 lg:justify-start">
               <Link to="/signup" className="w-full sm:w-auto">
-                <PrimaryButton className="!w-auto px-8">
+                <PrimaryButton className="!h-12 !w-auto px-8">
                   Start building — it's free
                 </PrimaryButton>
               </Link>
               <Link to="/signin" className="w-full sm:w-auto">
-                <SecondaryButton className="!w-auto px-8">
+                <SecondaryButton className="!h-12 !w-auto px-8">
                   I already have an account
                 </SecondaryButton>
               </Link>
             </div>
           </div>
 
-          <div className="flex justify-center lg:justify-end">
+          <div className="hidden justify-center lg:flex lg:justify-end">
             <HeroScoreDemo />
           </div>
         </section>
