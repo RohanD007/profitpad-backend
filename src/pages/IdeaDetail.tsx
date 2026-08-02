@@ -225,168 +225,162 @@ export default function IdeaDetail() {
     <AppShell activeTab={null}>
       <main
         ref={mainRef}
-        className="relative z-10 mx-auto flex min-h-[calc(100svh-150px)] w-full max-w-[1040px] flex-col justify-center gap-2.5 px-5 py-2.5 sm:px-8 sm:gap-2.5 lg:px-10"
+        className="relative z-10 mx-auto w-full max-w-[1180px] px-5 py-6 sm:px-8 sm:py-9 lg:px-12"
       >
-        <div className="flex items-center justify-between">
+        <div className="mb-7 flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
-            style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
           >
             <ChevronLeft size={16} />
           </button>
           <motion.button
             onClick={onToggleFavorite}
             whileTap={{ scale: 0.9 }}
-            className="flex h-8 w-8 items-center justify-center rounded-full"
-            style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.10)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-full"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
           >
             <Heart size={16} fill={idea.isFavorite ? BRAND.mauve : "none"} color={idea.isFavorite ? BRAND.mauve : "rgba(255,255,255,0.6)"} />
           </motion.button>
         </div>
 
-        {/* Hero — an editorial mast instead of a padded stat card: a mono
-           eyebrow (idea's own tag, so it's real data not decoration),
-           Space Grotesk display title, and one composite readiness ring as
-           the single focal number, with the three underlying scores as a
-           quiet mono ticker beside it rather than three identical rings.
-           Multi-stop mesh wash + inset top highlight give it real depth
-           instead of a flat translucent panel. */}
-        <div
-          className="relative flex flex-col gap-4 overflow-hidden rounded-[26px] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-4"
-          style={{
-            background: "linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))",
-            boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.09), 0 30px 60px -18px rgba(0,0,0,0.55)",
-            border: "1px solid rgba(255,255,255,0.10)",
-          }}
-        >
-          <div
-            className="pointer-events-none absolute -left-20 -top-28 h-64 w-64 rounded-full opacity-[0.22]"
-            style={{ background: BRAND.violet, filter: "blur(100px)" }}
-          />
-          <div
-            className="pointer-events-none absolute -bottom-24 -right-10 h-56 w-56 rounded-full opacity-[0.16]"
-            style={{ background: BRAND.cyan, filter: "blur(90px)" }}
-          />
-
-          <div className="relative min-w-0 flex-1">
-            {idea.tags?.[0] && (
-              <span
-                className="mb-2 inline-block text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40"
-                style={{ fontFamily: STUDIO.fontMono }}
-              >
-                {idea.tags[0]}
-              </span>
-            )}
-            <h1
-              ref={titleRef}
-              className="truncate text-[28px] font-semibold leading-[1.1] text-white sm:text-[34px]"
-              style={{ fontFamily: STUDIO.fontDisplay, letterSpacing: "-0.01em" }}
+        {/* Page title sits bare on the page background, like a Notion doc
+           title or an App Store product name — not boxed in its own card.
+           A soft pill eyebrow (the idea's own tag) instead of a mono
+           label, a big warm display title, and a real paragraph of
+           tagline instead of a truncated line. */}
+        <div className="mb-9 max-w-2xl">
+          {idea.tags?.[0] && (
+            <span
+              className="mb-3 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold"
+              style={{ background: `${BRAND.lavender}1c`, color: BRAND.lavender }}
             >
-              {brandTitle}
-            </h1>
-            <p ref={taglineRef} className="mt-2 line-clamp-1 text-[13.5px] leading-relaxed text-white/55">
-              {tagline}
-            </p>
+              {idea.tags[0]}
+            </span>
+          )}
+          <h1
+            ref={titleRef}
+            className="text-[36px] font-semibold leading-[1.08] text-white sm:text-[46px]"
+            style={{ fontFamily: STUDIO.fontDisplay, letterSpacing: "-0.015em" }}
+          >
+            {brandTitle}
+          </h1>
+          <p ref={taglineRef} className="mt-3 text-[15px] leading-relaxed text-white/55">
+            {tagline}
+          </p>
+        </div>
+
+        {/* Desktop-native two-column layout instead of one narrow centered
+           column stretched across a wide screen: a main content column for
+           the insight list, and a real sidebar for readiness + actions —
+           the way an actual product/document page (Notion, Apple's App
+           Store product pages) is laid out, not a mobile screen scaled up.
+           Stacks to one column on small screens. */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px] lg:items-start lg:gap-8">
+          {/* Main column — everything worth reading, grouped into one soft
+             warm card with dividers between rows instead of five separate
+             floating boxes. Each row still carries real cached content
+             (pitch line, actual demand read, live URL, milestone count)
+             instead of an icon you have to tap blind to decode — reads
+             straight from localStorage (peekDeepDive / peekValidation /
+             cachedLandingHTML), free, no loading state. */}
+          <div
+            className="bento-tile overflow-hidden rounded-[28px]"
+            style={{
+              background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+              border: "1px solid rgba(255,255,255,0.09)",
+              boxShadow: `0 30px 60px -24px ${BRAND.violet}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
+            }}
+          >
+            <InsightRow
+              icon={<ShieldCheck size={16} />}
+              title="Validate"
+              preview={validatePreview}
+              accent={BRAND.cyan}
+              onClick={() => setSheet("validate")}
+            />
+            <InsightRow
+              icon={<Flag size={16} />}
+              title="Build journey"
+              preview={journeyPreview}
+              accent={BRAND.green}
+              onClick={() => setSheet("journey")}
+              barPct={journeyPct}
+            />
+            <InsightRow
+              icon={<Sparkles size={16} />}
+              title="Landing Page & Build Kit"
+              preview={landingPreview}
+              accent={BRAND.cyan}
+              onClick={() => setSheet("build")}
+            />
+            <InsightRow
+              icon={<Layers size={16} />}
+              title="Strategy"
+              preview={pitchPreview}
+              accent={BRAND.violet}
+              onClick={() => setSheet("strategy")}
+            />
+            <InsightRow
+              icon={<FileText size={16} />}
+              title="Breakdown"
+              preview={breakdownPreview}
+              accent={BRAND.mauve}
+              onClick={() => setSheet("breakdown")}
+              isLast
+            />
           </div>
 
-          <div className="relative flex shrink-0 items-center gap-5">
-            <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={68} />
-            <div className="flex flex-col gap-1.5" style={{ fontFamily: STUDIO.fontMono }}>
-              <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
-              <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
-              <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
+          {/* Sidebar — readiness snapshot up top, then one bold primary CTA
+             (the one action that matters most) with Chat/Agent as quieter
+             secondary options beside it, instead of three equal-weight
+             buttons competing for attention. */}
+          <aside className="flex flex-col gap-5">
+            <div
+              className="bento-tile flex flex-col items-center gap-4 rounded-[28px] p-6 text-center"
+              style={{
+                background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+                border: "1px solid rgba(255,255,255,0.09)",
+                boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
+              }}
+            >
+              <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={104} />
+              <div className="flex w-full flex-col gap-2">
+                <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
+                <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
+                <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
+              </div>
               <button
                 onClick={() => setSheet("explain")}
-                className="mt-0.5 hidden items-center gap-1 text-[10px] font-semibold uppercase tracking-wider transition-colors hover:text-white sm:flex"
+                className="flex items-center gap-1.5 text-[12px] font-semibold transition-colors hover:text-white"
                 style={{ color: `${BRAND.lavender}CC` }}
               >
-                <Sparkle size={10} />
-                Why?
+                <Sparkle size={11} />
+                Why these scores?
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* One grouped toolbar instead of three separate boxes — a single
-           elevated surface split by hairlines, the way a premium product
-           groups related actions (Stripe/Linear toolbar), not a grid of
-           colorful buttons. */}
-        <div
-          className="flex overflow-hidden rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.028)", border: "1px solid rgba(255,255,255,0.08)" }}
-        >
-          <ActionPill
-            icon={committed ? <Check size={15} /> : <Flag size={14} />}
-            label={committed ? "Building" : "Build this one"}
-            accent={BRAND.orange}
-            active={committed}
-            onClick={toggleCommit}
-          />
-          <div className="w-px shrink-0 self-stretch my-2.5" style={{ background: "rgba(255,255,255,0.08)" }} />
-          <ActionPill icon={<MessageCircle size={14} />} label="Chat" accent={BRAND.lavender} onClick={() => setSheet("chat")} />
-          <div className="w-px shrink-0 self-stretch my-2.5" style={{ background: "rgba(255,255,255,0.08)" }} />
-          <ActionPill icon={<Zap size={14} />} label="Romiia Agent" accent={BRAND.blue} onClick={() => setSheet("agent")} />
-        </div>
+            <button
+              onClick={toggleCommit}
+              className="bento-tile flex items-center justify-center gap-2.5 rounded-2xl py-4 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
+              style={{
+                background: committed
+                  ? `linear-gradient(135deg, ${BRAND.green}, ${BRAND.teal})`
+                  : `linear-gradient(135deg, ${BRAND.orange}, ${BRAND.amber})`,
+                boxShadow: `0 16px 32px -12px ${committed ? BRAND.green : BRAND.orange}55`,
+              }}
+            >
+              {committed ? <Check size={17} /> : <Flag size={16} />}
+              {committed ? "Building this one" : "Build this one"}
+            </button>
 
-        {/* Everything else lives in one grouped surface with hairline
-           dividers between rows instead of five separate floating cards —
-           the same "grouped list" language as the toolbar above. Each row
-           still carries real cached content (pitch line, actual demand
-           read, live URL, milestone count) instead of an icon you have to
-           tap blind to decode. Reads straight from localStorage
-           (peekDeepDive / peekValidation / cachedLandingHTML) — free, no
-           loading state. */}
-        <div
-          className="overflow-hidden rounded-2xl"
-          style={{ background: "rgba(255,255,255,0.028)", border: "1px solid rgba(255,255,255,0.08)" }}
-        >
-          <InsightRow
-            icon={<ShieldCheck size={15} />}
-            title="Validate"
-            preview={validatePreview}
-            accent={BRAND.cyan}
-            onClick={() => setSheet("validate")}
-          />
-          <InsightRow
-            icon={<Flag size={15} />}
-            title="Build journey"
-            preview={journeyPreview}
-            accent={BRAND.green}
-            onClick={() => setSheet("journey")}
-            barPct={journeyPct}
-          />
-          <InsightRow
-            icon={<Sparkles size={15} />}
-            title="Landing Page & Build Kit"
-            preview={landingPreview}
-            accent={BRAND.cyan}
-            onClick={() => setSheet("build")}
-          />
-          <InsightRow
-            icon={<Layers size={15} />}
-            title="Strategy"
-            preview={pitchPreview}
-            accent={BRAND.violet}
-            onClick={() => setSheet("strategy")}
-          />
-          <InsightRow
-            icon={<FileText size={15} />}
-            title="Breakdown"
-            preview={breakdownPreview}
-            accent={BRAND.mauve}
-            onClick={() => setSheet("breakdown")}
-            isLast
-          />
+            <div className="grid grid-cols-2 gap-3">
+              <SecondaryAction icon={<MessageCircle size={16} />} label="Chat" accent={BRAND.lavender} onClick={() => setSheet("chat")} />
+              <SecondaryAction icon={<Zap size={16} />} label="Romiia Agent" accent={BRAND.blue} onClick={() => setSheet("agent")} />
+            </div>
+          </aside>
         </div>
-
-        <button
-          onClick={() => setSheet("explain")}
-          className="flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-white/50 transition-colors hover:text-white sm:hidden"
-        >
-          <Sparkle size={11} />
-          Why these scores?
-        </button>
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -441,7 +435,7 @@ function displayTagline(idea: IdeaContent): string {
 function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: string; value: number; accent: string; delay?: number; size?: number }) {
   const numRef = useRef<HTMLSpanElement>(null);
   const circleRef = useRef<SVGCircleElement>(null);
-  const strokeWidth = size >= 80 ? 7 : 5;
+  const strokeWidth = size >= 100 ? 9 : size >= 80 ? 7 : 5;
   const r = (size - strokeWidth * 1.4) / 2;
   const c = 2 * Math.PI * r;
 
@@ -480,7 +474,7 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
           <circle ref={circleRef} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={accent} strokeWidth={strokeWidth} strokeLinecap="round" />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
-          <span ref={numRef} className={cn("font-semibold text-white", size >= 80 ? "text-[22px]" : "text-[16px]")}>0</span>
+          <span ref={numRef} className={cn("font-semibold text-white", size >= 100 ? "text-[32px]" : size >= 80 ? "text-[22px]" : "text-[16px]")}>0</span>
         </div>
       </div>
       <span className="font-semibold tracking-[0.12em] text-white/45" style={{ fontFamily: STUDIO.fontMono, fontSize: size >= 80 ? 9.5 : 8 }}>
@@ -490,51 +484,43 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
   );
 }
 
-/** A single mono stat line (label + number, small accent dot) — the quiet
- *  supporting data beside the hero ScoreArc ring. Reads like a ticker
- *  instead of three duplicate rings competing for attention. */
+/** A soft rounded stat chip (label left, number right) inside the sidebar's
+ *  readiness card — a pastel-tinted row instead of a mono ticker line, to
+ *  read warmer and more like an Apple/Notion property list. */
 function ScoreStat({ label, value, accent }: { label: string; value: number; accent: string }) {
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap">
-      <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: accent }} />
-      <span className="w-14 shrink-0 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white/40">{label}</span>
-      <span className="text-[12px] font-semibold text-white/85">{value}</span>
+    <div className="flex items-center justify-between rounded-xl px-3.5 py-2.5" style={{ background: `${accent}14` }}>
+      <span className="flex items-center gap-2 text-[12.5px] font-medium text-white/70">
+        <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: accent }} />
+        {label}
+      </span>
+      <span className="text-[13.5px] font-bold text-white">{value}</span>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// ActionPill — one third of the grouped toolbar surface (no border/bg of its
-// own; the parent supplies the shared card + hairline dividers, the way a
-// premium toolbar groups related actions instead of scattering separate
-// buttons).
-// ---------------------------------------------------------------------------
-function ActionPill({
-  icon, label, accent, onClick, active,
+/** A quieter secondary action beside the bold primary CTA — soft pastel
+ *  tint, rounded-2xl, icon + label stacked, matching the sidebar's warm
+ *  card language instead of a flat toolbar segment. */
+function SecondaryAction({
+  icon, label, accent, onClick,
 }: {
   icon: React.ReactNode;
   label: string;
   accent: string;
   onClick: () => void;
-  active?: boolean;
 }) {
   return (
     <motion.button
       onClick={onClick}
       whileTap={{ scale: 0.97 }}
-      className="group flex flex-1 flex-col items-center justify-center gap-1.5 px-2 py-3 transition-colors hover:bg-white/[0.03]"
+      className="bento-tile flex flex-col items-center justify-center gap-2 rounded-2xl py-3.5 transition-colors hover:brightness-110"
+      style={{ background: `${accent}14`, border: `1px solid ${accent}2a` }}
     >
-      <span
-        className="flex h-8 w-8 items-center justify-center rounded-full transition-colors"
-        style={{
-          background: active ? `linear-gradient(135deg, ${accent}, ${accent}99)` : `${accent}17`,
-          color: active ? "#fff" : accent,
-          boxShadow: active ? `0 4px 14px ${accent}55` : "none",
-        }}
-      >
+      <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: `${accent}22`, color: accent }}>
         {icon}
       </span>
-      <span className="line-clamp-1 px-1 text-[11px] font-semibold leading-tight text-white/85 group-hover:text-white">{label}</span>
+      <span className="text-[12px] font-semibold text-white/85">{label}</span>
     </motion.button>
   );
 }
@@ -546,6 +532,8 @@ function ActionPill({
 // instead of a mystery icon you have to open to decode. An optional thin
 // progress bar (barPct) covers Build journey. `isLast` drops the hairline
 // divider so the group's own rounded corner isn't cut by a stray border.
+// Generous padding + a soft squircle icon badge, matching the sidebar's
+// warm Apple/Notion-style card language instead of a dense settings row.
 // ---------------------------------------------------------------------------
 function InsightRow({
   icon, title, preview, accent, onClick, barPct, isLast,
@@ -563,27 +551,27 @@ function InsightRow({
       onClick={onClick}
       whileTap={{ scale: 0.99 }}
       className={cn(
-        "group flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-white/[0.03] sm:px-4",
+        "group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.035] sm:px-6",
         !isLast && "border-b",
       )}
       style={{ borderColor: "rgba(255,255,255,0.06)" }}
     >
       <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-        style={{ background: `${accent}17`, color: accent }}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+        style={{ background: `${accent}18`, color: accent }}
       >
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="text-[13px] font-semibold text-white">{title}</span>
-        <span className="mt-0.5 line-clamp-1 text-[11.5px] font-medium text-white/50">{preview}</span>
+        <span className="text-[14.5px] font-semibold text-white">{title}</span>
+        <span className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-white/50">{preview}</span>
         {typeof barPct === "number" && (
-          <span className="mt-1.5 block h-[3px] w-full max-w-[240px] overflow-hidden rounded-full bg-white/8">
+          <span className="mt-2 block h-[4px] w-full max-w-[260px] overflow-hidden rounded-full bg-white/8">
             <span className="block h-full rounded-full" style={{ width: `${barPct}%`, background: accent }} />
           </span>
         )}
       </span>
-      <ChevronRight size={13} className="shrink-0 text-white/20 transition-transform group-hover:translate-x-0.5 group-hover:text-white/40" />
+      <ChevronRight size={14} className="shrink-0 text-white/20 transition-transform group-hover:translate-x-0.5 group-hover:text-white/40" />
     </motion.button>
   );
 }
