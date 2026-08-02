@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import {
@@ -68,7 +68,7 @@ export default function IdeaDetail() {
   const [journeyDone, setJourneyDone] = useState(0);
   const [favBusy, setFavBusy] = useState(false);
   // Which orbit-dial node is currently focused (browsed via the wheel, not
-  // yet opened) — see OrbitDial below.
+  // yet opened) — see SwipeDeck below.
   const [activeIdx, setActiveIdx] = useState(0);
   // Bumped after any chat-driven edit to Strategy/Breakdown/Validate — those
   // sheets/cards cache their own generation in a local `dd`/`result` state
@@ -228,9 +228,9 @@ export default function IdeaDetail() {
     ? `${agentRunCount} run${agentRunCount === 1 ? "" : "s"} so far — deploys, emails & drafts posts for you`
     : "Deploys, emails signups & drafts your next post — automatically";
 
-  // The seven things you can do with an idea, browsed via the orbit dial
-  // instead of a stacked list of rows — Landing Page leads since it's the
-  // thing you actually get, Chat trails since it's the open-ended one.
+  // The seven things you can do with an idea, browsed as a stack of cards
+  // you swipe through instead of a list of rows — Landing Page leads since
+  // it's the thing you actually get, Chat trails since it's the open-ended one.
   const NODES: { sheet: SheetId; icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[] = [
     { sheet: "build", icon: <Sparkles size={19} />, title: "Landing Page & Build Kit", preview: landingPreview, accent: BRAND.cyan },
     { sheet: "validate", icon: <ShieldCheck size={19} />, title: "Validate", preview: validatePreview, accent: BRAND.cyan },
@@ -316,13 +316,13 @@ export default function IdeaDetail() {
           </div>
         </div>
 
-        {/* Orbit dial — instead of a stacked list of button-rows, the seven
-           things you can do live as nodes on a wheel around a center hub.
-           Tap a node to browse it (the hub and reader panel below update to
-           its icon/color/content); tap the reader panel to actually open
-           it. Radically more compact than six-plus stacked rows, so the
-           page fits in view without scrolling. */}
-        <OrbitDial nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
+        {/* Swipe deck — instead of a stacked list of button-rows, the seven
+           things you can do live as a physical deck of cards, peeking two
+           deep. Drag left/right (or use the dots) to riffle through the
+           stack, tap the top card to open it. A deck you flip through, not
+           a list you scroll — and shorter than six-plus stacked rows, so
+           the page fits in view without scrolling. */}
+        <SwipeDeck nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -496,13 +496,13 @@ function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: ()
 // Generous padding + a soft squircle icon badge, matching the sidebar's
 // warm Apple/Notion-style card language instead of a dense settings row.
 // ---------------------------------------------------------------------------
-/** OrbitDial — the "way too cool" replacement for a list of button-rows.
- *  Seven destinations sit as nodes on a wheel around a center hub instead
- *  of stacking as rows: tap a node to browse it (hub + reader panel below
- *  update to that node's icon/color/content, connecting spoke lights up),
- *  tap the reader panel to actually open the sheet. A dial you turn, not a
- *  list you scroll — and dramatically shorter than six-plus stacked rows. */
-function OrbitDial({
+/** SwipeDeck — the "way too cool" replacement for a list of button-rows.
+ *  Seven destinations sit as a physical deck of cards, peeking two deep
+ *  behind the top one. Drag the top card left/right (or tap a dot) to
+ *  riffle to the next one — it flies out and the next card in the stack
+ *  scales up to take its place. Tap the top card itself to open it. A deck
+ *  you flip through, not a list you scroll — shorter than stacked rows. */
+function SwipeDeck({
   nodes, activeIdx, onSelect, onOpen,
 }: {
   nodes: { icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[];
@@ -510,100 +510,112 @@ function OrbitDial({
   onSelect: (i: number) => void;
   onOpen: (i: number) => void;
 }) {
-  const size = 200;
-  const radius = 76;
-  const hub = 56;
-  const nodeSize = 36;
+  const [dir, setDir] = useState(1);
+  const count = nodes.length;
   const active = nodes[activeIdx];
-  const angleFor = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / nodes.length;
+  // Guards tap-to-open against being fired by a fast/flicked drag — Framer's
+  // own tap-vs-pan disambiguation can be timing-sensitive, so track real
+  // movement ourselves and swallow the next tap if the pointer actually
+  // travelled instead of just being pressed.
+  const draggedRef = useRef(false);
+
+  const go = (delta: number) => {
+    setDir(delta);
+    onSelect(((activeIdx + delta) % count + count) % count);
+  };
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="pointer-events-none absolute inset-0">
-          {nodes.map((n, i) => {
-            const angle = angleFor(i);
-            const x = size / 2 + radius * Math.cos(angle);
-            const y = size / 2 + radius * Math.sin(angle);
-            const isActive = i === activeIdx;
-            return (
-              <line
-                key={i}
-                x1={size / 2}
-                y1={size / 2}
-                x2={x}
-                y2={y}
-                stroke={isActive ? n.accent : "rgba(255,255,255,0.08)"}
-                strokeWidth={isActive ? 1.5 : 1}
-              />
-            );
-          })}
-        </svg>
-
-        <div
-          className="absolute flex items-center justify-center rounded-full transition-colors duration-300"
-          style={{
-            width: hub,
-            height: hub,
-            left: size / 2 - hub / 2,
-            top: size / 2 - hub / 2,
-            background: `linear-gradient(135deg, ${active.accent}38, ${active.accent}10)`,
-            border: `1px solid ${active.accent}55`,
-            boxShadow: `0 0 34px ${active.accent}40`,
-            color: active.accent,
-          }}
-        >
-          {active.icon}
-        </div>
-
-        {nodes.map((n, i) => {
-          const angle = angleFor(i);
-          const x = size / 2 + radius * Math.cos(angle);
-          const y = size / 2 + radius * Math.sin(angle);
-          const isActive = i === activeIdx;
+    <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-3">
+      <div className="relative h-[168px] w-full">
+        {/* Two cards peeking behind the top one — purely decorative, just
+           enough offset/scale/fade to read as "there's more in the stack". */}
+        {[2, 1].map((offset) => {
+          const n = nodes[(activeIdx + offset) % count];
           return (
-            <motion.button
-              key={i}
-              onClick={() => onSelect(i)}
-              whileTap={{ scale: 0.9 }}
-              className="absolute flex items-center justify-center rounded-full transition-colors"
+            <div
+              key={offset}
+              className="pointer-events-none absolute inset-0 rounded-[26px]"
               style={{
-                width: nodeSize,
-                height: nodeSize,
-                left: x - nodeSize / 2,
-                top: y - nodeSize / 2,
-                background: isActive ? `linear-gradient(135deg, ${n.accent}55, ${n.accent}25)` : "rgba(255,255,255,0.05)",
-                border: `1px solid ${isActive ? `${n.accent}70` : "rgba(255,255,255,0.10)"}`,
-                color: isActive ? "#fff" : "rgba(255,255,255,0.55)",
-                boxShadow: isActive ? `0 6px 16px ${n.accent}45` : "none",
+                transform: `scale(${1 - offset * 0.045}) translateY(${offset * 9}px)`,
+                background: `linear-gradient(165deg, ${n.accent}12, rgba(255,255,255,0.02))`,
+                border: `1px solid rgba(255,255,255,${0.1 - offset * 0.02})`,
+                opacity: 1 - offset * 0.32,
+                zIndex: 10 - offset,
               }}
-            >
-              {n.icon}
-            </motion.button>
+            />
           );
         })}
+
+        <AnimatePresence initial={false} custom={dir} mode="popLayout">
+          <motion.div
+            key={activeIdx}
+            custom={dir}
+            variants={{
+              enter: (d: number) => ({ x: d > 0 ? 70 : -70, opacity: 0, rotate: d > 0 ? 7 : -7, scale: 0.95 }),
+              center: { x: 0, opacity: 1, rotate: 0, scale: 1 },
+              exit: (d: number) => ({ x: d > 0 ? -70 : 70, opacity: 0, rotate: d > 0 ? -7 : 7, scale: 0.95 }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: "spring", stiffness: 380, damping: 34 }}
+            drag="x"
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.7}
+            onDragStart={() => { draggedRef.current = false; }}
+            onDrag={(_, info) => {
+              if (Math.abs(info.offset.x) > 8) draggedRef.current = true;
+            }}
+            onDragEnd={(_, info) => {
+              if (info.offset.x < -60) go(1);
+              else if (info.offset.x > 60) go(-1);
+            }}
+            onTap={() => { if (!draggedRef.current) onOpen(activeIdx); }}
+            whileTap={{ scale: 0.98 }}
+            className="absolute inset-0 z-20 flex cursor-grab flex-col justify-between rounded-[26px] p-5 text-left active:cursor-grabbing"
+            style={{
+              background: `linear-gradient(165deg, ${active.accent}22, rgba(255,255,255,0.035))`,
+              border: `1px solid ${active.accent}40`,
+              boxShadow: `0 24px 48px -20px ${active.accent}35, inset 0 1px 0 0 rgba(255,255,255,0.08)`,
+            }}
+          >
+            <div className="flex items-start justify-between">
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-2xl"
+                style={{ background: `${active.accent}28`, color: active.accent }}
+              >
+                {active.icon}
+              </span>
+              <ChevronRight size={16} style={{ color: `${active.accent}CC` }} />
+            </div>
+            <div>
+              <h3 className="text-[16px] font-semibold text-white">{active.title}</h3>
+              <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-white/60">{active.preview}</p>
+              {typeof active.barPct === "number" && (
+                <span className="mt-2 block h-[3px] w-full max-w-[160px] overflow-hidden rounded-full bg-white/8">
+                  <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
+                </span>
+              )}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      <motion.button
-        key={activeIdx}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        onClick={() => onOpen(activeIdx)}
-        className="group flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-left"
-        style={{ background: `${active.accent}14`, border: `1px solid ${active.accent}30` }}
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-white">{active.title}</span>
-          <span className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-white/55">{active.preview}</span>
-          {typeof active.barPct === "number" && (
-            <span className="mt-1.5 block h-[3px] w-full max-w-[200px] overflow-hidden rounded-full bg-white/8">
-              <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
-            </span>
-          )}
-        </span>
-        <ChevronRight size={14} className="shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: active.accent }} />
-      </motion.button>
+      {/* Dots double as a direct jump and a readout of where you are in the deck. */}
+      <div className="flex items-center gap-1.5">
+        {nodes.map((n, i) => (
+          <button
+            key={i}
+            onClick={() => { setDir(i > activeIdx ? 1 : -1); onSelect(i); }}
+            aria-label={n.title}
+            className="h-[5px] rounded-full transition-all duration-300"
+            style={{
+              width: i === activeIdx ? 16 : 5,
+              background: i === activeIdx ? active.accent : "rgba(255,255,255,0.18)",
+            }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
