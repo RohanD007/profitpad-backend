@@ -87,8 +87,14 @@ function GenerationPreview() {
 
   return (
     <div
-      className="relative w-full max-w-[380px] rounded-[28px] p-5"
-      style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 60px rgba(0,0,0,0.45)" }}
+      className="relative w-full rounded-[28px] p-6"
+      style={{
+        maxWidth: "clamp(340px, 30vh, 460px)",
+        background: "rgba(255,255,255,0.05)",
+        backdropFilter: "blur(20px)",
+        border: "1px solid rgba(255,255,255,0.12)",
+        boxShadow: "0 30px 60px rgba(0,0,0,0.45)",
+      }}
     >
       <div className="mb-4 flex items-center justify-between">
         <span className="text-[10.5px] font-semibold tracking-[0.16em]" style={{ fontFamily: STUDIO.fontMono, color: "rgba(255,255,255,0.45)" }}>
@@ -220,13 +226,22 @@ export default function Generate() {
           <div className="absolute right-[18%] top-[62%] h-[300px] w-[300px] rounded-full opacity-[0.13]" style={{ background: BRAND.mauve, filter: "blur(100px)" }} />
         </div>
 
-        <div className="flex flex-col items-center gap-8 lg:items-start">
+        {/* Gap and headline are viewport-height-aware (clamp with vh), not
+            fixed breakpoint sizes — on a short window they sit at the floor,
+            on a tall one they scale up to genuinely fill the space instead
+            of leaving a fixed-size island surrounded by growing empty
+            margin. This is the real fix for "still looks empty on a tall
+            window": static sizes can't know how tall the window is, vh can. */}
+        <div className="flex flex-col items-center lg:items-start" style={{ gap: "clamp(22px, 4.5vh, 52px)" }}>
         <div className="gen-reveal flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
           <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
           <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-white/55">New venture</span>
         </div>
 
-        <h1 className="gen-reveal max-w-md text-[34px] font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg sm:text-[46px] lg:text-[52px]">
+        <h1
+          className="gen-reveal max-w-md font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg"
+          style={{ fontSize: "clamp(34px, 5.6vh, 72px)" }}
+        >
           What should we <GradientText gradient={GRADIENTS.titleAlt}>build</GradientText> today?
         </h1>
 
