@@ -27,6 +27,32 @@ export interface ValidationResult {
   };
 }
 
+// Was regenerated fresh on every single open with no persistence at all —
+// meant a chat-driven edit to, say, one risk phrase would just vanish the
+// next time Validate was reopened. Cached the same way deepDive/scoreExplain
+// already are, so an edit sticks, and re-opening the card is instant instead
+// of re-billing the model every time.
+function cacheKey(ideaId: string): string {
+  return `romiia_validate_v1_${ideaId}`;
+}
+
+function readCache(ideaId: string): ValidationResult | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(ideaId));
+    return raw ? (JSON.parse(raw) as ValidationResult) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(ideaId: string, vr: ValidationResult) {
+  try {
+    localStorage.setItem(cacheKey(ideaId), JSON.stringify(vr));
+  } catch {
+    // non-fatal
+  }
+}
+
 function parseJSON<T>(content: string): T {
   const start = content.indexOf("{");
   const end = content.lastIndexOf("}");
@@ -37,7 +63,7 @@ function parseJSON<T>(content: string): T {
 /** Web equivalent of AIService.scoreEvidence / validationExperiment /
  *  marketReality / capitalPlan — same "validate" ai-proxy kind/metering
  *  bucket as iOS's Validate card. */
-export async function validateIdea(idea: IdeaContent): Promise<ValidationResult> {
+async function generateValidation(idea: IdeaContent): Promise<ValidationResult> {
   const audience = idea.tags.slice(0, 4).join(", ") || "the target customer";
 
   const system = `You are a sharp, honest market analyst and demand-test designer for a solo founder's idea.
@@ -105,4 +131,41 @@ Return the validation JSON now.`;
       founderNote: parsed.cost?.founderNote || "",
     },
   };
+}
+
+/** Cache-or-generate, same "generated once" spirit as loadDeepDive/
+ *  loadScoreExplain — generated once per idea, then reused (and now
+ *  chat-editable, see applyValidatePatch) instead of silently regenerating
+ *  from scratch on every open. */
+export async function loadValidation(idea: IdeaContent, ideaId: string): Promise<ValidationResult> {
+  const cached = readCache(ideaId);
+  if (cached) return cached;
+  const vr = await generateValidation(idea);
+  writeCache(ideaId, vr);
+  return vr;
+}
+
+/** Read-only peek at the cached Validate result, if one exists — never
+ *  triggers a generation. Used by chat to include current Validate content
+ *  as context and to know whether there's anything yet to edit. */
+export function peekValidation(ideaId: string): ValidationResult | null {
+  return readCache(ideaId);
+}
+
+/** Applies a chat-approved patch to specific Validate fields and writes the
+ *  result back to the SAME cache loadValidation reads — so reopening the
+ *  Validate card shows the edited content. Only the fields present in
+ *  `patch` change; everything else (including untouched `cost` sub-fields)
+ *  is preserved exactly. Returns null if there's nothing cached yet (the
+ *  founder needs to open Validate once first). */
+export function applyValidatePatch(ideaId: string, patch: Partial<ValidationResult>): ValidationResult | null {
+  const current = readCache(ideaId);
+  if (!current) return null;
+  const next: ValidationResult = {
+    ...current,
+    ...patch,
+    cost: { ...current.cost, ...(patch.cost ?? {}) },
+  };
+  writeCache(ideaId, next);
+  return next;
 }

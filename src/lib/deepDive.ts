@@ -164,3 +164,26 @@ export async function loadDeepDive(idea: IdeaContent, ideaId: string, founderCon
   if (ok) writeCache(ideaId, dd);
   return dd;
 }
+
+/** Read-only peek at the cached DeepDive (powers both Strategy's pitch/moat
+ *  tabs and Breakdown's description/monetization tabs), if one exists —
+ *  never triggers a generation. Used by chat to include current Strategy/
+ *  Breakdown content as context and to know whether there's anything yet to
+ *  edit. */
+export function peekDeepDive(ideaId: string): DeepDive | null {
+  return readCache(ideaId);
+}
+
+/** Applies a chat-approved patch to specific DeepDive arrays and writes the
+ *  result back to the SAME cache loadDeepDive reads — so reopening Strategy
+ *  or Breakdown shows the edited content instead of the original
+ *  generation. Only the arrays present in `patch` change; every other array
+ *  is preserved exactly, in order. Returns null if there's nothing cached
+ *  yet (the founder needs to open Strategy or Breakdown once first). */
+export function applyDeepDivePatch(ideaId: string, patch: Partial<DeepDive>): DeepDive | null {
+  const current = readCache(ideaId);
+  if (!current) return null;
+  const next: DeepDive = { ...current, ...patch };
+  writeCache(ideaId, next);
+  return next;
+}

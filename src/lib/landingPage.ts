@@ -1,5 +1,6 @@
 import { callAIProxy } from "./aiProxy";
 import { supabase } from "./supabaseClient";
+import { decryptContent, encryptContent } from "./encryption";
 import type { IdeaContent } from "./ideaContent";
 
 // Generates a genuinely functional multi-view mini-app for each idea, not a
@@ -23,9 +24,15 @@ function cacheKey(ideaId: string): string {
   return `${CACHE_PREFIX}${ideaId}`;
 }
 
-/** Presentation artifact only — regenerable from the idea's content, so (like
- *  iOS's LandingPageStore disk cache) it deliberately lives OUTSIDE the
- *  encrypted `ideas.enc` blob rather than being added to that shared schema. */
+/** Presentation artifact — but NOT purely local anymore: it's also mirrored,
+ *  E2E-encrypted with the account's DEK (same scheme as `ideas.enc`), into
+ *  `ideas.landing_html` (see supabase_landing_html_setup.sql), so whichever
+ *  platform (web or iOS) generates or edits an idea's app FIRST becomes the
+ *  shared canonical version the other platform reads instead of generating
+ *  its own — one website per idea, not a different one per device. This
+ *  local cache stays as a fast synchronous fallback (instant re-open on the
+ *  SAME device, and something to show if offline), but landingPageHTML()
+ *  below always prefers the Supabase copy when one exists. */
 export function cachedLandingHTML(ideaId: string): string | null {
   return localStorage.getItem(cacheKey(ideaId));
 }
@@ -35,6 +42,39 @@ function setCached(ideaId: string, html: string) {
     localStorage.setItem(cacheKey(ideaId), html);
   } catch {
     // Storage full/unavailable — non-fatal, page just regenerates next time.
+  }
+}
+
+/** Fetches this idea's canonical generated HTML from Supabase and decrypts
+ *  it with the account's DEK. Never throws — any failure (offline, RLS
+ *  hiccup, nothing stored yet, wrong/legacy key) resolves to null so the
+ *  caller falls back to the local cache or a fresh generation instead of
+ *  breaking the whole load. */
+async function fetchStoredHTML(ideaId: string, dek: CryptoKey): Promise<string | null> {
+  try {
+    const { data, error } = await supabase
+      .from("ideas")
+      .select("landing_html")
+      .eq("id", ideaId)
+      .maybeSingle<{ landing_html: string | null }>();
+    if (error || !data?.landing_html) return null;
+    return await decryptContent(dek, data.landing_html);
+  } catch {
+    return null;
+  }
+}
+
+/** Encrypts `html` with the account's DEK and writes it as this idea's
+ *  canonical version. Best-effort/non-fatal — the local cache already has
+ *  the result, so a persist failure (offline, RLS hiccup) should never block
+ *  the founder from seeing what was just generated; it just won't be synced
+ *  to their other device/platform until the next successful write. */
+async function persistHTML(ideaId: string, dek: CryptoKey, html: string): Promise<void> {
+  try {
+    const enc = await encryptContent(dek, html);
+    await supabase.from("ideas").update({ landing_html: enc }).eq("id", ideaId);
+  } catch {
+    // non-fatal — see doc comment above
   }
 }
 
@@ -339,6 +379,72 @@ not generic placeholder copy, and genuinely usable start to finish per the flow 
   return html;
 }
 
+// Lovable/Replit-style targeted edit: given the CURRENT complete document,
+// change ONLY what was asked and leave everything else exactly as it was.
+// Deliberately a different, much stricter prompt than systemPrompt() above
+// (which is for a from-scratch generation) — the #1 failure mode here isn't
+// "not creative enough," it's "changed things nobody asked it to change."
+function editSystemPrompt(): string {
+  return `You are a senior engineer making a SURGICAL edit to an existing, fully-working, self-contained
+HTML app for a specific business idea. You are given the CURRENT complete HTML document and ONE precise
+instruction describing a single change the founder wants.
+
+HARD RULES — this is an edit, not a regeneration:
+- Apply ONLY the requested change. Every other line — markup, CSS, JS, copy, structure, ids, classes,
+  the design system, the routes, the flow — must remain EXACTLY as it was, character for character,
+  UNLESS a change to it is mechanically required by the request itself (e.g. removing a nav link also
+  removes the now-dead route/view it pointed to; renaming a section updates the one nav link to it).
+- Do NOT restyle, reorganize, "improve," rename, or rewrite anything the founder did not ask about, even
+  if you would have done it differently. Resist the urge to also fix unrelated things you notice.
+- If the request is to REMOVE something, remove it cleanly (including now-orphaned CSS rules, JS
+  handlers, and nav entries for it) without breaking anything else that remains.
+- If the request is to ADD or CHANGE something, match the EXISTING design system exactly (same color
+  tokens, type scale, spacing, border-radius/shadow language, motion style, hash-routing pattern, and
+  the single 'state' object + try/catch localStorage mirror) rather than introducing a new one.
+- The result must still be ONE complete, valid, self-contained HTML document: <!doctype html> through
+  </html>, everything inline (no external CSS/JS/fonts/CDNs), hash-based routing intact, real responsive
+  layout intact, and the core selection -> checkout -> confirmed/declined flow still fully completable
+  end to end — UNLESS the request specifically targets that flow.
+- If the instruction is ambiguous about exactly where/what to change, make the smallest, most literal,
+  most reasonable interpretation — ambiguity is never a license to touch more than necessary.
+- You have a limited output budget. Returning the COMPLETE document matters more than anything else —
+  if running low on room, that's still no excuse to truncate; the whole document must always come back.
+- Output ONLY the complete updated HTML document — no markdown fences, no diff notation, no commentary
+  before or after. Just <!doctype html> through </html>.`;
+}
+
+async function requestEditedHTML(existingHtml: string, idea: IdeaContent, instruction: string, strict: boolean): Promise<string> {
+  const user = `Idea: ${idea.title} — ${idea.tagline}
+
+Requested change: ${instruction}${
+    strict
+      ? "\n\nIMPORTANT: a previous attempt got cut off before finishing. Return the SAME document with the SAME single requested change applied — the priority now is coming back complete, not adding anything beyond what was asked."
+      : ""
+  }
+
+Current complete HTML document (this is the live app right now — edit THIS, don't start over):
+${existingHtml}
+
+Return the complete updated HTML document now — the requested change applied, everything else untouched.`;
+
+  const result = await callAIProxy({
+    provider: "anthropic",
+    model: "claude-sonnet-5",
+    kind: "build",
+    payload: {
+      max_tokens: 24000,
+      messages: [
+        { role: "system", content: editSystemPrompt() },
+        { role: "user", content: user },
+      ],
+    },
+  });
+
+  let html: string = result?.choices?.[0]?.message?.content ?? "";
+  html = html.replace(/^```(?:html)?\n?/i, "").replace(/```$/i, "").trim();
+  return html;
+}
+
 /** Generates a fresh functional multi-view mini-app for `idea` via the shared
  *  ai-proxy pipeline (same "build" kind/metering bucket the iOS Build It flow
  *  uses), and caches it client-side. Uses Claude (claude-sonnet-5) via the
@@ -353,8 +459,14 @@ not generic placeholder copy, and genuinely usable start to finish per the flow 
  *  Never dead-ends on the user: a cut-off response is retried once with a
  *  "keep it simpler" instruction, and if that still comes back incomplete,
  *  a best-effort repair closes out whatever markup exists rather than
- *  showing an error — some content is always better than none. */
-export async function generateLandingPage(idea: IdeaContent, ideaId: string): Promise<string> {
+ *  showing an error — some content is always better than none.
+ *
+ *  `dek` is optional so background/best-effort callers (e.g. the Romiia
+ *  Agent) that may not have it handy still work exactly as before — they
+ *  just won't push the result to the shared Supabase copy. Pass it whenever
+ *  it's available (every founder-initiated call has it) so the result
+ *  becomes the canonical version both platforms read. */
+export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek?: CryptoKey): Promise<string> {
   // Re-rolls on every regenerate (Date.now()), not just per-idea, so hitting
   // "Regenerate" actually gets you something different, not the same layout
   // with reworded copy.
@@ -375,16 +487,57 @@ export async function generateLandingPage(idea: IdeaContent, ideaId: string): Pr
   }
 
   setCached(ideaId, html);
+  if (dek) await persistHTML(ideaId, dek, html);
   return html;
 }
 
-/** Returns the cached page if present, else generates and caches a fresh one. */
-export async function landingPageHTML(idea: IdeaContent, ideaId: string, force = false): Promise<string> {
+/** Returns this idea's app, preferring (in order): the shared Supabase copy
+ *  (so a version generated/edited on the OTHER platform shows up here
+ *  instead of silently generating a second, different one), then the local
+ *  cache (fast, works offline), then a fresh generation. `force` skips
+ *  straight to generating a genuinely new version (Regenerate). */
+export async function landingPageHTML(idea: IdeaContent, ideaId: string, dek: CryptoKey, force = false): Promise<string> {
   if (!force) {
+    const stored = await fetchStoredHTML(ideaId, dek);
+    if (stored) {
+      setCached(ideaId, stored);
+      return stored;
+    }
     const cached = cachedLandingHTML(ideaId);
     if (cached) return cached;
   }
-  return generateLandingPage(idea, ideaId);
+  return generateLandingPage(idea, ideaId, dek);
+}
+
+/** Applies ONE targeted, "Lovable-style" edit to an already-generated app —
+ *  everything the founder didn't ask about stays byte-for-byte the same,
+ *  unlike Regenerate (which throws the whole thing away for a fresh take).
+ *  Reuses the same completeness/retry/repair safety net as a fresh
+ *  generation, and persists the result as the new canonical version. */
+export async function editLandingPageHTML(
+  existingHtml: string,
+  idea: IdeaContent,
+  ideaId: string,
+  dek: CryptoKey,
+  instruction: string,
+): Promise<string> {
+  let html = await requestEditedHTML(existingHtml, idea, instruction, false);
+  if (!isComplete(html)) {
+    html = await requestEditedHTML(existingHtml, idea, instruction, true);
+  }
+  if (!isComplete(html)) {
+    if (html.length > 400 && /<body[\s>]/i.test(html)) {
+      html = forceClose(html);
+    } else {
+      throw new Error(
+        "That edit got cut off before it finished — try again, maybe as a smaller change.",
+      );
+    }
+  }
+
+  setCached(ideaId, html);
+  await persistHTML(ideaId, dek, html);
+  return html;
 }
 
 /** Publishes the given HTML to the same public `landing-pages` Storage bucket

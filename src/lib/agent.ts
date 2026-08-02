@@ -82,7 +82,7 @@ Next step on file: ${idea.nextStep}`;
  * publishing produces a real, fetchable URL. Every other milestone still
  * needs the founder to attach their own proof.
  */
-export async function runAgent(idea: StoredIdea): Promise<AgentRun> {
+export async function runAgent(idea: StoredIdea, dek?: CryptoKey): Promise<AgentRun> {
   const run: AgentRun = {
     date: new Date().toISOString(),
     publishedURL: null,
@@ -95,7 +95,7 @@ export async function runAgent(idea: StoredIdea): Promise<AgentRun> {
     const alreadyProven = hasValidProof(idea.id, "b1");
     let html = cachedLandingHTML(idea.id);
     if (!html) {
-      html = await generateLandingPage(idea, idea.id);
+      html = await generateLandingPage(idea, idea.id, dek);
     }
     if (html) {
       const url = await publishLandingPage(idea.id, html);

@@ -1,49 +1,193 @@
 import { callAIProxy } from "./aiProxy";
 import type { IdeaContent } from "./ideaContent";
+import type { DeepDive } from "./deepDive";
+import type { ValidationResult } from "./validate";
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
+export interface StrategyPatch {
+  pitch?: string[];
+  moat?: string[];
+}
+
+export interface BreakdownPatch {
+  description?: string[];
+  monetization?: string[];
+}
+
+export interface ValidatePatch {
+  demand?: string;
+  competition?: string;
+  monetization?: string;
+  successRate?: string;
+  channel?: string;
+  url?: string;
+  post?: string;
+  target?: string;
+  risks?: string[];
+  cost?: { total?: string; monthlyTotal?: string; founderNote?: string; items?: { label: string; cost: string; note: string }[] };
+}
+
+/** Everything a chat turn can change about the idea's CONTENT (never the
+ *  generated website — see ChatReply.target/websiteInstruction for that).
+ *  Every field here is OPTIONAL and independent: the model only includes a
+ *  field it was actually asked to change, and for any list field
+ *  (monetization, actions, a strategy array, a breakdown array,
+ *  validate.risks) the value is the COMPLETE updated list with every
+ *  untouched point preserved verbatim — never a partial list, never
+ *  something that could silently drop a point the founder didn't ask to
+ *  remove. */
+export interface ContentPatch {
+  title?: string;
+  tagline?: string;
+  ideaDescription?: string;
+  monetization?: string[];
+  actions?: string[];
+  strategy?: StrategyPatch;
+  breakdown?: BreakdownPatch;
+  validate?: ValidatePatch;
+}
+
 export interface ChatReply {
   reply: string;
-  /** Present when the AI proposes a concrete edit to the idea — the caller
-   *  shows a preview and only applies it if the founder accepts. */
-  patch: Partial<IdeaContent> | null;
+  /** What this turn is actually about: "website" if the founder wants a
+   *  change to the generated app/site itself (Build It's live preview),
+   *  "content" if they want the idea's own fields/Strategy/Breakdown/
+   *  Validate changed, "none" for plain conversation with no edit. */
+  target: "website" | "content" | "none";
+  /** Only set when target is "website" — a complete, precise restatement of
+   *  the requested change, handed to the website editor as-is (it never
+   *  sees this conversation, only this one instruction + the current HTML). */
+  websiteInstruction: string | null;
+  /** Only set when target is "content". */
+  patch: ContentPatch | null;
 }
 
-function ideaSummary(idea: IdeaContent): string {
-  return `Title: ${idea.title}
+function numbered(points: string[]): string {
+  return points.map((p, i) => `${i + 1}. ${p}`).join("\n");
+}
+
+/** Builds the "here's everything that currently exists for this idea"
+ *  context block the model needs to make a scoped, preserve-everything-else
+ *  edit — without this, it has no way to know what NOT to change. Sections
+ *  that haven't been generated yet on this device are simply omitted (the
+ *  founder can't ask to edit a Strategy point that was never generated). */
+function context(idea: IdeaContent, strategy: DeepDive | null, validate: ValidationResult | null, hasWebsite: boolean): string {
+  const parts = [
+    `IDEA FIELDS (shown across the app):
+Title: ${idea.title}
 Tagline: ${idea.tagline}
 Description: ${idea.ideaDescription}
-Monetization: ${idea.monetization.join(", ")}
-Actions: ${idea.actions.join(", ")}
-Next step: ${idea.nextStep}`;
+Monetization summary (short list, shown as the idea's quick "how it makes money" summary — NOT the same as Breakdown's Monetize tab below): ${idea.monetization.length ? numbered(idea.monetization) : "(none yet)"}
+Actions (this idea's "key next actions/features" list): ${idea.actions.length ? numbered(idea.actions) : "(none yet)"}`,
+  ];
+
+  if (strategy) {
+    parts.push(`STRATEGY sheet — Pitch tab (5 points):
+${numbered(strategy.pitch)}
+
+STRATEGY sheet — Moat tab (5 points):
+${numbered(strategy.moat)}
+
+BREAKDOWN sheet — Idea/Description tab (5 points):
+${numbered(strategy.description)}
+
+BREAKDOWN sheet — Monetize tab (5 points, detailed — NOT the same as the idea fields' short monetization summary above):
+${numbered(strategy.monetization)}`);
+  } else {
+    parts.push("STRATEGY and BREAKDOWN sheets: not generated yet on this device — nothing to edit there yet.");
+  }
+
+  if (validate) {
+    parts.push(`VALIDATE card — Reality tab: demand="${validate.demand}" competition="${validate.competition}" monetization="${validate.monetization}" successRate="${validate.successRate}"
+VALIDATE card — Demand tab: channel="${validate.channel}" url="${validate.url}" post="${validate.post}" target="${validate.target}" risks:
+${validate.risks.length ? numbered(validate.risks) : "(none yet)"}
+VALIDATE card — Cost tab: total="${validate.cost.total}" monthlyTotal="${validate.cost.monthlyTotal}" founderNote="${validate.cost.founderNote}"`);
+  } else {
+    parts.push("VALIDATE card: not generated yet on this device — nothing to edit there yet.");
+  }
+
+  parts.push(hasWebsite
+    ? "GENERATED WEBSITE/APP (Build It's live preview): already generated and exists right now."
+    : "GENERATED WEBSITE/APP (Build It's live preview): NOT generated yet — if the founder asks to change it, tell them to generate it first from Build It.");
+
+  return parts.join("\n\n");
 }
 
-/** A cofounder-style chat scoped to one idea. If the founder asks for a
- *  change ("make the tagline punchier", "add a subscription option"), the
- *  model returns a `patch` the UI can preview and apply — mirrors
- *  IdeaDeepChatService.editPatch on iOS, simplified to the most common
- *  editable fields. */
-export async function chatWithIdea(idea: IdeaContent, history: ChatMessage[], message: string): Promise<ChatReply> {
-  const system = `You are Romiia's cofounder chat for one specific business idea. Be direct, sharp, and
-useful — a real cofounder, not a generic assistant. You can discuss strategy, answer questions, or make
-concrete edits to the idea when asked.
+/** A cofounder-style chat scoped to one idea — works like an in-app Lovable/
+ *  Replit chat: ANY specific, scoped request ("change the tagline", "remove
+ *  the third risk", "make the checkout button green") should actually get
+ *  applied, touching ONLY what was asked and leaving everything else exactly
+ *  as it was. Two different edit surfaces, handled differently:
+ *   - The generated WEBSITE/APP: this call never writes HTML itself (that
+ *     needs the current HTML as context, which is too large to include in
+ *     every chat turn) — it just recognizes the request and hands off a
+ *     precise instruction via `websiteInstruction`; the caller then invokes
+ *     landingPage.ts's editLandingPageHTML with that instruction.
+ *   - Idea CONTENT (title/tagline/description, the idea's monetization/
+ *     actions lists, Strategy's pitch/moat, Breakdown's description/
+ *     monetization, Validate's fields): this call returns the patch
+ *     directly, computed with the full current content as context so it can
+ *     preserve every point that wasn't mentioned. */
+export async function chatWithIdea(
+  idea: IdeaContent,
+  history: ChatMessage[],
+  message: string,
+  opts: { strategy?: DeepDive | null; validate?: ValidationResult | null; hasWebsite?: boolean } = {},
+): Promise<ChatReply> {
+  const strategy = opts.strategy ?? null;
+  const validate = opts.validate ?? null;
+  const hasWebsite = opts.hasWebsite ?? false;
 
-Current idea:
-${ideaSummary(idea)}
+  const system = `You are Romiia's cofounder chat for one specific business idea — built to behave like an
+in-product AI editor (Lovable/Replit-style): when the founder asks for a specific, scoped change, you make
+EXACTLY that change and nothing else. You never take a request to change one thing as license to also
+"improve" or reword anything nearby. Be direct, sharp, and useful in conversation — a real cofounder, not
+a generic assistant — but be surgical in edits.
 
-If (and only if) the founder is asking you to CHANGE the idea (title, tagline, description,
-monetization, or actions), respond with JSON:
-{"reply": "<short confirmation of what you changed and why>", "patch": {"title"?: string, "tagline"?: string, "ideaDescription"?: string, "monetization"?: string[], "actions"?: string[]}}
-Only include fields that actually changed in "patch".
+${context(idea, strategy, validate, hasWebsite)}
 
-Otherwise (just discussing/answering), respond with JSON:
-{"reply": "<your answer>", "patch": null}
+Decide what this message is about, then respond with ONLY this JSON shape (no prose outside the JSON):
+{"reply": string, "target": "website"|"content"|"none", "websiteInstruction": string|null, "patch": {...}|null}
 
-Always return ONLY that JSON object, nothing else.`;
+TARGET "website" — the founder wants something changed about the GENERATED APP/SITE itself (its layout,
+copy shown ON the page, colors, buttons, sections, nav, checkout flow, or anything about "the site"/"the
+page"/"the app"/"the demo"/"the preview") rather than the idea's own content fields:
+- If the website hasn't been generated yet, use target:"none" and reply telling them to generate it first
+  from Build It — don't set websiteInstruction in that case.
+- Otherwise set target:"website", patch:null, and websiteInstruction to ONE complete, unambiguous,
+  self-contained instruction restating exactly what to change — specific enough that someone with no
+  other context could act on it correctly (e.g. "Remove the testimonials section from the home view" not
+  "they don't like a section"). reply should be a short, confident confirmation of what you're about to
+  change.
+
+TARGET "content" — the founder wants the idea's title, tagline, description, monetization list, actions
+list, a Strategy point, a Breakdown point, or a Validate field changed:
+- Only include a field/section in "patch" that the founder actually asked to change. Never touch anything
+  else, even if you think it could be better.
+- title/tagline/ideaDescription/validate's demand|competition|monetization|successRate|channel|url|post|
+  target|cost fields are single strings — just return the new string for that one field.
+- For any LIST field the founder wants changed — idea monetization, idea actions, strategy.pitch,
+  strategy.moat, breakdown.description, breakdown.monetization, validate.risks — return the COMPLETE
+  updated list for THAT field, with every existing point NOT mentioned by the founder copied VERBATIM,
+  same wording, same order. Only the point(s) they actually referenced changes:
+  - If they want a point REMOVED: drop only that one point, keep the rest in order.
+  - If they want a point'S WORDING changed/replaced: replace only that point's text, keep its position.
+  - If they want a point ADDED and give you their OWN exact wording: append it using their wording almost
+    verbatim (fix only obvious typos/grammar — never rewrite their intent into your own words). If they
+    ask you to write a new point yourself, write one that fits the existing points' voice and length.
+  - If they gave you their own replacement wording for an existing point, use their wording verbatim.
+- Never invent a change to a field/section the founder didn't mention, and never include a field in
+  "patch" whose value would be unchanged from what's shown above.
+- reply should be a short, confident confirmation of exactly what changed.
+
+TARGET "none" — just discussing/answering a question, or a website edit request before anything's been
+generated (see above). patch:null, websiteInstruction:null.
+
+Always return ONLY that JSON object, nothing else, no markdown fences.`;
 
   const messages = [
     { role: "system" as const, content: system },
@@ -57,8 +201,8 @@ Always return ONLY that JSON object, nothing else.`;
     payload: {
       model: "openai/gpt-oss-120b",
       response_format: { type: "json_object" },
-      temperature: 0.7,
-      max_tokens: 900,
+      temperature: 0.6,
+      max_tokens: 2200,
       messages,
     },
   });
@@ -67,12 +211,15 @@ Always return ONLY that JSON object, nothing else.`;
   try {
     const start = content.indexOf("{");
     const end = content.lastIndexOf("}");
-    const parsed = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content) as {
-      reply?: string;
-      patch?: Partial<IdeaContent> | null;
+    const parsed = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content) as Partial<ChatReply>;
+    const target = parsed.target === "website" || parsed.target === "content" ? parsed.target : "none";
+    return {
+      reply: parsed.reply || content,
+      target,
+      websiteInstruction: target === "website" ? (parsed.websiteInstruction ?? null) : null,
+      patch: target === "content" ? (parsed.patch ?? null) : null,
     };
-    return { reply: parsed.reply || content, patch: parsed.patch ?? null };
   } catch {
-    return { reply: content || "Sorry, I didn't catch that — try rephrasing.", patch: null };
+    return { reply: content || "Sorry, I didn't catch that — try rephrasing.", target: "none", websiteInstruction: null, patch: null };
   }
 }

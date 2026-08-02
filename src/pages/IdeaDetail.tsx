@@ -11,13 +11,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
-import { validateIdea, type ValidationResult } from "@/lib/validate";
-import { landingPageHTML } from "@/lib/landingPage";
+import { loadValidation, peekValidation, applyValidatePatch, type ValidationResult } from "@/lib/validate";
+import { landingPageHTML, editLandingPageHTML, cachedLandingHTML } from "@/lib/landingPage";
 import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
-import { chatWithIdea, type ChatMessage } from "@/lib/chat";
+import { chatWithIdea, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
-import { loadDeepDive, type DeepDive } from "@/lib/deepDive";
+import { loadDeepDive, peekDeepDive, applyDeepDivePatch, type DeepDive } from "@/lib/deepDive";
 import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
 import { loadMove, completeMoveAndPlanNext, getMomentum, type CoPilotMove } from "@/lib/copilot";
 import { recordActivity } from "@/lib/streak";
@@ -67,6 +67,12 @@ export default function IdeaDetail() {
   const [committed, setCommitted] = useState(false);
   const [journeyDone, setJourneyDone] = useState(0);
   const [favBusy, setFavBusy] = useState(false);
+  // Bumped after any chat-driven edit to Strategy/Breakdown/Validate — those
+  // sheets/cards cache their own generation in a local `dd`/`result` state
+  // set once on mount, so a cache write from chat alone wouldn't show up in
+  // an already-mounted component. Using this as their `key` forces a remount
+  // (and therefore a fresh cache read, which is instant) right after an edit.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const mainRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -122,11 +128,35 @@ export default function IdeaDetail() {
       .finally(() => setLoading(false));
   }, [user, dek, id]);
 
-  const applyPatch = async (patch: Partial<IdeaContent>) => {
+  /** Applies a chat-approved patch to whichever section(s) it actually
+   *  touched — idea fields go through the normal encrypted updateIdea path
+   *  (and update `idea` state immediately, since the hero/title/tagline
+   *  read straight from it); Strategy/Breakdown go into the shared deepDive
+   *  cache; Validate goes into its own cache. Each piece is independent —
+   *  a patch can touch just one of these, or several at once — and nothing
+   *  not present in the patch is touched at all. */
+  const applyPatch = async (patch: ContentPatch) => {
     if (!idea || !dek) return;
-    const next: StoredIdea = { ...idea, ...patch };
-    setIdea(next);
-    await updateIdea(dek, idea.id, next);
+
+    const { strategy, breakdown, validate, ...ideaFields } = patch;
+
+    if (Object.keys(ideaFields).length > 0) {
+      const next: StoredIdea = { ...idea, ...ideaFields };
+      setIdea(next);
+      await updateIdea(dek, idea.id, next);
+    }
+
+    if (strategy || breakdown) {
+      applyDeepDivePatch(idea.id, { ...strategy, ...breakdown });
+    }
+
+    if (validate) {
+      applyValidatePatch(idea.id, validate);
+    }
+
+    if (strategy || breakdown || validate) {
+      setRefreshKey((k) => k + 1);
+    }
   };
 
   const toggleCommit = () => {
@@ -284,7 +314,7 @@ export default function IdeaDetail() {
             </div>
           </Tile>
 
-          <ValidateCard idea={idea} />
+          <ValidateCard key={refreshKey} idea={idea} />
 
           <Tile
             icon={<Layers size={16} />}
@@ -306,12 +336,12 @@ export default function IdeaDetail() {
         </div>
       </main>
 
-      <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} />
+      {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
       <JourneySheet open={sheet === "journey"} onClose={() => { setSheet(null); setJourneyDone(Object.keys(loadProofs(idea.id)).length); }} idea={idea} />
-      <StrategySheet open={sheet === "strategy"} onClose={() => setSheet(null)} idea={idea} />
-      <BreakdownSheet open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
-      <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} />
-      <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} onPatch={applyPatch} />
+      <StrategySheet key={refreshKey} open={sheet === "strategy"} onClose={() => setSheet(null)} idea={idea} />
+      <BreakdownSheet key={refreshKey} open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
+      {dek && <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
+      {dek && <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} dek={dek} onPatch={applyPatch} />}
       <ScoreExplainSheet open={sheet === "explain"} onClose={() => setSheet(null)} idea={idea} />
     </AppShell>
   );
@@ -535,7 +565,7 @@ function ChatTile({ onClick }: { onClick: () => void }) {
 // simpler single-HTML-page generator stands in for iOS's multi-file React
 // pipeline in the "full app" section — same section, same copy, honestly
 // simpler engine underneath (documented in memory).
-function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => void; idea: StoredIdea }) {
+function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey }) {
   const [kit, setKit] = useState<BuildKit | null>(null);
   const [kitLoading, setKitLoading] = useState(true);
 
@@ -568,7 +598,7 @@ function BuildSheet({ open, onClose, idea }: { open: boolean; onClose: () => voi
     setGenCode(true);
     setError(null);
     try {
-      setHtml(await landingPageHTML(idea, idea.id, force));
+      setHtml(await landingPageHTML(idea, idea.id, dek, force));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't build the page.");
     } finally {
@@ -880,7 +910,7 @@ function ValidateCard({ idea }: { idea: StoredIdea }) {
   const load = async () => {
     setLoading(true);
     try {
-      setResult(await validateIdea(idea));
+      setResult(await loadValidation(idea, idea.id));
       setLoaded(true);
     } catch {
       // headerButton's retry row lets them try again
@@ -1368,14 +1398,14 @@ function ScoreExplainSheet({ open, onClose, idea }: { open: boolean; onClose: ()
 // Romiia Agent sheet — copy matched to RomiiaAgentSheet.swift
 // ---------------------------------------------------------------------------
 
-function AgentSheet({ open, onClose, idea }: { open: boolean; onClose: () => void; idea: StoredIdea }) {
+function AgentSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey }) {
   const [running, setRunning] = useState(false);
   const [runs, setRuns] = useState<AgentRun[]>(() => loadAgentRuns(idea.id).reverse());
 
   const run = async () => {
     setRunning(true);
     try {
-      await runAgent(idea);
+      await runAgent(idea, dek);
       setRuns(loadAgentRuns(idea.id).reverse());
     } finally {
       setRunning(false);
@@ -1482,14 +1512,16 @@ function summaryLine(run: AgentRun): string {
 // ---------------------------------------------------------------------------
 
 function ChatSheet({
-  open, onClose, idea, onPatch,
+  open, onClose, idea, dek, onPatch,
 }: {
-  open: boolean; onClose: () => void; idea: StoredIdea; onPatch: (patch: Partial<IdeaContent>) => Promise<void>;
+  open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey; onPatch: (patch: ContentPatch) => Promise<void>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [pendingPatch, setPendingPatch] = useState<{ patch: Partial<IdeaContent> } | null>(null);
+  const [pendingPatch, setPendingPatch] = useState<ContentPatch | null>(null);
+  const [pendingWebsiteEdit, setPendingWebsiteEdit] = useState<string | null>(null);
+  const [applyingWebsiteEdit, setApplyingWebsiteEdit] = useState(false);
 
   const send = async () => {
     const text = input.trim();
@@ -1499,9 +1531,21 @@ function ChatSheet({
     setMessages((m) => [...m, { role: "user", content: text }]);
     setSending(true);
     try {
-      const res = await chatWithIdea(idea, history, text);
+      // Best-effort local peek at what's already generated for this idea —
+      // lets the model preserve every untouched Strategy/Breakdown/Validate
+      // point and know whether there's a website to edit at all, without an
+      // extra network round trip on every single message.
+      const res: ChatReply = await chatWithIdea(idea, history, text, {
+        strategy: peekDeepDive(idea.id),
+        validate: peekValidation(idea.id),
+        hasWebsite: cachedLandingHTML(idea.id) !== null,
+      });
       setMessages((m) => [...m, { role: "assistant", content: res.reply }]);
-      if (res.patch && Object.keys(res.patch).length) setPendingPatch({ patch: res.patch });
+      if (res.target === "content" && res.patch && Object.keys(res.patch).length) {
+        setPendingPatch(res.patch);
+      } else if (res.target === "website" && res.websiteInstruction) {
+        setPendingWebsiteEdit(res.websiteInstruction);
+      }
     } catch {
       setMessages((m) => [...m, { role: "assistant", content: "Something went wrong — try again." }]);
     } finally {
@@ -1509,11 +1553,26 @@ function ChatSheet({
     }
   };
 
+  const applyWebsiteEdit = async () => {
+    if (!pendingWebsiteEdit) return;
+    setApplyingWebsiteEdit(true);
+    try {
+      const current = await landingPageHTML(idea, idea.id, dek);
+      await editLandingPageHTML(current, idea, idea.id, dek, pendingWebsiteEdit);
+      setPendingWebsiteEdit(null);
+      setMessages((m) => [...m, { role: "assistant", content: "Done — open Build It to see the updated site." }]);
+    } catch (err) {
+      setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't update the site — try again." }]);
+    } finally {
+      setApplyingWebsiteEdit(false);
+    }
+  };
+
   return (
     <Sheet open={open} onClose={onClose} title={`Chat About: ${idea.title}`} wide>
       <div className="flex flex-col gap-3">
         <div className="flex min-h-[280px] flex-col gap-3 rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
-          {messages.length === 0 && <p className="text-sm text-white/45">Ask anything, or tell it what to change about the idea.</p>}
+          {messages.length === 0 && <p className="text-sm text-white/45">Ask anything, or tell it what to change — the idea's fields, Strategy, Breakdown, Validate, or the generated website.</p>}
           {messages.map((m, i) => (
             <div
               key={i}
@@ -1526,10 +1585,22 @@ function ChatSheet({
           {pendingPatch && (
             <Surface radius={14} className="self-start p-3.5">
               <p className="mb-2 text-xs font-semibold text-white/50">Proposed change</p>
-              <pre className="mb-2 max-w-md overflow-auto text-xs text-white/70">{JSON.stringify(pendingPatch.patch, null, 2)}</pre>
+              <pre className="mb-2 max-w-md overflow-auto text-xs text-white/70">{JSON.stringify(pendingPatch, null, 2)}</pre>
               <div className="flex gap-2">
-                <SmallButton primary onClick={async () => { await onPatch(pendingPatch.patch); setPendingPatch(null); }}>Apply</SmallButton>
+                <SmallButton primary onClick={async () => { await onPatch(pendingPatch); setPendingPatch(null); }}>Apply</SmallButton>
                 <SmallButton onClick={() => setPendingPatch(null)}>Dismiss</SmallButton>
+              </div>
+            </Surface>
+          )}
+          {pendingWebsiteEdit && (
+            <Surface radius={14} className="self-start p-3.5">
+              <p className="mb-2 text-xs font-semibold text-white/50">Proposed website change</p>
+              <p className="mb-2 max-w-md text-xs text-white/70">{pendingWebsiteEdit}</p>
+              <div className="flex gap-2">
+                <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit}>
+                  {applyingWebsiteEdit ? "Updating…" : "Apply"}
+                </SmallButton>
+                <SmallButton onClick={() => setPendingWebsiteEdit(null)} disabled={applyingWebsiteEdit}>Dismiss</SmallButton>
               </div>
             </Surface>
           )}
