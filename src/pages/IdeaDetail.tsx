@@ -271,33 +271,40 @@ export default function IdeaDetail() {
           </div>
         </div>
 
-        {/* Action grid — one dense grid instead of a scrolling stack of
-           bento cards. Every card/sheet the idea has lives here as one
-           of 8 equal tiles (icon + label, tap to open), so the whole
-           page — hero + every action — sits in a single viewport instead
-           of trailing off the bottom. Validate moved from an inline
-           expandable card into its own sheet for the same reason: opening
-           it used to grow the page and force a scroll. */}
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
+        {/* Action grid — an asymmetric bento instead of 8 identical
+           squares: "Build this one" (the one action that actually matters
+           day to day) gets a real 2x2 hero cell, Chat gets a 2x1 wide
+           strip, and the remaining 6 tools sit as smaller 1x1 cells around
+           them. Placement order below relies on CSS grid auto-flow to land
+           exactly in that pattern — see the comment before each tile.
+           Validate lives in its own sheet (not inline) so opening it can't
+           grow the page past the fold. */}
+        <div className="grid grid-cols-4 auto-rows-[86px] gap-2.5 sm:auto-rows-[104px] sm:gap-3">
+          {/* row 1-2, col 1-2 — the hero cell */}
           <TileCompact
-            icon={committed ? <Check size={17} /> : <Flag size={15} />}
-            label={committed ? "Building" : "Build this one"}
+            size="lg"
+            icon={committed ? <Check size={22} /> : <Flag size={20} />}
+            label={committed ? "You're building this" : "Build this one"}
+            sublabel={committed ? "It's your daily focus on Home — tap to stop" : "Make it your daily focus on Home"}
             accent={BRAND.orange}
             active={committed}
             onClick={toggleCommit}
           />
+          {/* row 1, col 3 */}
           <TileCompact
             icon={<Sparkles size={15} />}
             label="Landing Page & Build Kit"
             accent={BRAND.cyan}
             onClick={() => setSheet("build")}
           />
+          {/* row 1, col 4 */}
           <TileCompact
             icon={<Zap size={15} />}
             label="Romiia Agent"
             accent={BRAND.blue}
             onClick={() => setSheet("agent")}
           />
+          {/* row 2, col 3 */}
           <TileCompact
             icon={<Flag size={15} />}
             label="Build journey"
@@ -305,25 +312,29 @@ export default function IdeaDetail() {
             accent={BRAND.green}
             onClick={() => setSheet("journey")}
           />
+          {/* row 2, col 4 */}
           <TileCompact
             icon={<ShieldCheck size={15} />}
             label="Validate"
             accent={BRAND.cyan}
             onClick={() => setSheet("validate")}
           />
+          {/* row 3, col 1-2 — wide chat strip */}
+          <ChatTile onClick={() => setSheet("chat")} />
+          {/* row 3, col 3 */}
           <TileCompact
             icon={<Layers size={15} />}
             label="Strategy"
             accent={BRAND.violet}
             onClick={() => setSheet("strategy")}
           />
+          {/* row 3, col 4 */}
           <TileCompact
             icon={<FileText size={15} />}
             label="Breakdown"
             accent={BRAND.mauve}
             onClick={() => setSheet("breakdown")}
           />
-          <ChatTile onClick={() => setSheet("chat")} />
         </div>
 
         <button
@@ -437,20 +448,23 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
 }
 
 // ---------------------------------------------------------------------------
-// TileCompact — the dense action-grid cell. Same cursor-glow + subtle 3D
-// tilt as the old bento tile (gsap.quickTo, spring-smooth, no re-render per
-// mousemove), just laid out as a small square (icon centered over a short
-// label) instead of a wide card, so 8 of them fit in two rows.
+// TileCompact — the asymmetric bento cell. Same cursor-glow + subtle 3D tilt
+// as before (gsap.quickTo, spring-smooth, no re-render per mousemove), but
+// now comes in three sizes so the grid has real hierarchy instead of 8
+// identical squares: "lg" (2x2, the one action that matters most —
+// Build this one), "wide" (2x1, Chat), and "sm" (1x1, everything else).
 // ---------------------------------------------------------------------------
 function TileCompact({
-  icon, label, accent, onClick, active, badge,
+  icon, label, sublabel, accent, onClick, active, badge, size = "sm",
 }: {
   icon: React.ReactNode;
   label: string;
+  sublabel?: string;
   accent: string;
   onClick: () => void;
   active?: boolean;
   badge?: string;
+  size?: "sm" | "wide" | "lg";
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
@@ -486,43 +500,82 @@ function TileCompact({
     quickRotY.current?.(0);
   };
 
+  const isLg = size === "lg";
+  const isWide = size === "wide";
+
   return (
     <button
       ref={ref}
       onClick={onClick}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
-      className="bento-tile group relative flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-[18px] p-2.5 text-center sm:aspect-auto sm:h-[108px]"
+      className={cn(
+        "bento-tile group relative flex overflow-hidden",
+        isLg && "col-span-2 row-span-2 flex-col items-start justify-between rounded-[24px] p-5 text-left",
+        isWide && "col-span-2 flex-row items-center gap-3.5 rounded-[20px] p-4 text-left",
+        !isLg && !isWide && "aspect-square flex-col items-center justify-center gap-2.5 rounded-[18px] p-2.5 text-center sm:aspect-auto",
+      )}
       style={{
         background: `linear-gradient(160deg, ${accent}${active ? "2e" : "1c"}, rgba(255,255,255,0.02))`,
         border: `1px solid ${accent}${active ? "70" : "3a"}`,
-        boxShadow: `inset 0 1px 0 0 rgba(255,255,255,0.07), 0 10px 22px -8px ${accent}30`,
+        boxShadow: `inset 0 1px 0 0 rgba(255,255,255,0.07), 0 ${isLg ? 18 : 10}px ${isLg ? 34 : 22}px -8px ${accent}${isLg ? "40" : "30"}`,
       }}
     >
       <span
-        className="pointer-events-none absolute -left-6 -top-8 h-20 w-20 rounded-full opacity-40 blur-[26px]"
+        className={cn("pointer-events-none absolute -left-6 -top-8 rounded-full opacity-40 blur-[26px]", isLg ? "h-32 w-32" : "h-20 w-20")}
         style={{ background: accent }}
       />
       <span
         ref={glowRef}
-        className="pointer-events-none absolute left-0 top-0 h-[160px] w-[160px] rounded-full opacity-0 blur-[45px] transition-opacity duration-300 group-hover:opacity-40"
+        className="pointer-events-none absolute left-0 top-0 h-[200px] w-[200px] rounded-full opacity-0 blur-[50px] transition-opacity duration-300 group-hover:opacity-40"
         style={{ background: accent }}
       />
       {badge && (
         <span
-          className="absolute right-1.5 top-1.5 z-10 rounded-full px-1.5 py-[2px] text-[9px] font-bold"
+          className="absolute right-2 top-2 z-10 rounded-full px-1.5 py-[2px] text-[9px] font-bold"
           style={{ background: `${accent}38`, color: "#fff", border: `1px solid ${accent}55` }}
         >
           {badge}
         </span>
       )}
-      <span
-        className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-        style={{ background: `linear-gradient(135deg, ${accent}55, ${accent}25)`, color: "#fff", boxShadow: `0 4px 14px ${accent}45` }}
-      >
-        {icon}
-      </span>
-      <span className="relative z-10 line-clamp-2 text-[11.5px] font-semibold leading-tight text-white">{label}</span>
+
+      {isLg ? (
+        <>
+          <span
+            className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: `linear-gradient(135deg, ${accent}60, ${accent}28)`, color: "#fff", boxShadow: `0 6px 18px ${accent}50` }}
+          >
+            {icon}
+          </span>
+          <span className="relative z-10">
+            <span className="block text-[19px] font-bold leading-tight text-white">{label}</span>
+            {sublabel && <span className="mt-1.5 block max-w-[220px] text-[12.5px] font-medium leading-snug text-white/60">{sublabel}</span>}
+          </span>
+        </>
+      ) : isWide ? (
+        <>
+          <span
+            className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: `linear-gradient(135deg, ${accent}55, ${accent}25)`, color: "#fff", boxShadow: `0 4px 14px ${accent}45` }}
+          >
+            {icon}
+          </span>
+          <span className="relative z-10 min-w-0">
+            <span className="block text-[14px] font-bold leading-tight text-white">{label}</span>
+            {sublabel && <span className="block truncate text-[11.5px] font-medium text-white/55">{sublabel}</span>}
+          </span>
+        </>
+      ) : (
+        <>
+          <span
+            className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: `linear-gradient(135deg, ${accent}55, ${accent}25)`, color: "#fff", boxShadow: `0 4px 14px ${accent}45` }}
+          >
+            {icon}
+          </span>
+          <span className="relative z-10 line-clamp-2 text-[11.5px] font-semibold leading-tight text-white">{label}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -550,7 +603,7 @@ function ChatTile({ onClick }: { onClick: () => void }) {
     <button
       ref={ref}
       onClick={onClick}
-      className="bento-tile relative flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-[18px] p-2.5 text-center text-[11.5px] font-semibold text-white sm:aspect-auto sm:h-[108px]"
+      className="bento-tile relative col-span-2 flex flex-row items-center gap-3.5 overflow-hidden rounded-[20px] p-4 text-left text-[14px] font-bold text-white"
       style={{
         background: `linear-gradient(160deg, ${BRAND.lavender}1c, rgba(255,255,255,0.02))`,
         border: `1px solid ${BRAND.lavender}3a`,
@@ -559,12 +612,15 @@ function ChatTile({ onClick }: { onClick: () => void }) {
     >
       <span className="pointer-events-none absolute -left-6 -top-8 h-20 w-20 rounded-full opacity-40 blur-[26px]" style={{ background: BRAND.lavender }} />
       <span
-        className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+        className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
         style={{ background: `linear-gradient(135deg, ${BRAND.lavender}55, ${BRAND.lavender}25)`, color: "#fff", boxShadow: `0 4px 14px ${BRAND.lavender}45` }}
       >
-        <MessageCircle size={15} />
+        <MessageCircle size={16} />
       </span>
-      Chat with this idea
+      <span className="relative z-10 flex flex-col">
+        Chat with this idea
+        <span className="text-[11.5px] font-medium text-white/55">Ask anything, edit the idea live</span>
+      </span>
     </button>
   );
 }
