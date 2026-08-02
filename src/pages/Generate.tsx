@@ -304,32 +304,45 @@ export default function Generate() {
                 {statusText}
               </p>
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/40">Try</span>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/40">Try</span>
                 {sparks.map((s) => {
                   const Icon = ICON_MAP[s.icon] ?? Sparkles;
                   return (
-                    <button
+                    <motion.button
                       key={s.text}
                       onClick={() => setPrompt(s.text)}
-                      className="spark-tile flex items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-white/75 transition-colors hover:text-white sm:text-[13.5px]"
-                      style={{ background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.10)" }}
+                      whileHover={{ scale: 1.035, y: -1 }}
+                      whileTap={{ scale: 0.95 }}
+                      transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                      className="spark-tile flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-[12.5px] font-semibold text-white/85 sm:text-[13.5px]"
+                      style={{
+                        background: `linear-gradient(135deg, ${s.a}20, rgba(255,255,255,0.045))`,
+                        border: `1px solid ${s.a}45`,
+                        boxShadow: `0 6px 18px ${s.a}22, inset 0 1px 0 0 rgba(255,255,255,0.08)`,
+                      }}
                     >
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: `${s.a}25` }}>
-                        <Icon size={12} style={{ color: s.a }} />
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                        style={{ background: `linear-gradient(135deg, ${s.a}55, ${s.a}25)`, boxShadow: `0 2px 8px ${s.a}40` }}
+                      >
+                        <Icon size={13} className="text-white" />
                       </span>
                       {s.tagLabel.split(" ").slice(0, 3).join(" ")}
-                    </button>
+                    </motion.button>
                   );
                 })}
-                <button
+                <motion.button
                   onClick={refreshSparks}
                   aria-label="Refresh spark ideas"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/45 transition-colors hover:text-white/85"
-                  style={{ background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.10)" }}
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.9 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/55 hover:text-white"
+                  style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }}
                 >
-                  <RefreshCw ref={refreshIconRef} size={12} />
-                </button>
+                  <RefreshCw ref={refreshIconRef} size={13} />
+                </motion.button>
               </div>
             )}
           </div>
