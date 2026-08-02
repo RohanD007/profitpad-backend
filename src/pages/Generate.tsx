@@ -15,8 +15,8 @@ import { fetchFounderProfile, founderPromptContext } from "@/lib/founderProfile"
 import { recordActivity } from "@/lib/streak";
 import { proceduralSparks, type Spark } from "@/lib/sparks";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, ScoreSnapshot, useEntranceStagger, usePressBounce } from "@/components/Brand";
-import { BRAND, GRADIENTS, STUDIO } from "@/lib/theme";
+import { useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { BRAND, GRADIENTS } from "@/lib/theme";
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -63,64 +63,6 @@ function useRotatingText(list: string[], active: boolean, intervalMs = 3200) {
     return () => clearInterval(id);
   }, [active, list, intervalMs]);
   return list[i];
-}
-
-// The page's real signature element: instead of decorating empty space, the
-// right column dramatizes the actual product — a cycling example idea
-// scored live through the exact ScoreSnapshot component the detail page
-// uses. Same pattern as Landing's hero demo, scoped here so what you're
-// about to do (type an idea, get it scored) is shown, not just told.
-const DEMO_IDEAS = [
-  { title: "Bookkeeping copilot for solo landlords", tagline: "Auto-sorts rent, repairs and mortgage interest onto Schedule E.", demand: 82, profit: 74, feasibility: 88 },
-  { title: "Shift-swap marketplace for nurses", tagline: "Matches credentials automatically so swaps clear compliance.", demand: 76, profit: 68, feasibility: 71 },
-  { title: "Reorder forecasting for coffee roasters", tagline: "Predicts green bean reorder points from roast batch history.", demand: 69, profit: 79, feasibility: 83 },
-];
-
-function GenerationPreview() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-    const id = setInterval(() => setI((n) => (n + 1) % DEMO_IDEAS.length), 4200);
-    return () => clearInterval(id);
-  }, []);
-  const idea = DEMO_IDEAS[i];
-
-  return (
-    <div
-      className="relative w-full rounded-[28px] p-6"
-      style={{
-        maxWidth: "clamp(340px, 30vh, 460px)",
-        background: "rgba(255,255,255,0.05)",
-        backdropFilter: "blur(20px)",
-        border: "1px solid rgba(255,255,255,0.12)",
-        boxShadow: "0 30px 60px rgba(0,0,0,0.45)",
-      }}
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-[10.5px] font-semibold tracking-[0.16em]" style={{ fontFamily: STUDIO.fontMono, color: "rgba(255,255,255,0.45)" }}>
-          YOUR IDEA, SCORED
-        </span>
-        <span className="flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: BRAND.green }}>
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: BRAND.green }} />
-          LIVE
-        </span>
-      </div>
-      <motion.div key={idea.title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
-        <p className="mb-1 text-[17px] font-semibold leading-snug text-white">{idea.title}</p>
-        <p className="mb-4 text-[13px] text-white/55">{idea.tagline}</p>
-      </motion.div>
-      <ScoreSnapshot demand={idea.demand} profit={idea.profit} feasibility={idea.feasibility} />
-      <div className="mt-3 flex justify-center gap-1.5">
-        {DEMO_IDEAS.map((d, idx) => (
-          <span
-            key={d.title}
-            className="h-1 rounded-full transition-all duration-300"
-            style={{ width: idx === i ? 18 : 6, background: idx === i ? BRAND.lavender : "rgba(255,255,255,0.18)" }}
-          />
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // Web port of GenerateView.swift's `inputScreen`. Same single freeform
@@ -205,15 +147,13 @@ export default function Generate() {
   return (
     <AppShell activeTab="generate">
       {/* Split hero, not a centered form. Left: headline + the composer
-          (input with Generate embedded) + spark chips. Right (lg+ only): a
-          live preview dramatizing what happens next — an example idea
-          scored through the real ScoreSnapshot component — so the page
-          shows the product instead of just holding an input field in empty
-          space. Below lg the preview drops out and the left column centers
-          alone; everything still fits one viewport, nothing to scroll for. */}
+          (input with Generate embedded) + spark cards, single centered
+          column. Everything still fits one viewport, nothing to scroll
+          for. */}
       <main
         ref={mainRef}
-        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-5xl lg:grid lg:grid-cols-[1.15fr_1fr] lg:content-center lg:items-center lg:gap-12 lg:text-left"
+        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center px-4 py-6 text-center"
+        style={{ gap: "clamp(22px, 4.5vh, 52px)" }}
       >
         {/* Ambient depth behind the whole composition — without this the
             page reads as a tiny card floating in empty black on wide
@@ -226,40 +166,47 @@ export default function Generate() {
           <div className="absolute right-[18%] top-[62%] h-[300px] w-[300px] rounded-full opacity-[0.13]" style={{ background: BRAND.mauve, filter: "blur(100px)" }} />
         </div>
 
-        {/* Gap and headline are viewport-height-aware (clamp with vh), not
-            fixed breakpoint sizes — on a short window they sit at the floor,
-            on a tall one they scale up to genuinely fill the space instead
-            of leaving a fixed-size island surrounded by growing empty
-            margin. This is the real fix for "still looks empty on a tall
-            window": static sizes can't know how tall the window is, vh can. */}
-        <div className="flex flex-col items-center lg:items-start" style={{ gap: "clamp(22px, 4.5vh, 52px)" }}>
-        <div className="gen-reveal flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
+        {/* Whole composition sits on one glass pane — subtle translucency +
+            blur so the ambient blobs behind it bleed through softly, instead
+            of every piece floating separately on flat black. */}
+        <div
+          className="gen-reveal flex w-full max-w-lg flex-col items-center gap-[clamp(18px,3.6vh,40px)] rounded-[36px] px-5 py-7 text-center sm:px-8 sm:py-9"
+          style={{
+            background: "linear-gradient(165deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))",
+            border: "1px solid rgba(255,255,255,0.09)",
+            backdropFilter: "blur(28px)",
+            WebkitBackdropFilter: "blur(28px)",
+            boxShadow: "0 30px 80px rgba(0,0,0,0.35), inset 0 1px 0 0 rgba(255,255,255,0.06)",
+          }}
+        >
+        <div className="flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(10px)" }}>
           <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
           <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-white/55">New venture</span>
         </div>
 
+        {/* Headline is viewport-height-aware (clamp with vh) — scales with
+            actual window height instead of a fixed size. Solid color, no
+            gradient text. */}
         <h1
-          className="gen-reveal max-w-md font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg"
-          style={{ fontSize: "clamp(34px, 5.6vh, 72px)" }}
+          className="max-w-md font-semibold leading-[1.12] tracking-tight text-white"
+          style={{ fontSize: "clamp(34px, 5.6vh, 64px)" }}
         >
-          What should we <GradientText gradient={GRADIENTS.titleAlt}>build</GradientText> today?
+          What should we <span style={{ color: BRAND.lavender }}>build</span> today?
         </h1>
 
-        <div className="gen-reveal w-full">
+        <div className="w-full">
           {/* Unified composer — textarea + embedded send button in one
-              surface, border glows brand lavender→mauve on focus. This is
-              the left column's one signature element; everything else stays
-              quiet around it. */}
+              surface. Solid-color border on focus, no gradient. */}
           <div
             className="relative rounded-[28px] p-[1.5px] transition-colors duration-300 sm:rounded-[32px]"
             style={{
-              background: focused ? `linear-gradient(135deg, ${BRAND.lavender}, ${BRAND.mauve})` : "rgba(255,255,255,0.12)",
-              boxShadow: focused ? `0 20px 60px ${BRAND.violet}40` : "0 20px 60px rgba(0,0,0,0.35)",
+              background: focused ? BRAND.lavender : "rgba(255,255,255,0.14)",
+              boxShadow: focused ? `0 20px 60px ${BRAND.violet}40` : "0 16px 40px rgba(0,0,0,0.3)",
             }}
           >
             <div
               className="relative flex items-end gap-3 rounded-[27px] p-4 sm:rounded-[31px] sm:p-5"
-              style={{ background: "rgba(13,11,19,0.92)", backdropFilter: "blur(20px)" }}
+              style={{ background: "rgba(20,17,28,0.55)", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)" }}
             >
               <div className="relative min-w-0 flex-1 text-left">
                 <textarea
@@ -312,62 +259,61 @@ export default function Generate() {
             </div>
           </div>
 
-          <div className="mt-5 flex min-h-[38px] items-center justify-center sm:mt-6">
+          <div className="mt-6 min-h-[100px]">
             {statusText ? (
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-white/55 sm:text-[15px]">
+              <p className="flex items-center justify-center gap-2 text-[13px] font-semibold text-white/55 sm:text-[15px]">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                 {statusText}
               </p>
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
-                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white/40">Try</span>
-                {sparks.map((s) => {
-                  const Icon = ICON_MAP[s.icon] ?? Sparkles;
-                  return (
-                    <motion.button
-                      key={s.text}
-                      onClick={() => setPrompt(s.text)}
-                      whileHover={{ scale: 1.035, y: -1 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                      className="spark-tile flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-[12.5px] font-semibold text-white/85 sm:text-[13.5px]"
-                      style={{
-                        background: `linear-gradient(135deg, ${s.a}20, rgba(255,255,255,0.045))`,
-                        border: `1px solid ${s.a}45`,
-                        boxShadow: `0 6px 18px ${s.a}22, inset 0 1px 0 0 rgba(255,255,255,0.08)`,
-                      }}
-                    >
-                      <span
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-                        style={{ background: `linear-gradient(135deg, ${s.a}55, ${s.a}25)`, boxShadow: `0 2px 8px ${s.a}40` }}
+              <div>
+                {/* Need a spark — a card grid instead of pills. Each card
+                    carries a flat color accent stripe down the left edge and
+                    an icon badge, stacked over the label, so browsing reads
+                    as a small deck of ideas rather than a row of tags. */}
+                <div className="mb-3 flex items-center justify-between px-0.5">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/40">Need a spark?</span>
+                  <button
+                    onClick={refreshSparks}
+                    className="flex items-center gap-1.5 text-[12px] font-semibold text-white/50 transition-colors hover:text-white/90"
+                  >
+                    <RefreshCw ref={refreshIconRef} size={12} />
+                    Shuffle
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {sparks.map((s) => {
+                    const Icon = ICON_MAP[s.icon] ?? Sparkles;
+                    return (
+                      <motion.button
+                        key={s.text}
+                        onClick={() => setPrompt(s.text)}
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.96 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                        className="spark-tile relative flex flex-col items-start gap-2.5 overflow-hidden rounded-2xl py-3 pl-4 pr-3 text-left backdrop-blur-sm"
+                        style={{
+                          background: `linear-gradient(155deg, ${s.a}16, rgba(255,255,255,0.03))`,
+                          border: `1px solid ${s.a}30`,
+                        }}
                       >
-                        <Icon size={13} className="text-white" />
-                      </span>
-                      {s.tagLabel.split(" ").slice(0, 3).join(" ")}
-                    </motion.button>
-                  );
-                })}
-                <motion.button
-                  onClick={refreshSparks}
-                  aria-label="Refresh spark ideas"
-                  whileHover={{ scale: 1.08 }}
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/55 hover:text-white"
-                  style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }}
-                >
-                  <RefreshCw ref={refreshIconRef} size={13} />
-                </motion.button>
+                        <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: s.a }} />
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${s.a}40, ${s.a}18)` }}>
+                          <Icon size={15} style={{ color: s.a }} />
+                        </span>
+                        <span className="text-[13px] font-semibold leading-snug text-white/85">
+                          {s.tagLabel.split(" ").slice(0, 4).join(" ")}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
 
           {error && <p className="gen-reveal mt-2 text-[13px] font-medium text-destructive">{error}</p>}
         </div>
-        </div>
-
-        <div className="gen-reveal hidden justify-center lg:flex lg:justify-end">
-          <GenerationPreview />
         </div>
       </main>
     </AppShell>
