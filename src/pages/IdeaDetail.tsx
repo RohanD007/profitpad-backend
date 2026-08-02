@@ -332,11 +332,16 @@ export default function IdeaDetail() {
             />
           </div>
 
-          {/* Sidebar — readiness snapshot up top, then one bold primary CTA
-             (the one action that matters most) with Chat/Agent as quieter
-             secondary options beside it, instead of three equal-weight
-             buttons competing for attention. */}
+          {/* Sidebar — Chat/Agent up top (so they're never at risk of
+             sitting near the fixed bottom chrome), then the readiness
+             snapshot, then one bold primary CTA at the very bottom (the
+             one action that matters most, closing out the sidebar). */}
           <aside className="flex flex-col gap-5">
+            <div className="grid grid-cols-2 gap-3">
+              <SecondaryAction icon={<MessageCircle size={16} />} label="Chat" accent={BRAND.lavender} onClick={() => setSheet("chat")} />
+              <SecondaryAction icon={<Zap size={16} />} label="Romiia Agent" accent={BRAND.blue} onClick={() => setSheet("agent")} />
+            </div>
+
             <div
               className="bento-tile flex flex-col items-center gap-4 rounded-[28px] p-6 text-center"
               style={{
@@ -374,11 +379,6 @@ export default function IdeaDetail() {
               {committed ? <Check size={17} /> : <Flag size={16} />}
               {committed ? "Building this one" : "Build this one"}
             </button>
-
-            <div className="grid grid-cols-2 gap-3">
-              <SecondaryAction icon={<MessageCircle size={16} />} label="Chat" accent={BRAND.lavender} onClick={() => setSheet("chat")} />
-              <SecondaryAction icon={<Zap size={16} />} label="Romiia Agent" accent={BRAND.blue} onClick={() => setSheet("agent")} />
-            </div>
           </aside>
         </div>
       </main>
