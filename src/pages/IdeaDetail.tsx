@@ -542,12 +542,13 @@ function StatusPanel({
   );
 }
 
-/** Right-hand zone of the mission-control layout — the "way too cool"
- *  replacement for a list of button-rows, this time a HUD console: a rail
- *  of seven glowing module nodes wired to a single live readout panel.
- *  Click a node, the panel re-materializes with a scanline sweep and that
- *  module's data; click OPEN to actually enter it. A dashboard you
- *  operate, not a list you scroll or a wheel you spin. */
+/** Right-hand zone of the mission-control layout. Previously this made you
+ *  click a node just to see what it was, then click again to open it — two
+ *  clicks to read one line of text. Per explicit direction to minimize
+ *  clicks: all seven modules sit visible at once in a grid (nothing hidden
+ *  behind a selector), hovering (or keyboard-focusing) one previews its
+ *  full detail in the readout panel below with zero clicks, and a single
+ *  click on a tile opens it directly — no separate OPEN step. */
 function HUDConsole({
   nodes, activeIdx, onSelect, onOpen,
 }: {
@@ -569,93 +570,93 @@ function HUDConsole({
     >
       <HUDCorners color={`${active.accent}90`} />
       <span className="text-[9px] font-semibold tracking-[0.18em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
-        {`MODULES · ${activeIdx + 1}/${nodes.length}`}
+        MODULES · HOVER TO PREVIEW
       </span>
 
-      <div className="flex flex-1 gap-4">
-        {/* Rail — seven nodes on a glowing conduit, evenly spaced to match
-           the readout panel's height so the wiring reads as intentional. */}
-        <div className="relative flex shrink-0 flex-col items-center justify-between py-0.5" style={{ width: 32 }}>
-          <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: "rgba(255,255,255,0.08)" }} />
-          {nodes.map((n, i) => {
-            const isActive = i === activeIdx;
-            return (
-              <button
-                key={i}
-                onClick={() => onSelect(i)}
-                aria-label={n.title}
-                className="relative z-10 flex h-7 w-7 items-center justify-center rounded-lg transition-all duration-200"
-                style={{
-                  background: isActive ? `linear-gradient(135deg, ${n.accent}55, ${n.accent}20)` : "rgba(8,8,12,0.92)",
-                  border: `1px solid ${isActive ? n.accent : "rgba(255,255,255,0.13)"}`,
-                  color: isActive ? "#fff" : "rgba(255,255,255,0.4)",
-                  boxShadow: isActive ? `0 0 14px ${n.accent}70` : "none",
-                  transform: isActive ? "scale(1.12)" : "scale(1)",
-                }}
+      {/* All seven, always visible — nothing to click through just to see
+         what's here. Each tile is its own real target: one click opens it. */}
+      <div className="grid grid-cols-4 gap-2">
+        {nodes.map((n, i) => {
+          const isActive = i === activeIdx;
+          return (
+            <button
+              key={i}
+              onMouseEnter={() => onSelect(i)}
+              onFocus={() => onSelect(i)}
+              onClick={() => onOpen(i)}
+              className="flex flex-col items-start gap-1.5 rounded-xl px-2.5 py-2 text-left transition-all duration-150"
+              style={{
+                background: isActive ? `linear-gradient(135deg, ${n.accent}30, ${n.accent}0F)` : "rgba(255,255,255,0.03)",
+                border: `1px solid ${isActive ? `${n.accent}90` : "rgba(255,255,255,0.09)"}`,
+                boxShadow: isActive ? `0 0 14px ${n.accent}45` : "none",
+              }}
+            >
+              <span
+                className="flex h-6 w-6 items-center justify-center rounded-md [&>svg]:h-3.5 [&>svg]:w-3.5"
+                style={{ background: `${n.accent}22`, color: n.accent }}
               >
                 {n.icon}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Readout panel — re-materializes on every switch with a quick
-           scanline sweep instead of a plain crossfade. */}
-        <div
-          className="relative flex-1 overflow-hidden rounded-2xl px-4 py-3.5"
-          style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${active.accent}25` }}
-        >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeIdx}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="flex h-full flex-col"
-            >
-              <motion.span
-                initial={{ opacity: 0.55, top: "0%" }}
-                animate={{ opacity: 0, top: "100%" }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="pointer-events-none absolute inset-x-0 z-10 h-8"
-                style={{ background: `linear-gradient(180deg, transparent, ${active.accent}35, transparent)` }}
-              />
-
-              <span className="text-[10px] font-semibold tracking-[0.1em]" style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}CC` }}>
-                {`// 0${activeIdx + 1}  ${active.title.toUpperCase()}`}
               </span>
+              <span className="line-clamp-1 text-[10.5px] font-semibold leading-tight text-white">{n.title}</span>
+            </button>
+          );
+        })}
+      </div>
 
-              <div className="mt-2 flex flex-1 items-start gap-3">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ background: `${active.accent}22`, color: active.accent }}
-                >
-                  {active.icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[15px] font-semibold text-white">{active.title}</h3>
-                  <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-white/55">{active.preview}</p>
-                </div>
-              </div>
+      {/* Readout panel — tracks whichever tile is hovered/focused, no click
+         required; re-materializes with a quick scanline sweep. */}
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden rounded-2xl px-4 py-3.5"
+        style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${active.accent}25` }}
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeIdx}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="flex h-full flex-col"
+          >
+            <motion.span
+              initial={{ opacity: 0.55, top: "0%" }}
+              animate={{ opacity: 0, top: "100%" }}
+              transition={{ duration: 0.4, ease: "easeOut" }}
+              className="pointer-events-none absolute inset-x-0 z-10 h-8"
+              style={{ background: `linear-gradient(180deg, transparent, ${active.accent}35, transparent)` }}
+            />
 
-              {typeof active.barPct === "number" && (
-                <span className="mt-2 block h-[3px] w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
-                  <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
-                </span>
-              )}
+            <span className="text-[10px] font-semibold tracking-[0.1em]" style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}CC` }}>
+              {`// 0${activeIdx + 1}  ${active.title.toUpperCase()}`}
+            </span>
 
-              <button
-                onClick={() => onOpen(activeIdx)}
-                className="group mt-auto flex items-center gap-1.5 self-end pt-2 text-[11px] font-semibold tracking-[0.08em] transition-colors"
-                style={{ fontFamily: STUDIO.fontMono, color: active.accent }}
+            <div className="mt-1.5 flex flex-1 items-start gap-3">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: `${active.accent}22`, color: active.accent }}
               >
-                OPEN
-                <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
-              </button>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+                {active.icon}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[14px] font-semibold text-white">{active.title}</h3>
+                <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-relaxed text-white/55">{active.preview}</p>
+              </div>
+            </div>
+
+            {typeof active.barPct === "number" && (
+              <span className="mt-1.5 block h-[3px] w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
+                <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
+              </span>
+            )}
+
+            <span
+              className="mt-auto self-end pt-1.5 text-[10px] font-semibold tracking-[0.08em]"
+              style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}90` }}
+            >
+              CLICK TILE TO OPEN
+            </span>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );
