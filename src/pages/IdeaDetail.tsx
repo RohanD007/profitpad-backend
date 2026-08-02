@@ -316,7 +316,7 @@ export default function IdeaDetail() {
       <StrategySheet key={refreshKey} open={sheet === "strategy"} onClose={() => setSheet(null)} idea={idea} />
       <BreakdownSheet key={refreshKey} open={sheet === "breakdown"} onClose={() => setSheet(null)} idea={idea} />
       {dek && user && <AgentSheet open={sheet === "agent"} onClose={() => setSheet(null)} idea={idea} dek={dek} userId={user.id} />}
-      {dek && <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} dek={dek} onPatch={applyPatch} />}
+      {dek && <ChatSheet open={sheet === "chat"} onClose={() => setSheet(null)} idea={idea} dek={dek} onPatch={applyPatch} onOpenBuild={() => setSheet("build")} />}
       <ScoreExplainSheet open={sheet === "explain"} onClose={() => setSheet(null)} idea={idea} />
     </AppShell>
   );
@@ -1688,9 +1688,9 @@ function summaryLine(run: AgentRun): string {
 // ---------------------------------------------------------------------------
 
 function ChatSheet({
-  open, onClose, idea, dek, onPatch,
+  open, onClose, idea, dek, onPatch, onOpenBuild,
 }: {
-  open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey; onPatch: (patch: ContentPatch) => Promise<void>;
+  open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey; onPatch: (patch: ContentPatch) => Promise<void>; onOpenBuild: () => void;
 }) {
   // Lazy-init from localStorage so the conversation survives closing the
   // sheet or reloading the page, then mirror every change back to storage —
@@ -1727,6 +1727,10 @@ function ChatSheet({
   // recognized as stale and ignored instead of clobbering fresh state.
   const websiteEditRequestId = useRef(0);
   const patchRequestId = useRef(0);
+  // Set right after a website edit lands, so there's an unmissable, one-click
+  // "go look at it" action instead of a plain sentence buried in the log —
+  // the founder shouldn't have to go hunting for Build It themselves.
+  const [siteReady, setSiteReady] = useState(false);
 
   const revealReply = async (text: string) => {
     const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
@@ -1767,6 +1771,7 @@ function ChatSheet({
         setPatchError(null);
       } else if (res.target === "website" && res.websiteInstruction) {
         setPendingWebsiteEdit(res.websiteInstruction);
+        setSiteReady(false); // a fresh edit is proposed — the last "view it" no longer reflects the latest ask
       }
       await revealReply(res.reply);
     } catch {
@@ -1790,7 +1795,8 @@ function ChatSheet({
       await editLandingPageHTML(current, idea, idea.id, dek, instruction);
       if (websiteEditRequestId.current !== myRequestId) return; // dismissed/superseded while this was in flight
       setPendingWebsiteEdit(null);
-      setMessages((m) => [...m, { role: "assistant", content: "Done — open Build It to see the updated site." }]);
+      setMessages((m) => [...m, { role: "assistant", content: "Done — your site's updated." }]);
+      setSiteReady(true);
     } catch (err) {
       if (websiteEditRequestId.current !== myRequestId) return;
       // Left in place (not cleared) on failure — including a timeout, see
@@ -1845,7 +1851,7 @@ function ChatSheet({
         {/* Capped + internally scrollable so the Send button and input stay
             reachable right below it, instead of getting pushed further down
             the sheet's own scroll as the conversation grows. */}
-        <div className="flex max-h-[45vh] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
+        <div className="flex max-h-[62vh] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
           {messages.length === 0 && <p className="text-sm text-white/45">Ask anything, or tell it what to change — the idea's fields, Strategy, Breakdown, Validate, or the generated website.</p>}
           {messages.map((m, i) => (
             <div
@@ -1869,13 +1875,14 @@ function ChatSheet({
             </div>
           )}
           {pendingPatch && (
-            <Surface radius={14} className="w-full max-w-md self-start p-3.5">
+            <Surface radius={14} className="w-full max-w-xl self-start p-3.5">
               <p className="mb-2 text-xs font-semibold text-white/50">Proposed change — edit anything before applying</p>
               <textarea
                 value={patchText}
                 onChange={(e) => { setPatchText(e.target.value); setPatchError(null); }}
                 spellCheck={false}
-                className="mb-2 max-h-48 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 font-mono text-xs text-white/80 outline-none"
+                rows={10}
+                className="mb-2 max-h-80 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 font-mono text-xs text-white/80 outline-none"
                 style={{ border: `1px solid ${patchError ? BRAND.orange : BRAND.stroke}` }}
               />
               {patchError && <p className="mb-2 text-xs" style={{ color: BRAND.orange }}>{patchError}</p>}
@@ -1890,13 +1897,14 @@ function ChatSheet({
             </Surface>
           )}
           {pendingWebsiteEdit && (
-            <Surface radius={14} className="w-full max-w-md self-start p-3.5">
+            <Surface radius={14} className="w-full max-w-xl self-start p-3.5">
               <p className="mb-2 text-xs font-semibold text-white/50">Proposed website change — edit anything before applying</p>
               <textarea
                 value={pendingWebsiteEdit}
                 onChange={(e) => setPendingWebsiteEdit(e.target.value)}
                 spellCheck={false}
-                className="mb-2 max-h-40 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 text-xs text-white/80 outline-none"
+                rows={10}
+                className="mb-2 max-h-80 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2.5 text-[13px] leading-relaxed text-white/80 outline-none"
                 style={{ border: `1px solid ${BRAND.stroke}` }}
               />
               <div className="flex gap-2">
@@ -1907,6 +1915,17 @@ function ChatSheet({
                     has an escape hatch instead of trapping the founder. */}
                 <SmallButton onClick={dismissWebsiteEdit}>Dismiss</SmallButton>
               </div>
+            </Surface>
+          )}
+          {siteReady && (
+            <Surface radius={14} className="flex w-full max-w-xl items-center justify-between gap-3 self-start p-3.5">
+              <p className="text-sm text-white">Your site's updated — you can check it out now.</p>
+              <SmallButton
+                primary
+                onClick={() => { setSiteReady(false); onOpenBuild(); }}
+              >
+                View site
+              </SmallButton>
             </Surface>
           )}
         </div>
