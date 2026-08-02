@@ -70,6 +70,39 @@ function numbered(points: string[]): string {
   return points.map((p, i) => `${i + 1}. ${p}`).join("\n");
 }
 
+const CHAT_HISTORY_LIMIT = 200; // cap so one long-running conversation can't grow localStorage unbounded
+
+function chatHistoryKey(ideaId: string): string {
+  return `romiia:chatHistory:${ideaId}`;
+}
+
+/** Reads this idea's saved chat history. Device-local only, by design — it's
+ *  a scratchpad conversation, not synced content like the idea fields or the
+ *  generated website, so there's no Supabase mirror to keep in sync across
+ *  devices. Returns [] if nothing's saved yet or storage is unavailable. */
+export function loadChatHistory(ideaId: string): ChatMessage[] {
+  try {
+    const raw = localStorage.getItem(chatHistoryKey(ideaId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChatMessage[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Mirrors the conversation to localStorage on every change, wrapped in
+ *  try/catch so it degrades silently if storage is unavailable/full — chat
+ *  should keep working in-memory even if persistence can't. */
+export function saveChatHistory(ideaId: string, messages: ChatMessage[]): void {
+  try {
+    const trimmed = messages.length > CHAT_HISTORY_LIMIT ? messages.slice(messages.length - CHAT_HISTORY_LIMIT) : messages;
+    localStorage.setItem(chatHistoryKey(ideaId), JSON.stringify(trimmed));
+  } catch {
+    // storage unavailable/full — nothing to do, chat still works this session
+  }
+}
+
 /** Builds the "here's everything that currently exists for this idea"
  *  context block the model needs to make a scoped, preserve-everything-else
  *  edit — without this, it has no way to know what NOT to change. Sections

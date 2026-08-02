@@ -15,7 +15,7 @@ import { loadValidation, peekValidation, applyValidatePatch, type ValidationResu
 import { landingPageHTML, editLandingPageHTML, cachedLandingHTML } from "@/lib/landingPage";
 import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
-import { chatWithIdea, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
+import { chatWithIdea, loadChatHistory, saveChatHistory, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
 import { loadDeepDive, peekDeepDive, applyDeepDivePatch, type DeepDive } from "@/lib/deepDive";
 import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
@@ -1692,12 +1692,27 @@ function ChatSheet({
 }: {
   open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey; onPatch: (patch: ContentPatch) => Promise<void>;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Lazy-init from localStorage so the conversation survives closing the
+  // sheet or reloading the page, then mirror every change back to storage —
+  // device-local only, same pattern as landingPage.ts's HTML cache.
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory(idea.id));
+  useEffect(() => {
+    setMessages(loadChatHistory(idea.id));
+  }, [idea.id]);
+  useEffect(() => {
+    saveChatHistory(idea.id, messages);
+  }, [idea.id, messages]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingPatch, setPendingPatch] = useState<ContentPatch | null>(null);
+  // The patch itself stays structured (onPatch needs real objects/arrays),
+  // but what's shown for editing is its JSON text — the founder can type,
+  // delete, or rewrite anything in it before applying; re-parsed on Apply.
+  const [patchText, setPatchText] = useState("");
+  const [patchError, setPatchError] = useState<string | null>(null);
   const [pendingWebsiteEdit, setPendingWebsiteEdit] = useState<string | null>(null);
   const [applyingWebsiteEdit, setApplyingWebsiteEdit] = useState(false);
+  const [applyingPatch, setApplyingPatch] = useState(false);
   // Two distinct waiting states, shown one after another instead of a single
   // opaque spinner: "thinking" while the model call is in flight (nothing to
   // show yet), then a word-by-word reveal of the reply once it comes back —
@@ -1743,6 +1758,8 @@ function ChatSheet({
       setThinking(false);
       if (res.target === "content" && res.patch && Object.keys(res.patch).length) {
         setPendingPatch(res.patch);
+        setPatchText(JSON.stringify(res.patch, null, 2));
+        setPatchError(null);
       } else if (res.target === "website" && res.websiteInstruction) {
         setPendingWebsiteEdit(res.websiteInstruction);
       }
@@ -1756,17 +1773,45 @@ function ChatSheet({
   };
 
   const applyWebsiteEdit = async () => {
-    if (!pendingWebsiteEdit) return;
+    // Reads whatever is currently in the textarea, not a stale copy — so an
+    // edit the founder made to the instruction before hitting Apply is what
+    // actually gets sent.
+    const instruction = pendingWebsiteEdit?.trim();
+    if (!instruction) return;
     setApplyingWebsiteEdit(true);
     try {
       const current = await landingPageHTML(idea, idea.id, dek);
-      await editLandingPageHTML(current, idea, idea.id, dek, pendingWebsiteEdit);
+      await editLandingPageHTML(current, idea, idea.id, dek, instruction);
       setPendingWebsiteEdit(null);
       setMessages((m) => [...m, { role: "assistant", content: "Done — open Build It to see the updated site." }]);
     } catch (err) {
+      // Left in place (not cleared) on failure — including a timeout, see
+      // aiProxy.ts — so the founder can just hit Apply again (or tweak the
+      // instruction first) instead of having to re-ask the whole question.
       setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't update the site — try again." }]);
     } finally {
       setApplyingWebsiteEdit(false);
+    }
+  };
+
+  const applyPatch = async () => {
+    let parsed: ContentPatch;
+    try {
+      parsed = JSON.parse(patchText);
+    } catch {
+      setPatchError("That's not valid JSON — fix the syntax (or hit Dismiss and ask again) before applying.");
+      return;
+    }
+    setPatchError(null);
+    setApplyingPatch(true);
+    try {
+      await onPatch(parsed);
+      setPendingPatch(null);
+      setPatchText("");
+    } catch (err) {
+      setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't apply that change — try again." }]);
+    } finally {
+      setApplyingPatch(false);
     }
   };
 
@@ -1800,21 +1845,38 @@ function ChatSheet({
             </div>
           )}
           {pendingPatch && (
-            <Surface radius={14} className="self-start p-3.5">
-              <p className="mb-2 text-xs font-semibold text-white/50">Proposed change</p>
-              <pre className="mb-2 max-w-md overflow-auto text-xs text-white/70">{JSON.stringify(pendingPatch, null, 2)}</pre>
+            <Surface radius={14} className="w-full max-w-md self-start p-3.5">
+              <p className="mb-2 text-xs font-semibold text-white/50">Proposed change — edit anything before applying</p>
+              <textarea
+                value={patchText}
+                onChange={(e) => { setPatchText(e.target.value); setPatchError(null); }}
+                spellCheck={false}
+                className="mb-2 max-h-48 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 font-mono text-xs text-white/80 outline-none"
+                style={{ border: `1px solid ${patchError ? BRAND.orange : BRAND.stroke}` }}
+              />
+              {patchError && <p className="mb-2 text-xs" style={{ color: BRAND.orange }}>{patchError}</p>}
               <div className="flex gap-2">
-                <SmallButton primary onClick={async () => { await onPatch(pendingPatch); setPendingPatch(null); }}>Apply</SmallButton>
-                <SmallButton onClick={() => setPendingPatch(null)}>Dismiss</SmallButton>
+                <SmallButton primary onClick={applyPatch} disabled={applyingPatch}>
+                  {applyingPatch ? "Applying…" : "Apply"}
+                </SmallButton>
+                <SmallButton onClick={() => { setPendingPatch(null); setPatchText(""); setPatchError(null); }} disabled={applyingPatch}>
+                  Dismiss
+                </SmallButton>
               </div>
             </Surface>
           )}
           {pendingWebsiteEdit && (
-            <Surface radius={14} className="self-start p-3.5">
-              <p className="mb-2 text-xs font-semibold text-white/50">Proposed website change</p>
-              <p className="mb-2 max-w-md text-xs text-white/70">{pendingWebsiteEdit}</p>
+            <Surface radius={14} className="w-full max-w-md self-start p-3.5">
+              <p className="mb-2 text-xs font-semibold text-white/50">Proposed website change — edit anything before applying</p>
+              <textarea
+                value={pendingWebsiteEdit}
+                onChange={(e) => setPendingWebsiteEdit(e.target.value)}
+                spellCheck={false}
+                className="mb-2 max-h-40 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 text-xs text-white/80 outline-none"
+                style={{ border: `1px solid ${BRAND.stroke}` }}
+              />
               <div className="flex gap-2">
-                <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit}>
+                <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit || !pendingWebsiteEdit.trim()}>
                   {applyingWebsiteEdit ? "Updating…" : "Apply"}
                 </SmallButton>
                 <SmallButton onClick={() => setPendingWebsiteEdit(null)} disabled={applyingWebsiteEdit}>Dismiss</SmallButton>
