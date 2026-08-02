@@ -14,7 +14,7 @@ type SortMode = "newest" | "oldest" | "favorites";
 // Paged instead of one long scroll — enough rows/cards per page to fill the
 // no-scroll viewport (min-h-[calc(100svh-150px)]), an arrow footer flips
 // between pages instead of the user scrolling to find older ideas.
-const LIST_PAGE_SIZE = 4;
+const LIST_PAGE_SIZE = 5;
 const GRID_PAGE_SIZE = 4;
 
 // Web port of HistoryView.swift: header with saved-idea count + grid/list
