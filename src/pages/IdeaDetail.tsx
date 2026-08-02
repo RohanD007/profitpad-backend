@@ -68,7 +68,7 @@ export default function IdeaDetail() {
   const [journeyDone, setJourneyDone] = useState(0);
   const [favBusy, setFavBusy] = useState(false);
   // Which orbit-dial node is currently focused (browsed via the wheel, not
-  // yet opened) — see SwipeDeck below.
+  // yet opened) — see HUDConsole below.
   const [activeIdx, setActiveIdx] = useState(0);
   // Bumped after any chat-driven edit to Strategy/Breakdown/Validate — those
   // sheets/cards cache their own generation in a local `dd`/`result` state
@@ -228,9 +228,9 @@ export default function IdeaDetail() {
     ? `${agentRunCount} run${agentRunCount === 1 ? "" : "s"} so far — deploys, emails & drafts posts for you`
     : "Deploys, emails signups & drafts your next post — automatically";
 
-  // The seven things you can do with an idea, browsed as a stack of cards
-  // you swipe through instead of a list of rows — Landing Page leads since
-  // it's the thing you actually get, Chat trails since it's the open-ended one.
+  // The seven things you can do with an idea, browsed as modules on a HUD
+  // console instead of a list of rows — Landing Page leads since it's the
+  // thing you actually get, Chat trails since it's the open-ended one.
   const NODES: { sheet: SheetId; icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[] = [
     { sheet: "build", icon: <Sparkles size={19} />, title: "Landing Page & Build Kit", preview: landingPreview, accent: BRAND.cyan },
     { sheet: "validate", icon: <ShieldCheck size={19} />, title: "Validate", preview: validatePreview, accent: BRAND.cyan },
@@ -250,26 +250,35 @@ export default function IdeaDetail() {
         <div className="mb-4 flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:text-white"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
           >
             <ChevronLeft size={16} />
           </button>
           <motion.button
             onClick={onToggleFavorite}
             whileTap={{ scale: 0.9 }}
-            className="flex h-9 w-9 items-center justify-center rounded-full"
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-lg"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
           >
             <Heart size={16} fill={idea.isFavorite ? BRAND.mauve : "none"} color={idea.isFavorite ? BRAND.mauve : "rgba(255,255,255,0.6)"} />
           </motion.button>
         </div>
 
-        {/* Page title sits bare on the page background, like a Notion doc
-           title or an App Store product name — not boxed in its own card,
-           no eyebrow tag above it. Big warm display title, real paragraph
-           of tagline. */}
+        {/* A live status readout above the title instead of a plain eyebrow
+           tag — "// idea, N% ready" in mono with a pulsing dot, like a
+           system online indicator. Sets up the HUD language the rest of
+           the page runs with. */}
         <div className="mb-4 max-w-2xl">
+          <div className="mb-1.5 flex items-center gap-2">
+            <span className="relative flex h-[6px] w-[6px] shrink-0">
+              <span className="absolute inset-0 animate-ping rounded-full" style={{ background: BRAND.green, opacity: 0.6 }} />
+              <span className="relative h-full w-full rounded-full" style={{ background: BRAND.green, boxShadow: `0 0 6px ${BRAND.green}` }} />
+            </span>
+            <span className="text-[10px] font-semibold tracking-[0.18em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
+              {`// IDEA · ${compositeScore}% READY`}
+            </span>
+          </div>
           <h1
             ref={titleRef}
             className="text-[28px] font-semibold leading-[1.08] text-white sm:text-[36px]"
@@ -282,47 +291,21 @@ export default function IdeaDetail() {
           </p>
         </div>
 
-        {/* Readiness snapshot + the build toggle share one strip instead of
-           a big orange CTA button — committing to an idea is a state you're
-           in, not an action you click, so it reads as a switch (with a
-           quiet "why?" link) rather than another button on the page. */}
-        <div
-          className="bento-tile mb-4 flex flex-col gap-4 rounded-[24px] p-4 sm:flex-row sm:items-center sm:justify-between"
-          style={{
-            background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
-            border: "1px solid rgba(255,255,255,0.09)",
-            boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
-          }}
-        >
-          <div className="flex items-center gap-4">
-            <ScoreArc label="Readiness" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={60} />
-            <div className="flex flex-col gap-1.5">
-              <ScoreStat label="Demand" value={idea.score} accent={BRAND.lavender} />
-              <ScoreStat label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
-              <ScoreStat label="Feasible" value={idea.potential} accent={BRAND.green} />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSheet("explain")}
-              className="hidden items-center gap-1.5 text-[11px] font-semibold transition-colors hover:text-white sm:flex"
-              style={{ color: `${BRAND.lavender}CC` }}
-            >
-              <Sparkle size={10} />
-              Why?
-            </button>
-            <BuildToggle committed={committed} onToggle={toggleCommit} />
-          </div>
+        {/* Mission-control layout — a status panel (readiness gauge, score
+           meters, build toggle) beside a HUD console (a rail of glowing
+           module nodes wired to a live readout panel) instead of a stacked
+           card list. A real two-zone desktop dashboard, not a phone screen
+           stretched wide — and short enough that the page never scrolls. */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr] lg:items-stretch">
+          <StatusPanel
+            idea={idea}
+            compositeScore={compositeScore}
+            committed={committed}
+            onToggle={toggleCommit}
+            onExplain={() => setSheet("explain")}
+          />
+          <HUDConsole nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
         </div>
-
-        {/* Swipe deck — instead of a stacked list of button-rows, the seven
-           things you can do live as a physical deck of cards, peeking two
-           deep. Drag left/right (or use the dots) to riffle through the
-           stack, tap the top card to open it. A deck you flip through, not
-           a list you scroll — and shorter than six-plus stacked rows, so
-           the page fits in view without scrolling. */}
-        <SwipeDeck nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -426,49 +409,76 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
   );
 }
 
-/** A soft rounded stat chip (label left, number right) inside the sidebar's
- *  readiness card — a pastel-tinted row instead of a mono ticker line, to
- *  read warmer and more like an Apple/Notion property list. */
-function ScoreStat({ label, value, accent }: { label: string; value: number; accent: string }) {
+/** Four small L-brackets at a panel's corners — the one signature device
+ *  this redesign spends its boldness on, borrowed straight from the
+ *  "technical schematic" language theme.ts already calls for (fontMono +
+ *  corner brackets) but that no page had actually built yet. Parent must
+ *  be `position: relative`. */
+function HUDCorners({ color }: { color: string }) {
+  const base = "pointer-events-none absolute h-[10px] w-[10px]";
   return (
-    <div className="flex items-center gap-3 rounded-xl px-3 py-1.5" style={{ background: `${accent}14` }}>
-      <span className="flex items-center gap-2 text-[12.5px] font-medium text-white/70">
-        <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: accent }} />
-        {label}
+    <>
+      <span className={`${base} left-0 top-0 rounded-tl-[3px] border-l-2 border-t-2`} style={{ borderColor: color }} />
+      <span className={`${base} right-0 top-0 rounded-tr-[3px] border-r-2 border-t-2`} style={{ borderColor: color }} />
+      <span className={`${base} bottom-0 left-0 rounded-bl-[3px] border-b-2 border-l-2`} style={{ borderColor: color }} />
+      <span className={`${base} bottom-0 right-0 rounded-br-[3px] border-b-2 border-r-2`} style={{ borderColor: color }} />
+    </>
+  );
+}
+
+/** A thin glowing meter bar instead of a pastel stat chip — "DEMAND
+ *  [████████░░] 80" read as live telemetry, not a settings row. */
+function HUDMeter({ label, value, accent }: { label: string; value: number; accent: string }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="w-[54px] shrink-0 text-[9px] font-semibold tracking-[0.13em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
+        {label.toUpperCase()}
       </span>
-      <span className="text-[13.5px] font-bold text-white">{value}</span>
+      <span className="relative h-[5px] flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
+        <motion.span
+          initial={{ width: 0 }}
+          animate={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+          transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+          className="absolute inset-y-0 left-0 rounded-full"
+          style={{ background: accent, boxShadow: `0 0 8px ${accent}90` }}
+        />
+      </span>
+      <span className="w-[24px] shrink-0 text-right text-[12px] font-bold text-white" style={{ fontFamily: STUDIO.fontMono }}>
+        {value}
+      </span>
     </div>
   );
 }
 
-/** A quieter secondary action beside the bold primary CTA — soft pastel
- *  tint, rounded-2xl, icon + label stacked, matching the sidebar's warm
- *  card language instead of a flat toolbar segment. */
-/** Committing to an idea is a state, not a one-off click — so instead of a
- *  filled CTA button this is a labeled switch: icon + status text on the
- *  left, a sliding pill toggle on the right. Still a real <button> for
- *  accessibility/click target, just styled like a settings row rather than
- *  a gradient call-to-action. */
+/** Committing to an idea is a state, not a one-off click — a labeled switch
+ *  rather than a gradient CTA. Restyled to match the HUD language (mono
+ *  eyebrow, squared badge, glow when active) but functionally unchanged. */
 function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: () => void }) {
   return (
     <button
       onClick={onToggle}
-      className="flex shrink-0 items-center justify-between gap-4 rounded-2xl px-4 py-3 transition-colors sm:min-w-[240px]"
+      className="flex w-full shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition-colors"
       style={{
         background: committed ? `${BRAND.green}14` : "rgba(255,255,255,0.035)",
-        border: `1px solid ${committed ? `${BRAND.green}35` : "rgba(255,255,255,0.09)"}`,
+        border: `1px solid ${committed ? `${BRAND.green}40` : "rgba(255,255,255,0.1)"}`,
       }}
     >
       <span className="flex items-center gap-2.5 text-left">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-          style={{ background: committed ? `${BRAND.green}22` : "rgba(255,255,255,0.06)", color: committed ? BRAND.green : "rgba(255,255,255,0.6)" }}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+          style={{
+            background: committed ? `${BRAND.green}22` : "rgba(255,255,255,0.06)",
+            color: committed ? BRAND.green : "rgba(255,255,255,0.6)",
+            boxShadow: committed ? `0 0 10px ${BRAND.green}50` : "none",
+          }}
         >
           {committed ? <Check size={15} /> : <Flag size={14} />}
         </span>
         <span>
-          <span className="block text-[13.5px] font-semibold text-white">{committed ? "Building this one" : "Build this one"}</span>
-          <span className="block text-[11px] text-white/45">{committed ? "Tap to unmark" : "Start your build journey"}</span>
+          <span className="block text-[9px] font-semibold tracking-[0.13em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
+            BUILD STATUS
+          </span>
+          <span className="block text-[13px] font-semibold text-white">{committed ? "Active" : "Start build"}</span>
         </span>
       </span>
       <span
@@ -479,30 +489,66 @@ function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: ()
           layout
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
           className="absolute top-0.5 h-5 w-5 rounded-full bg-white"
-          style={{ left: committed ? 22 : 2 }}
+          style={{ left: committed ? 22 : 2, boxShadow: committed ? `0 0 8px ${BRAND.green}` : "none" }}
         />
       </span>
     </button>
   );
 }
 
-// ---------------------------------------------------------------------------
-// InsightRow — a row inside the grouped insight surface, not its own card.
-// Shows a real line of whatever's already cached (pitch, demand read, live
-// URL, milestone count) so the page tells you something before you tap,
-// instead of a mystery icon you have to open to decode. An optional thin
-// progress bar (barPct) covers Build journey. `isLast` drops the hairline
-// divider so the group's own rounded corner isn't cut by a stray border.
-// Generous padding + a soft squircle icon badge, matching the sidebar's
-// warm Apple/Notion-style card language instead of a dense settings row.
-// ---------------------------------------------------------------------------
-/** SwipeDeck — the "way too cool" replacement for a list of button-rows.
- *  Seven destinations sit as a physical deck of cards, peeking two deep
- *  behind the top one. Drag the top card left/right (or tap a dot) to
- *  riffle to the next one — it flies out and the next card in the stack
- *  scales up to take its place. Tap the top card itself to open it. A deck
- *  you flip through, not a list you scroll — shorter than stacked rows. */
-function SwipeDeck({
+/** Left-hand zone of the mission-control layout — readiness gauge, three
+ *  meter bars, and the build toggle, framed like an instrument panel. */
+function StatusPanel({
+  idea, compositeScore, committed, onToggle, onExplain,
+}: {
+  idea: StoredIdea; compositeScore: number; committed: boolean; onToggle: () => void; onExplain: () => void;
+}) {
+  return (
+    <div
+      className="bento-tile relative flex flex-col gap-4 rounded-[20px] p-5"
+      style={{
+        background: "linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))",
+        border: `1px solid ${BRAND.lavender}22`,
+        boxShadow: `0 30px 60px -30px ${BRAND.lavender}35`,
+      }}
+    >
+      <HUDCorners color={`${BRAND.lavender}90`} />
+      <span className="text-[9px] font-semibold tracking-[0.18em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
+        SYSTEM READOUT
+      </span>
+
+      <div className="flex items-center gap-4">
+        <ScoreArc label="Ready" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={72} />
+        <div className="flex flex-1 flex-col gap-2.5">
+          <HUDMeter label="Demand" value={idea.score} accent={BRAND.lavender} />
+          <HUDMeter label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
+          <HUDMeter label="Feasible" value={idea.potential} accent={BRAND.green} />
+        </div>
+      </div>
+
+      <button
+        onClick={onExplain}
+        className="flex items-center gap-1.5 self-start text-[11px] font-semibold transition-colors hover:text-white"
+        style={{ color: `${BRAND.lavender}CC` }}
+      >
+        <Sparkle size={10} />
+        Why these scores?
+      </button>
+
+      <div className="mt-auto pt-1">
+        <BuildToggle committed={committed} onToggle={onToggle} />
+      </div>
+    </div>
+  );
+}
+
+/** Right-hand zone of the mission-control layout — the "way too cool"
+ *  replacement for a list of button-rows, this time a HUD console: a rail
+ *  of seven glowing module nodes wired to a single live readout panel.
+ *  Click a node, the panel re-materializes with a scanline sweep and that
+ *  module's data; click OPEN to actually enter it. A dashboard you
+ *  operate, not a list you scroll or a wheel you spin. */
+function HUDConsole({
   nodes, activeIdx, onSelect, onOpen,
 }: {
   nodes: { icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[];
@@ -510,115 +556,113 @@ function SwipeDeck({
   onSelect: (i: number) => void;
   onOpen: (i: number) => void;
 }) {
-  const [dir, setDir] = useState(1);
-  const count = nodes.length;
   const active = nodes[activeIdx];
-  // Guards tap-to-open against being fired by a fast/flicked drag — Framer's
-  // own tap-vs-pan disambiguation can be timing-sensitive, so track real
-  // movement ourselves and swallow the next tap if the pointer actually
-  // travelled instead of just being pressed.
-  const draggedRef = useRef(false);
-
-  const go = (delta: number) => {
-    setDir(delta);
-    onSelect(((activeIdx + delta) % count + count) % count);
-  };
 
   return (
-    <div className="mx-auto flex w-full max-w-[420px] flex-col items-center gap-3">
-      <div className="relative h-[168px] w-full">
-        {/* Two cards peeking behind the top one — purely decorative, just
-           enough offset/scale/fade to read as "there's more in the stack". */}
-        {[2, 1].map((offset) => {
-          const n = nodes[(activeIdx + offset) % count];
-          return (
-            <div
-              key={offset}
-              className="pointer-events-none absolute inset-0 rounded-[26px]"
-              style={{
-                transform: `scale(${1 - offset * 0.045}) translateY(${offset * 9}px)`,
-                background: `linear-gradient(165deg, ${n.accent}12, rgba(255,255,255,0.02))`,
-                border: `1px solid rgba(255,255,255,${0.1 - offset * 0.02})`,
-                opacity: 1 - offset * 0.32,
-                zIndex: 10 - offset,
-              }}
-            />
-          );
-        })}
+    <div
+      className="bento-tile relative flex h-full flex-col gap-3 rounded-[20px] p-5 transition-colors duration-300"
+      style={{
+        background: "linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))",
+        border: `1px solid ${active.accent}30`,
+        boxShadow: `0 30px 60px -30px ${active.accent}40`,
+      }}
+    >
+      <HUDCorners color={`${active.accent}90`} />
+      <span className="text-[9px] font-semibold tracking-[0.18em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
+        {`MODULES · ${activeIdx + 1}/${nodes.length}`}
+      </span>
 
-        <AnimatePresence initial={false} custom={dir} mode="popLayout">
-          <motion.div
-            key={activeIdx}
-            custom={dir}
-            variants={{
-              enter: (d: number) => ({ x: d > 0 ? 70 : -70, opacity: 0, rotate: d > 0 ? 7 : -7, scale: 0.95 }),
-              center: { x: 0, opacity: 1, rotate: 0, scale: 1 },
-              exit: (d: number) => ({ x: d > 0 ? -70 : 70, opacity: 0, rotate: d > 0 ? -7 : 7, scale: 0.95 }),
-            }}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ type: "spring", stiffness: 380, damping: 34 }}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.7}
-            onDragStart={() => { draggedRef.current = false; }}
-            onDrag={(_, info) => {
-              if (Math.abs(info.offset.x) > 8) draggedRef.current = true;
-            }}
-            onDragEnd={(_, info) => {
-              if (info.offset.x < -60) go(1);
-              else if (info.offset.x > 60) go(-1);
-            }}
-            onTap={() => { if (!draggedRef.current) onOpen(activeIdx); }}
-            whileTap={{ scale: 0.98 }}
-            className="absolute inset-0 z-20 flex cursor-grab flex-col justify-between rounded-[26px] p-5 text-left active:cursor-grabbing"
-            style={{
-              background: `linear-gradient(165deg, ${active.accent}22, rgba(255,255,255,0.035))`,
-              border: `1px solid ${active.accent}40`,
-              boxShadow: `0 24px 48px -20px ${active.accent}35, inset 0 1px 0 0 rgba(255,255,255,0.08)`,
-            }}
-          >
-            <div className="flex items-start justify-between">
-              <span
-                className="flex h-10 w-10 items-center justify-center rounded-2xl"
-                style={{ background: `${active.accent}28`, color: active.accent }}
+      <div className="flex flex-1 gap-4">
+        {/* Rail — seven nodes on a glowing conduit, evenly spaced to match
+           the readout panel's height so the wiring reads as intentional. */}
+        <div className="relative flex shrink-0 flex-col items-center justify-between py-0.5" style={{ width: 32 }}>
+          <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2" style={{ background: "rgba(255,255,255,0.08)" }} />
+          {nodes.map((n, i) => {
+            const isActive = i === activeIdx;
+            return (
+              <button
+                key={i}
+                onClick={() => onSelect(i)}
+                aria-label={n.title}
+                className="relative z-10 flex h-7 w-7 items-center justify-center rounded-lg transition-all duration-200"
+                style={{
+                  background: isActive ? `linear-gradient(135deg, ${n.accent}55, ${n.accent}20)` : "rgba(8,8,12,0.92)",
+                  border: `1px solid ${isActive ? n.accent : "rgba(255,255,255,0.13)"}`,
+                  color: isActive ? "#fff" : "rgba(255,255,255,0.4)",
+                  boxShadow: isActive ? `0 0 14px ${n.accent}70` : "none",
+                  transform: isActive ? "scale(1.12)" : "scale(1)",
+                }}
               >
-                {active.icon}
+                {n.icon}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Readout panel — re-materializes on every switch with a quick
+           scanline sweep instead of a plain crossfade. */}
+        <div
+          className="relative flex-1 overflow-hidden rounded-2xl px-4 py-3.5"
+          style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${active.accent}25` }}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeIdx}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="flex h-full flex-col"
+            >
+              <motion.span
+                initial={{ opacity: 0.55, top: "0%" }}
+                animate={{ opacity: 0, top: "100%" }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="pointer-events-none absolute inset-x-0 z-10 h-8"
+                style={{ background: `linear-gradient(180deg, transparent, ${active.accent}35, transparent)` }}
+              />
+
+              <span className="text-[10px] font-semibold tracking-[0.1em]" style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}CC` }}>
+                {`// 0${activeIdx + 1}  ${active.title.toUpperCase()}`}
               </span>
-              <ChevronRight size={16} style={{ color: `${active.accent}CC` }} />
-            </div>
-            <div>
-              <h3 className="text-[16px] font-semibold text-white">{active.title}</h3>
-              <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-white/60">{active.preview}</p>
+
+              <div className="mt-2 flex flex-1 items-start gap-3">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: `${active.accent}22`, color: active.accent }}
+                >
+                  {active.icon}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-semibold text-white">{active.title}</h3>
+                  <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-white/55">{active.preview}</p>
+                </div>
+              </div>
+
               {typeof active.barPct === "number" && (
-                <span className="mt-2 block h-[3px] w-full max-w-[160px] overflow-hidden rounded-full bg-white/8">
+                <span className="mt-2 block h-[3px] w-full overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
                   <span className="block h-full rounded-full" style={{ width: `${active.barPct}%`, background: active.accent }} />
                 </span>
               )}
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
 
-      {/* Dots double as a direct jump and a readout of where you are in the deck. */}
-      <div className="flex items-center gap-1.5">
-        {nodes.map((n, i) => (
-          <button
-            key={i}
-            onClick={() => { setDir(i > activeIdx ? 1 : -1); onSelect(i); }}
-            aria-label={n.title}
-            className="h-[5px] rounded-full transition-all duration-300"
-            style={{
-              width: i === activeIdx ? 16 : 5,
-              background: i === activeIdx ? active.accent : "rgba(255,255,255,0.18)",
-            }}
-          />
-        ))}
+              <button
+                onClick={() => onOpen(activeIdx)}
+                className="group mt-auto flex items-center gap-1.5 self-end pt-2 text-[11px] font-semibold tracking-[0.08em] transition-colors"
+                style={{ fontFamily: STUDIO.fontMono, color: active.accent }}
+              >
+                OPEN
+                <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Build sheet
