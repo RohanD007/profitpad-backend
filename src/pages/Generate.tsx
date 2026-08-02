@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles, Zap, RefreshCw,
   Scissors, Utensils, Wrench, Coffee, GraduationCap, Cross, ShoppingCart,
@@ -41,6 +42,29 @@ const ICON_MAP: Record<string, any> = {
   sparkles: Sparkles,
 };
 
+// A handful of concrete example prompts that cycle through the composer as
+// ghost text — the signature moment of this redesign. Not tied to the
+// procedural spark bank below (those are tap-to-fill starters); this is
+// purely "show, don't tell" texture for what a good prompt looks like,
+// styled like the rotating examples in Perplexity/ChatGPT's own composers.
+const EXAMPLE_PROMPTS = [
+  "A subscription box for local coffee roasters…",
+  "An app that splits rent fairly by room size…",
+  "A marketplace for unused parking spots…",
+  "AI that drafts contractor quotes in minutes…",
+  "A shift-swap app for hospital nurses…",
+];
+
+function useRotatingText(list: string[], active: boolean, intervalMs = 3200) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!active || prefersReducedMotion()) return;
+    const id = setInterval(() => setI((n) => (n + 1) % list.length), intervalMs);
+    return () => clearInterval(id);
+  }, [active, list, intervalMs]);
+  return list[i];
+}
+
 // Web port of GenerateView.swift's `inputScreen`. Same single freeform
 // prompt field (the app passes the SAME string as both "problem" and
 // "advantage" to AIService.generateIdea — not two separate fields), same
@@ -59,10 +83,13 @@ export default function Generate() {
   const [stage, setStage] = useState<"idle" | "generating" | "saving">("idle");
   const [error, setError] = useState<string | null>(null);
   const [sparks, setSparks] = useState<Spark[]>(() => proceduralSparks(4));
+  const [focused, setFocused] = useState(false);
 
   const mainRef = useRef<HTMLElement>(null);
   const refreshIconRef = useRef<SVGSVGElement>(null);
   const generateBounce = usePressBounce<HTMLButtonElement>();
+  const showGhost = !prompt && !focused;
+  const ghostText = useRotatingText(EXAMPLE_PROMPTS, showGhost);
   useEntranceStagger(mainRef, ".gen-reveal", []);
   // Re-stagger just the spark tiles whenever the set changes, independent of
   // the once-on-mount page entrance above.
@@ -115,113 +142,132 @@ export default function Generate() {
     }
   };
 
-  const buttonLabel = stage === "generating" ? "Generating…" : stage === "saving" ? "Saving…" : "Generate";
+  const statusText = stage === "generating" ? "Scoring your idea…" : stage === "saving" ? "Saving…" : null;
 
   return (
     <AppShell activeTab="generate">
-      {/* Whole screen sized to what's actually visible (viewport minus the
-          tab bar + AI disclaimer AppShell reserves below) so a first-time
-          user sees the input, spark ideas AND the Generate button at once —
-          nothing to discover by scrolling. Everything above the button sits
-          in one compact block; the button itself is pinned to the bottom of
-          that space via mt-auto, in normal flow (no fixed overlay, so it can
-          never sit on top of the sparks the way an absolutely-positioned
-          dock could on short viewports). */}
+      {/* Redesigned as a single centered composer — the whole screen sized to
+          what's actually visible (viewport minus the tab bar + AI disclaimer
+          AppShell reserves below), everything vertically centered rather
+          than stacked top-down. There's exactly one focal surface (the
+          input, with Generate embedded in it) instead of a title block +
+          card + grid + separate full-width button competing for attention —
+          input, examples and sparks are all visible on load, nothing to
+          discover by scrolling. */}
       <main
         ref={mainRef}
-        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col px-4 pb-3 pt-6 text-center"
+        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-7 px-4 py-6 text-center"
       >
-        <div className="flex flex-1 flex-col justify-center gap-4">
-          <div className="gen-reveal flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2">
-              <img src="/assets/romiia-logo.png" alt="" className="h-7 w-7 rounded-[9px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)", boxShadow: "0 4px 12px rgba(126,112,180,0.4)" }} />
-              <h1 className="text-[23px] font-semibold leading-none tracking-tight text-white sm:text-[26px]">
-                <GradientText gradient={GRADIENTS.titleAlt}>Generate</GradientText> your idea
-              </h1>
-            </div>
-            <p className="text-[13px] font-medium text-white/55">Turn your spark into a high-signal idea.</p>
-          </div>
-
-          <div
-            className="gen-reveal relative w-full overflow-hidden rounded-[26px] p-4"
-            style={{
-              background: "rgba(255,255,255,0.035)",
-              border: "1px solid transparent",
-              backgroundImage: `linear-gradient(rgba(20,18,28,1), rgba(20,18,28,1)), linear-gradient(135deg, ${BRAND.lavender}73, ${BRAND.mauve}48)`,
-              backgroundOrigin: "border-box",
-              backgroundClip: "padding-box, border-box",
-            }}
-          >
-            <div className="pointer-events-none absolute -left-16 -top-16 h-40 w-40 rounded-full opacity-[0.18]" style={{ background: BRAND.lavender, filter: "blur(56px)" }} />
-            <div className="relative mb-2.5 flex items-center gap-2 px-1">
-              <Sparkles size={17} style={{ color: BRAND.mauve }} />
-              <p className="text-[15.5px] font-semibold">
-                <GradientText gradient={GRADIENTS.titleAlt}>What do you want to build?</GradientText>
-              </p>
-            </div>
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Your idea in a sentence..."
-              rows={3}
-              className="relative w-full resize-none rounded-[20px] bg-black/25 p-4 text-[16px] font-semibold text-white/90 placeholder:text-white/30 focus:outline-none"
-              style={{ border: "1px solid rgba(255,255,255,0.10)" }}
-            />
-          </div>
-
-          <div className="gen-reveal w-full">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-white/45">Need a spark?</span>
-              <button
-                onClick={refreshSparks}
-                className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/90"
-                style={{ border: "1px solid rgba(255,255,255,0.16)" }}
-              >
-                <RefreshCw ref={refreshIconRef} size={11} />
-                Refresh
-              </button>
-            </div>
-            {/* A horizontal row instead of a 2×2 grid — every spark tile is
-                visible (or clearly continues off-screen) the instant this
-                section is in view, instead of costing a second grid row of
-                vertical space a first-time user would need to scroll to. */}
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {sparks.map((s) => {
-                const Icon = ICON_MAP[s.icon] ?? Sparkles;
-                return (
-                  <button
-                    key={s.text}
-                    onClick={() => setPrompt(s.text)}
-                    className="spark-tile flex shrink-0 items-center gap-2 rounded-full bg-white/[0.05] py-2 pl-2 pr-3.5 text-left transition-transform active:scale-[0.96]"
-                    style={{ border: "1px solid rgba(255,255,255,0.10)" }}
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: `${s.a}22` }}>
-                      <span style={{ color: s.a }}>
-                        <Icon size={14} />
-                      </span>
-                    </span>
-                    <span className="whitespace-nowrap text-[13px] font-semibold text-white/90">
-                      {s.tagLabel.split(" ").slice(0, 3).join(" ")}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {error && <p className="gen-reveal text-[13px] font-medium text-destructive">{error}</p>}
+        <div className="gen-reveal flex items-center gap-2">
+          <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
+          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/40">New venture</span>
         </div>
 
-        <button
-          ref={generateBounce.ref}
-          onClick={() => { generateBounce.onTap(); onGenerate(); }}
-          disabled={stage !== "idle" || !prompt.trim()}
-          className="gen-reveal mt-4 flex h-[56px] w-full shrink-0 items-center justify-center gap-2.5 rounded-full text-[18px] font-semibold text-white shadow-lg disabled:opacity-50"
-          style={{ background: GRADIENTS.primaryButton, boxShadow: `0 10px 26px ${BRAND.violet}55` }}
-        >
-          <Zap size={18} />
-          {buttonLabel}
-        </button>
+        <h1 className="gen-reveal max-w-sm text-[30px] font-semibold leading-[1.15] tracking-tight text-white sm:text-[36px]">
+          What should we <GradientText gradient={GRADIENTS.titleAlt}>build</GradientText> today?
+        </h1>
+
+        <div className="gen-reveal w-full">
+          {/* Unified composer — textarea + embedded send button in one
+              surface, border glows brand lavender→mauve on focus. This is
+              the page's one signature element; everything else stays quiet
+              around it. */}
+          <div
+            className="relative rounded-[28px] p-[1.5px] transition-colors duration-300"
+            style={{ background: focused ? `linear-gradient(135deg, ${BRAND.lavender}, ${BRAND.mauve})` : "rgba(255,255,255,0.10)" }}
+          >
+            <div
+              className="relative flex items-end gap-2 rounded-[27px] p-3.5"
+              style={{ background: "rgba(13,11,19,0.92)", backdropFilter: "blur(20px)" }}
+            >
+              <div className="relative min-w-0 flex-1 text-left">
+                <textarea
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      generateBounce.onTap();
+                      onGenerate();
+                    }
+                  }}
+                  rows={2}
+                  aria-label="Describe your idea"
+                  className="relative w-full resize-none bg-transparent text-[16px] font-semibold leading-snug text-white/90 focus:outline-none"
+                />
+                {showGhost && (
+                  <div className="pointer-events-none absolute inset-0 top-[1px] overflow-hidden">
+                    <AnimatePresence mode="wait">
+                      <motion.span
+                        key={ghostText}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                        className="block text-[16px] font-semibold leading-snug text-white/30"
+                      >
+                        {ghostText}
+                      </motion.span>
+                    </AnimatePresence>
+                  </div>
+                )}
+              </div>
+              <button
+                ref={generateBounce.ref}
+                onClick={() => { generateBounce.onTap(); onGenerate(); }}
+                disabled={stage !== "idle" || !prompt.trim()}
+                aria-label="Generate idea"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-90 disabled:opacity-40"
+                style={{ background: GRADIENTS.primaryButton, boxShadow: `0 8px 20px ${BRAND.violet}55` }}
+              >
+                {stage !== "idle" ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                ) : (
+                  <Zap size={18} />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 flex min-h-[34px] items-center justify-center">
+            {statusText ? (
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-white/55">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                {statusText}
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">Try</span>
+                {sparks.map((s) => {
+                  const Icon = ICON_MAP[s.icon] ?? Sparkles;
+                  return (
+                    <button
+                      key={s.text}
+                      onClick={() => setPrompt(s.text)}
+                      className="spark-tile flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-white/65 transition-colors hover:text-white"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                    >
+                      <Icon size={12} style={{ color: s.a }} />
+                      {s.tagLabel.split(" ").slice(0, 3).join(" ")}
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={refreshSparks}
+                  aria-label="Refresh spark ideas"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/40 transition-colors hover:text-white/80"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                >
+                  <RefreshCw ref={refreshIconRef} size={11} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {error && <p className="gen-reveal mt-1 text-[13px] font-medium text-destructive">{error}</p>}
+        </div>
       </main>
     </AppShell>
   );
