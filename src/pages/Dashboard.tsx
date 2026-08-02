@@ -135,7 +135,7 @@ export default function Dashboard() {
           <Link
             to="/app/history"
             className="group flex items-center gap-3 rounded-2xl px-4 py-4 transition-colors active:scale-[0.98]"
-            style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+            style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #A79BD0, #A585A0)" }}>
               <Flame size={18} />
@@ -146,7 +146,7 @@ export default function Dashboard() {
             </div>
             <ChevronRight size={14} className="shrink-0 text-white/30 transition-transform group-hover:translate-x-0.5" />
           </Link>
-          <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+          <div className="flex items-center gap-3 rounded-2xl px-4 py-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ background: "linear-gradient(135deg, #C6A6C6, #A585A0)" }}>
               <Heart size={18} />
             </div>

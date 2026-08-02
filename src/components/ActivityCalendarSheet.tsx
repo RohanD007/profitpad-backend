@@ -38,7 +38,7 @@ export function ActivityCalendarSheet({
   return (
     <Sheet open={open} onClose={onClose} title="Activity">
       <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3.5 rounded-2xl p-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+        <div className="flex items-center gap-3.5 rounded-2xl p-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${BRAND.amber}22` }}>
             <Flame size={22} style={{ color: BRAND.amber }} />
           </div>
@@ -104,7 +104,7 @@ export function ActivityCalendarSheet({
           })}
         </div>
 
-        <div className="rounded-2xl p-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
+        <div className="rounded-2xl p-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}>
           <p className="mb-2 text-[15px] font-semibold text-white">
             {selectedDay.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
           </p>

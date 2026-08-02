@@ -255,7 +255,7 @@ function FeatureGrid() {
         <div
           key={f.title}
           className="feature-card flex h-full flex-col gap-3 rounded-[22px] p-6"
-          style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+          style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
         >
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl" style={{ background: `${f.accent}22`, color: f.accent }}>
             {f.icon}

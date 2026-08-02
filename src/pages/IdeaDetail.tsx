@@ -546,7 +546,7 @@ function ChatTile({ onClick }: { onClick: () => void }) {
       ref={ref}
       onClick={onClick}
       className="bento-tile flex h-[62px] w-full items-center justify-center gap-2.5 rounded-[22px] text-[15px] font-semibold text-white sm:col-span-2"
-      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
     >
       <MessageCircle size={16} style={{ color: BRAND.lavender }} />
       Chat with this idea
@@ -666,7 +666,7 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
             ref={codeTrigger.btnRef}
             onClick={() => { codeTrigger.onTap(); toggleCodeSection(); }}
             className="flex items-center justify-between rounded-2xl px-4 py-3.5"
-            style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)" }}
+            style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)", boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
           >
             <span className="text-[12px] font-semibold tracking-wide text-white/70">YOUR FULL APP — RUN IT LIVE</span>
             {genCode ? (
@@ -678,7 +678,7 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
 
           <AnimatedReveal open={openCode}>
             {genCode ? (
-              <div className="flex h-[220px] flex-col items-center justify-center gap-3 rounded-2xl text-center" style={{ background: BRAND.surface }}>
+              <div className="flex h-[220px] flex-col items-center justify-center gap-3 rounded-2xl text-center" style={{ background: BRAND.surface, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06)" }}>
                 <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                 <p className="text-[15px] font-semibold text-white/88">Building your app…</p>
                 <p className="max-w-xs text-[12px] font-medium text-white/50">Give it a few seconds — writing a complete, working app.</p>
@@ -885,7 +885,7 @@ function Dropdown({ title, open, onToggle, children }: { title: string; open: bo
         ref={btnRef}
         onClick={() => { onTap(); onToggle(); }}
         className="flex items-center justify-between rounded-2xl px-4 py-3.5"
-        style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)" }}
+        style={{ background: BRAND.surface, border: "1px solid rgba(255,255,255,0.08)", boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
       >
         <span className="text-[15px] font-semibold text-white">{title}</span>
         <ChevronRight ref={chevronRef} size={13} className="text-white/50" />
@@ -926,7 +926,7 @@ function ValidateCard({ idea }: { idea: StoredIdea }) {
   return (
     <div
       className="bento-tile flex flex-col gap-3 rounded-[22px] p-5 sm:col-span-2"
-      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}
+      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
     >
       <button
         onClick={() => { if (!loaded && !loading) load(); setOpen((o) => !o); }}
