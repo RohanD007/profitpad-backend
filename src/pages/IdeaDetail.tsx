@@ -225,7 +225,7 @@ export default function IdeaDetail() {
     <AppShell activeTab={null}>
       <main
         ref={mainRef}
-        className="relative z-10 mx-auto w-full max-w-[1180px] px-5 py-6 sm:px-8 sm:py-9 lg:px-12"
+        className="relative z-10 mx-auto w-full max-w-[1180px] px-5 pb-16 pt-6 sm:px-8 sm:pb-24 sm:pt-9 lg:px-12"
       >
         <div className="mb-7 flex items-center justify-between">
           <button
