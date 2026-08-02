@@ -68,7 +68,7 @@ export default function IdeaDetail() {
   const [journeyDone, setJourneyDone] = useState(0);
   const [favBusy, setFavBusy] = useState(false);
   // Which orbit-dial node is currently focused (browsed via the wheel, not
-  // yet opened) — see HUDConsole below.
+  // yet opened) — see ModuleBoard below.
   const [activeIdx, setActiveIdx] = useState(0);
   // Bumped after any chat-driven edit to Strategy/Breakdown/Validate — those
   // sheets/cards cache their own generation in a local `dd`/`result` state
@@ -228,9 +228,10 @@ export default function IdeaDetail() {
     ? `${agentRunCount} run${agentRunCount === 1 ? "" : "s"} so far — deploys, emails & drafts posts for you`
     : "Deploys, emails signups & drafts your next post — automatically";
 
-  // The seven things you can do with an idea, browsed as modules on a HUD
-  // console instead of a list of rows — Landing Page leads since it's the
-  // thing you actually get, Chat trails since it's the open-ended one.
+  // The six things you can do with an idea, laid out as a hoverable board —
+  // Landing Page leads since it's the thing you actually get. Chat isn't in
+  // here: it's always its own pill at the bottom of the page, not one tile
+  // among six you'd have to go looking for.
   const NODES: { sheet: SheetId; icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[] = [
     { sheet: "build", icon: <Sparkles size={19} />, title: "Landing Page & Build Kit", preview: landingPreview, accent: BRAND.cyan },
     { sheet: "validate", icon: <ShieldCheck size={19} />, title: "Validate", preview: validatePreview, accent: BRAND.cyan },
@@ -238,7 +239,6 @@ export default function IdeaDetail() {
     { sheet: "strategy", icon: <Layers size={19} />, title: "Strategy", preview: pitchPreview, accent: BRAND.violet },
     { sheet: "breakdown", icon: <FileText size={19} />, title: "Breakdown", preview: breakdownPreview, accent: BRAND.mauve },
     { sheet: "agent", icon: <Zap size={19} />, title: "Romiia Agent", preview: agentPreview, accent: BRAND.blue },
-    { sheet: "chat", icon: <MessageCircle size={19} />, title: "Chat with this idea", preview: "Ask anything, or edit this idea live", accent: BRAND.lavender },
   ];
 
   return (
@@ -250,35 +250,32 @@ export default function IdeaDetail() {
         <div className="mb-4 flex items-center justify-between">
           <button
             onClick={() => navigate(-1)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 transition-colors hover:text-white"
-            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:text-white"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
           >
             <ChevronLeft size={16} />
           </button>
           <motion.button
             onClick={onToggleFavorite}
             whileTap={{ scale: 0.9 }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg"
-            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+            className="flex h-9 w-9 items-center justify-center rounded-full"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
           >
             <Heart size={16} fill={idea.isFavorite ? BRAND.mauve : "none"} color={idea.isFavorite ? BRAND.mauve : "rgba(255,255,255,0.6)"} />
           </motion.button>
         </div>
 
-        {/* A live status readout above the title instead of a plain eyebrow
-           tag — "// idea, N% ready" in mono with a pulsing dot, like a
-           system online indicator. Sets up the HUD language the rest of
-           the page runs with. */}
+        {/* A quiet soft-pill eyebrow instead of the old mono "system
+           readout" line — warmer, matches the pill badges used elsewhere
+           (Landing.tsx's "AI COFOUNDER" tag) instead of a terminal prompt. */}
         <div className="mb-4 max-w-2xl">
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="relative flex h-[6px] w-[6px] shrink-0">
-              <span className="absolute inset-0 animate-ping rounded-full" style={{ background: BRAND.green, opacity: 0.6 }} />
-              <span className="relative h-full w-full rounded-full" style={{ background: BRAND.green, boxShadow: `0 0 6px ${BRAND.green}` }} />
-            </span>
-            <span className="text-[10px] font-semibold tracking-[0.18em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
-              {`// IDEA · ${compositeScore}% READY`}
-            </span>
-          </div>
+          <span
+            className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-semibold tracking-wide text-white/55"
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", fontFamily: STUDIO.fontMono }}
+          >
+            <span className="h-[5px] w-[5px] shrink-0 rounded-full" style={{ background: BRAND.green }} />
+            {`${compositeScore}% ready`}
+          </span>
           <h1
             ref={titleRef}
             className="text-[28px] font-semibold leading-[1.08] text-white sm:text-[36px]"
@@ -291,11 +288,12 @@ export default function IdeaDetail() {
           </p>
         </div>
 
-        {/* Mission-control layout — a status panel (readiness gauge, score
-           meters, build toggle) beside a HUD console (a rail of glowing
-           module nodes wired to a live readout panel) instead of a stacked
-           card list. A real two-zone desktop dashboard, not a phone screen
-           stretched wide — and short enough that the page never scrolls. */}
+        {/* Warm two-zone layout — a soft status panel beside a board of
+           tappable modules, same bento-tile language as the rest of the
+           app (gradient glass, pastel accent glows) instead of a dark
+           terminal. Hover still previews with zero clicks, click still
+           opens directly — only the visual skin changed. Chat lives
+           outside this grid entirely, as its own permanent pill below. */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr] lg:items-stretch">
           <StatusPanel
             idea={idea}
@@ -304,8 +302,12 @@ export default function IdeaDetail() {
             onToggle={toggleCommit}
             onExplain={() => setSheet("explain")}
           />
-          <HUDConsole nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
+          <ModuleBoard nodes={NODES} activeIdx={activeIdx} onSelect={setActiveIdx} onOpen={(i) => setSheet(NODES[i].sheet)} />
         </div>
+
+        {/* Chat always lives here — a full-width pill anchored under
+           everything else, never buried inside the grid you hover through. */}
+        <ChatPill onOpen={() => setSheet("chat")} />
       </main>
 
       {dek && <BuildSheet open={sheet === "build"} onClose={() => setSheet(null)} idea={idea} dek={dek} />}
@@ -409,76 +411,50 @@ function ScoreArc({ label, value, accent, delay = 0, size = 92 }: { label: strin
   );
 }
 
-/** Four small L-brackets at a panel's corners — the one signature device
- *  this redesign spends its boldness on, borrowed straight from the
- *  "technical schematic" language theme.ts already calls for (fontMono +
- *  corner brackets) but that no page had actually built yet. Parent must
- *  be `position: relative`. */
-function HUDCorners({ color }: { color: string }) {
-  const base = "pointer-events-none absolute h-[10px] w-[10px]";
-  return (
-    <>
-      <span className={`${base} left-0 top-0 rounded-tl-[3px] border-l-2 border-t-2`} style={{ borderColor: color }} />
-      <span className={`${base} right-0 top-0 rounded-tr-[3px] border-r-2 border-t-2`} style={{ borderColor: color }} />
-      <span className={`${base} bottom-0 left-0 rounded-bl-[3px] border-b-2 border-l-2`} style={{ borderColor: color }} />
-      <span className={`${base} bottom-0 right-0 rounded-br-[3px] border-b-2 border-r-2`} style={{ borderColor: color }} />
-    </>
-  );
-}
-
-/** A thin glowing meter bar instead of a pastel stat chip — "DEMAND
- *  [████████░░] 80" read as live telemetry, not a settings row. */
-function HUDMeter({ label, value, accent }: { label: string; value: number; accent: string }) {
+/** A soft pastel-tinted meter row — label, thin rounded bar, number — same
+ *  warm card language as the rest of the app instead of a glowing HUD
+ *  telemetry line. */
+function SoftMeter({ label, value, accent }: { label: string; value: number; accent: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="w-[54px] shrink-0 text-[9px] font-semibold tracking-[0.13em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
-        {label.toUpperCase()}
-      </span>
-      <span className="relative h-[5px] flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
+      <span className="w-[54px] shrink-0 text-[11px] font-medium text-white/50">{label}</span>
+      <span className="relative h-[6px] flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }}>
         <motion.span
           initial={{ width: 0 }}
           animate={{ width: `${Math.max(0, Math.min(100, value))}%` }}
           transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
           className="absolute inset-y-0 left-0 rounded-full"
-          style={{ background: accent, boxShadow: `0 0 8px ${accent}90` }}
+          style={{ background: accent }}
         />
       </span>
-      <span className="w-[24px] shrink-0 text-right text-[12px] font-bold text-white" style={{ fontFamily: STUDIO.fontMono }}>
-        {value}
-      </span>
+      <span className="w-[24px] shrink-0 text-right text-[13px] font-bold text-white">{value}</span>
     </div>
   );
 }
 
 /** Committing to an idea is a state, not a one-off click — a labeled switch
- *  rather than a gradient CTA. Restyled to match the HUD language (mono
- *  eyebrow, squared badge, glow when active) but functionally unchanged. */
+ *  rather than a gradient CTA. Warm pastel styling, matching the rest of
+ *  the sidebar instead of a squared instrument-panel readout. */
 function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: () => void }) {
   return (
     <button
       onClick={onToggle}
-      className="flex w-full shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition-colors"
+      className="flex w-full shrink-0 items-center justify-between gap-3 rounded-2xl px-3.5 py-3 transition-colors"
       style={{
         background: committed ? `${BRAND.green}14` : "rgba(255,255,255,0.035)",
-        border: `1px solid ${committed ? `${BRAND.green}40` : "rgba(255,255,255,0.1)"}`,
+        border: `1px solid ${committed ? `${BRAND.green}35` : "rgba(255,255,255,0.09)"}`,
       }}
     >
       <span className="flex items-center gap-2.5 text-left">
         <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-          style={{
-            background: committed ? `${BRAND.green}22` : "rgba(255,255,255,0.06)",
-            color: committed ? BRAND.green : "rgba(255,255,255,0.6)",
-            boxShadow: committed ? `0 0 10px ${BRAND.green}50` : "none",
-          }}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ background: committed ? `${BRAND.green}22` : "rgba(255,255,255,0.06)", color: committed ? BRAND.green : "rgba(255,255,255,0.6)" }}
         >
           {committed ? <Check size={15} /> : <Flag size={14} />}
         </span>
         <span>
-          <span className="block text-[9px] font-semibold tracking-[0.13em] text-white/40" style={{ fontFamily: STUDIO.fontMono }}>
-            BUILD STATUS
-          </span>
-          <span className="block text-[13px] font-semibold text-white">{committed ? "Active" : "Start build"}</span>
+          <span className="block text-[13px] font-semibold text-white">{committed ? "Building this one" : "Build this one"}</span>
+          <span className="block text-[11px] text-white/45">{committed ? "Tap to unmark" : "Start your build journey"}</span>
         </span>
       </span>
       <span
@@ -489,15 +465,17 @@ function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: ()
           layout
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
           className="absolute top-0.5 h-5 w-5 rounded-full bg-white"
-          style={{ left: committed ? 22 : 2, boxShadow: committed ? `0 0 8px ${BRAND.green}` : "none" }}
+          style={{ left: committed ? 22 : 2 }}
         />
       </span>
     </button>
   );
 }
 
-/** Left-hand zone of the mission-control layout — readiness gauge, three
- *  meter bars, and the build toggle, framed like an instrument panel. */
+/** Left-hand zone — readiness gauge, three soft meter bars, and the build
+ *  toggle, in the same warm bento-tile card language used everywhere else
+ *  in the app (gradient glass + pastel accent glow), not an instrument
+ *  panel with corner brackets. */
 function StatusPanel({
   idea, compositeScore, committed, onToggle, onExplain,
 }: {
@@ -505,24 +483,26 @@ function StatusPanel({
 }) {
   return (
     <div
-      className="bento-tile relative flex flex-col gap-4 rounded-[20px] p-5"
+      className="bento-tile flex flex-col gap-4 rounded-[24px] p-5"
       style={{
-        background: "linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))",
-        border: `1px solid ${BRAND.lavender}22`,
-        boxShadow: `0 30px 60px -30px ${BRAND.lavender}35`,
+        background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+        border: "1px solid rgba(255,255,255,0.09)",
+        boxShadow: `0 30px 60px -24px ${BRAND.lavender}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
       }}
     >
-      <HUDCorners color={`${BRAND.lavender}90`} />
-      <span className="text-[9px] font-semibold tracking-[0.18em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
-        SYSTEM READOUT
+      <span
+        className="w-fit rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/45"
+        style={{ background: "rgba(255,255,255,0.05)", fontFamily: STUDIO.fontMono }}
+      >
+        Readiness
       </span>
 
       <div className="flex items-center gap-4">
         <ScoreArc label="Ready" value={compositeScore} accent={BRAND.lavender} delay={0.5} size={72} />
         <div className="flex flex-1 flex-col gap-2.5">
-          <HUDMeter label="Demand" value={idea.score} accent={BRAND.lavender} />
-          <HUDMeter label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
-          <HUDMeter label="Feasible" value={idea.potential} accent={BRAND.green} />
+          <SoftMeter label="Demand" value={idea.score} accent={BRAND.lavender} />
+          <SoftMeter label="Profit" value={idea.monetizationPotential} accent={BRAND.cyan} />
+          <SoftMeter label="Feasible" value={idea.potential} accent={BRAND.green} />
         </div>
       </div>
 
@@ -542,14 +522,15 @@ function StatusPanel({
   );
 }
 
-/** Right-hand zone of the mission-control layout. Previously this made you
- *  click a node just to see what it was, then click again to open it — two
- *  clicks to read one line of text. Per explicit direction to minimize
- *  clicks: all seven modules sit visible at once in a grid (nothing hidden
- *  behind a selector), hovering (or keyboard-focusing) one previews its
- *  full detail in the readout panel below with zero clicks, and a single
- *  click on a tile opens it directly — no separate OPEN step. */
-function HUDConsole({
+/** Right-hand zone. Keeps the hover-to-preview, click-to-open interaction
+ *  from the previous pass (that part landed — kept as-is), but the visual
+ *  skin is now the same warm bento-tile glass as everywhere else instead of
+ *  a dark HUD terminal with corner brackets and a neon scanline sweep. All
+ *  six modules sit visible in a grid with a one-line hint of their own, so
+ *  there's something to read even before you hover; hovering (or
+ *  keyboard-focusing) swaps the detail card below with zero clicks, and a
+ *  single click on a tile opens it directly. */
+function ModuleBoard({
   nodes, activeIdx, onSelect, onOpen,
 }: {
   nodes: { icon: React.ReactNode; title: string; preview: string; accent: string; barPct?: number }[];
@@ -561,21 +542,21 @@ function HUDConsole({
 
   return (
     <div
-      className="bento-tile relative flex h-full flex-col gap-3 rounded-[20px] p-5 transition-colors duration-300"
+      className="bento-tile flex h-full flex-col gap-3 rounded-[24px] p-5 transition-colors duration-300"
       style={{
-        background: "linear-gradient(165deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))",
-        border: `1px solid ${active.accent}30`,
-        boxShadow: `0 30px 60px -30px ${active.accent}40`,
+        background: "linear-gradient(165deg, rgba(255,255,255,0.05), rgba(255,255,255,0.022))",
+        border: "1px solid rgba(255,255,255,0.09)",
+        boxShadow: `0 30px 60px -24px ${active.accent}30, inset 0 1px 0 0 rgba(255,255,255,0.07)`,
       }}
     >
-      <HUDCorners color={`${active.accent}90`} />
-      <span className="text-[9px] font-semibold tracking-[0.18em] text-white/35" style={{ fontFamily: STUDIO.fontMono }}>
-        MODULES · HOVER TO PREVIEW
+      <span
+        className="w-fit rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/45"
+        style={{ background: "rgba(255,255,255,0.05)", fontFamily: STUDIO.fontMono }}
+      >
+        What you can do
       </span>
 
-      {/* All seven, always visible — nothing to click through just to see
-         what's here. Each tile is its own real target: one click opens it. */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {nodes.map((n, i) => {
           const isActive = i === activeIdx;
           return (
@@ -584,30 +565,32 @@ function HUDConsole({
               onMouseEnter={() => onSelect(i)}
               onFocus={() => onSelect(i)}
               onClick={() => onOpen(i)}
-              className="flex flex-col items-start gap-1.5 rounded-xl px-2.5 py-2 text-left transition-all duration-150"
+              className="flex flex-col items-start gap-1.5 rounded-2xl p-3 text-left transition-all duration-150"
               style={{
-                background: isActive ? `linear-gradient(135deg, ${n.accent}30, ${n.accent}0F)` : "rgba(255,255,255,0.03)",
-                border: `1px solid ${isActive ? `${n.accent}90` : "rgba(255,255,255,0.09)"}`,
-                boxShadow: isActive ? `0 0 14px ${n.accent}45` : "none",
+                background: isActive ? `${n.accent}16` : "rgba(255,255,255,0.03)",
+                border: `1px solid ${isActive ? `${n.accent}45` : "rgba(255,255,255,0.08)"}`,
+                boxShadow: isActive ? `0 14px 28px -16px ${n.accent}55` : "none",
+                transform: isActive ? "translateY(-1px)" : "none",
               }}
             >
               <span
-                className="flex h-6 w-6 items-center justify-center rounded-md [&>svg]:h-3.5 [&>svg]:w-3.5"
+                className="flex h-7 w-7 items-center justify-center rounded-xl [&>svg]:h-[15px] [&>svg]:w-[15px]"
                 style={{ background: `${n.accent}22`, color: n.accent }}
               >
                 {n.icon}
               </span>
-              <span className="line-clamp-1 text-[10.5px] font-semibold leading-tight text-white">{n.title}</span>
+              <span className="line-clamp-1 text-[12.5px] font-semibold leading-tight text-white">{n.title}</span>
+              <span className="line-clamp-1 text-[10.5px] leading-tight text-white/40">{n.preview}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Readout panel — tracks whichever tile is hovered/focused, no click
-         required; re-materializes with a quick scanline sweep. */}
+      {/* Detail card — tracks whichever tile is hovered/focused, no click
+         required. */}
       <div
         className="relative min-h-0 flex-1 overflow-hidden rounded-2xl px-4 py-3.5"
-        style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${active.accent}25` }}
+        style={{ background: `${active.accent}0D`, border: `1px solid ${active.accent}25` }}
       >
         <AnimatePresence mode="wait">
           <motion.div
@@ -618,19 +601,7 @@ function HUDConsole({
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="flex h-full flex-col"
           >
-            <motion.span
-              initial={{ opacity: 0.55, top: "0%" }}
-              animate={{ opacity: 0, top: "100%" }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="pointer-events-none absolute inset-x-0 z-10 h-8"
-              style={{ background: `linear-gradient(180deg, transparent, ${active.accent}35, transparent)` }}
-            />
-
-            <span className="text-[10px] font-semibold tracking-[0.1em]" style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}CC` }}>
-              {`// 0${activeIdx + 1}  ${active.title.toUpperCase()}`}
-            </span>
-
-            <div className="mt-1.5 flex flex-1 items-start gap-3">
+            <div className="flex flex-1 items-start gap-3">
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
                 style={{ background: `${active.accent}22`, color: active.accent }}
@@ -649,11 +620,8 @@ function HUDConsole({
               </span>
             )}
 
-            <span
-              className="mt-auto self-end pt-1.5 text-[10px] font-semibold tracking-[0.08em]"
-              style={{ fontFamily: STUDIO.fontMono, color: `${active.accent}90` }}
-            >
-              CLICK TILE TO OPEN
+            <span className="mt-auto self-end pt-1.5 text-[11px] font-semibold" style={{ color: active.accent }}>
+              Click to open →
             </span>
           </motion.div>
         </AnimatePresence>
@@ -662,8 +630,28 @@ function HUDConsole({
   );
 }
 
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
+/** Chat's own permanent home — a long full-width pill anchored under the
+ *  status panel and module board, always in the same place regardless of
+ *  what's hovered above it. Not one tile among several; the one thing on
+ *  this page you can always reach without hovering anything first. */
+function ChatPill({ onOpen }: { onOpen: () => void }) {
+  return (
+    <motion.button
+      onClick={onOpen}
+      whileHover={{ y: -1 }}
+      whileTap={{ scale: 0.99 }}
+      className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-[13.5px] font-semibold text-white transition-colors"
+      style={{
+        background: `linear-gradient(90deg, ${BRAND.lavender}22, ${BRAND.violet}1E)`,
+        border: `1px solid ${BRAND.lavender}40`,
+        boxShadow: `0 20px 40px -22px ${BRAND.lavender}55, inset 0 1px 0 0 rgba(255,255,255,0.08)`,
+      }}
+    >
+      <MessageCircle size={16} color={BRAND.lavender} />
+      Chat with this idea
+    </motion.button>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Build sheet
