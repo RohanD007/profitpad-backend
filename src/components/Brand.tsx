@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { X, Sparkles } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform, type Variants } from "framer-motion";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
@@ -395,8 +395,12 @@ export function ScoreSnapshot({
         </div>
       </div>
       {onExplain && (
-        <button onClick={onExplain} className="flex items-center justify-center gap-1.5 pt-0.5 text-[12px] font-semibold" style={{ color: `${BRAND.lavender}EB` }}>
-          <span>✨</span>
+        <button
+          onClick={onExplain}
+          className="flex min-h-[36px] items-center justify-center gap-1.5 pt-0.5 text-[12px] font-semibold"
+          style={{ color: `${BRAND.lavender}EB` }}
+        >
+          <Sparkles size={12} />
           <span>Why these scores?</span>
           <span>›</span>
         </button>
@@ -564,7 +568,8 @@ export function Sheet({
           <h2 className="text-[18px] font-semibold text-white">{title}</h2>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white transition-transform active:scale-90"
+            aria-label="Close"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-transform active:scale-90"
             style={{ background: GRADIENTS.primaryButton }}
           >
             <X size={16} />

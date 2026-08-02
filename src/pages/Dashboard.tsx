@@ -111,10 +111,11 @@ export default function Dashboard() {
             <button
               ref={streakBounce.ref}
               onClick={() => { streakBounce.onTap(); setShowActivity(true); }}
-              className="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2"
+              aria-label="View activity streak"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2"
               style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}
             >
-              <span>🔥</span>
+              <Flame size={13} style={{ color: BRAND.amber }} />
               <span className="text-[13px] font-semibold text-white/90">
                 {streak.current > 0 ? streak.current : "—"}
               </span>

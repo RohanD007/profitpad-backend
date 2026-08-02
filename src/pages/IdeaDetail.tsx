@@ -7,7 +7,7 @@ import {
   Sparkles, ChevronRight, ChevronLeft, Layers, FileText, Zap, ShieldCheck,
   MessageCircle, Copy, Flag, Target, MessageSquare, Globe, Hammer,
   Megaphone, Users, DollarSign, Repeat2, Check, Circle, MapPin, ArrowUpRight,
-  Bookmark, Sparkle, Heart,
+  Bookmark, Sparkle, Heart, Flame,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
@@ -1168,7 +1168,11 @@ function JourneySheet({ open, onClose, idea }: { open: boolean; onClose: () => v
                           {verifying.has(m.id) ? "Checking…" : "Verify link"}
                         </button>
                       )}
-                      {proofs[m.id]?.verified && <span className="text-[11px] font-semibold" style={{ color: BRAND.green }}>✓ link confirmed live</span>}
+                      {proofs[m.id]?.verified && (
+                        <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: BRAND.green }}>
+                          <Check size={11} /> link confirmed live
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1236,7 +1240,11 @@ function StrategySheet({ open, onClose, idea }: { open: boolean; onClose: () => 
                 <Zap size={14} style={{ color: BRAND.blue }} />
                 <span className="text-[15px] font-semibold text-white">Do this next</span>
                 <span className="flex-1" />
-                {momentum > 0 && <span className="text-[12px] font-semibold text-white/80">🔥 {momentum} done</span>}
+                {momentum > 0 && (
+                  <span className="flex items-center gap-1 text-[12px] font-semibold text-white/80">
+                    <Flame size={12} style={{ color: BRAND.amber }} /> {momentum} done
+                  </span>
+                )}
               </div>
               {loadingMove && !move && <LoadingRow />}
               {move && (

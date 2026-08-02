@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Flame, Sparkles } from "lucide-react";
 import { Sheet } from "@/components/Brand";
 import { BRAND, GRADIENTS } from "@/lib/theme";
 import type { StoredIdea } from "@/lib/ideaContent";
@@ -38,7 +39,9 @@ export function ActivityCalendarSheet({
     <Sheet open={open} onClose={onClose} title="Activity">
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3.5 rounded-2xl p-4" style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}` }}>
-          <span className="text-3xl">🔥</span>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${BRAND.amber}22` }}>
+            <Flame size={22} style={{ color: BRAND.amber }} />
+          </div>
           <div className="flex-1">
             <p className="text-[15px] font-semibold text-white">
               {streak.current > 0 ? `${streak.current} day streak` : "No streak yet"}
@@ -109,8 +112,8 @@ export function ActivityCalendarSheet({
             <p className="text-[14px] text-white/50">No activity this day.</p>
           ) : (
             dayEvents.map((e) => (
-              <p key={e.id} className="py-1 text-[14px] font-semibold text-white/90">
-                ✨ Created "{e.title}"
+              <p key={e.id} className="flex items-center gap-1.5 py-1 text-[14px] font-semibold text-white/90">
+                <Sparkles size={13} style={{ color: BRAND.lavender }} /> Created "{e.title}"
               </p>
             ))
           )}

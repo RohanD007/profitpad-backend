@@ -154,7 +154,9 @@ export default function FounderProfilePage() {
             className="fp-reveal mt-1 flex h-[58px] w-full items-center justify-center rounded-[20px] text-[18px] font-semibold text-white shadow-lg disabled:opacity-50"
             style={{ background: saved ? GRADIENTS.success : GRADIENTS.primaryButton, boxShadow: "0 10px 26px rgba(126,112,180,0.4)" }}
           >
-            {saved ? "Saved ✓" : saving ? "Saving…" : "Save Profile"}
+            {saved ? (
+              <span className="flex items-center gap-1.5"><Check size={18} /> Saved</span>
+            ) : saving ? "Saving…" : "Save Profile"}
           </button>
         </div>
       </main>
