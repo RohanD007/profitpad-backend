@@ -207,7 +207,7 @@ export default function Generate() {
           alone; everything still fits one viewport, nothing to scroll for. */}
       <main
         ref={mainRef}
-        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-5xl lg:grid lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:text-left"
+        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-5xl lg:grid lg:grid-cols-[1.15fr_1fr] lg:content-center lg:items-center lg:gap-12 lg:text-left"
       >
         {/* Ambient depth behind the whole composition — without this the
             page reads as a tiny card floating in empty black on wide
