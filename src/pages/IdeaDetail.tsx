@@ -1687,6 +1687,20 @@ function summaryLine(run: AgentRun): string {
 // Chat sheet
 // ---------------------------------------------------------------------------
 
+/** Stops WAITING on `promise` after `ms` and rejects with `message` instead
+ *  — doesn't cancel the underlying work (it may still finish and, for
+ *  website edits, still save when it does), it just guarantees the caller
+ *  is never left hanging past a hard, known ceiling. */
+function raceTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (v) => { window.clearTimeout(timer); resolve(v); },
+      (e) => { window.clearTimeout(timer); reject(e); },
+    );
+  });
+}
+
 function ChatSheet({
   open, onClose, idea, dek, onPatch, onOpenBuild,
 }: {
@@ -1731,6 +1745,17 @@ function ChatSheet({
   // "go look at it" action instead of a plain sentence buried in the log —
   // the founder shouldn't have to go hunting for Build It themselves.
   const [siteReady, setSiteReady] = useState(false);
+  // Seconds since the current website-edit Apply started, so the button can
+  // show honest progress ("still working, this is normal for a full
+  // revamp") instead of a static "Updating…" that reads as frozen after
+  // ~15s even when it's genuinely still generating.
+  const [applyElapsedSec, setApplyElapsedSec] = useState(0);
+  useEffect(() => {
+    if (!applyingWebsiteEdit) { setApplyElapsedSec(0); return; }
+    const start = Date.now();
+    const id = window.setInterval(() => setApplyElapsedSec(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [applyingWebsiteEdit]);
 
   const revealReply = async (text: string) => {
     const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
@@ -1791,8 +1816,22 @@ function ChatSheet({
     const myRequestId = ++websiteEditRequestId.current;
     setApplyingWebsiteEdit(true);
     try {
+      // A full revamp is two sequential model calls under the hood in the
+      // worst case (see landingPage.ts's incomplete-retry) — each already
+      // timed-out at 240s by aiProxy.ts, but stacked that's up to 8 minutes
+      // with nothing visibly changing, which reads as hung even though it's
+      // technically still working. Capping the whole operation here means
+      // the founder is NEVER left waiting past this bound before getting a
+      // definitive answer — if the background call still finishes after
+      // this fires, it still saves (editLandingPageHTML always persists on
+      // success), the request-id check below just means this particular
+      // wait gave up and told the truth instead of freezing silently.
       const current = await landingPageHTML(idea, idea.id, dek);
-      await editLandingPageHTML(current, idea, idea.id, dek, instruction);
+      await raceTimeout(
+        editLandingPageHTML(current, idea, idea.id, dek, instruction),
+        200_000,
+        "This is taking longer than expected. It may still finish in the background and save automatically — give it a minute, then check Build It, or hit Apply again to retry now.",
+      );
       if (websiteEditRequestId.current !== myRequestId) return; // dismissed/superseded while this was in flight
       setPendingWebsiteEdit(null);
       setMessages((m) => [...m, { role: "assistant", content: "Done — your site's updated." }]);
@@ -1907,14 +1946,19 @@ function ChatSheet({
                 className="mb-2 max-h-80 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2.5 text-[13px] leading-relaxed text-white/80 outline-none"
                 style={{ border: `1px solid ${BRAND.stroke}` }}
               />
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit || !pendingWebsiteEdit.trim()}>
-                  {applyingWebsiteEdit ? "Updating…" : "Apply"}
+                  {applyingWebsiteEdit ? (applyElapsedSec < 15 ? "Updating…" : `Still working… ${applyElapsedSec}s`) : "Apply"}
                 </SmallButton>
                 {/* Never disabled — even mid-request, so a hung call always
                     has an escape hatch instead of trapping the founder. */}
                 <SmallButton onClick={dismissWebsiteEdit}>Dismiss</SmallButton>
               </div>
+              {applyingWebsiteEdit && applyElapsedSec >= 15 && (
+                <p className="mt-2 text-xs text-white/45">
+                  A full revamp can genuinely take a couple of minutes — this closes and confirms on its own the moment it's done.
+                </p>
+              )}
             </Surface>
           )}
           {siteReady && (
