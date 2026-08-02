@@ -124,31 +124,52 @@ export function FadeInItem({ children, className }: { children: ReactNode; class
   );
 }
 
-/** Rounded, bordered "brandSurface" panel — the app's default card look. */
+/** Rounded, bordered "brandSurface" panel — the app's default card look.
+ *  Every card in the app renders through this one component, so a subtle
+ *  glass bevel (an inset top-edge light catch — the same cue "Liquid Glass"
+ *  premium-SaaS surfaces use) reaches every screen at once, as a box-shadow
+ *  layer rather than an extra DOM node so existing layouts (grids, flex
+ *  rows expecting Surface as the direct sized child) don't shift. `glow`
+ *  wraps in one extra element ONLY when passed — an ambient tinted halo for
+ *  the handful of places that deserve extra emphasis (e.g. a featured
+ *  card), opt-in per the "spend your boldness in one place" rule. */
 export function Surface({
   children,
   className,
   radius = 22,
   onClick,
+  glow,
 }: {
   children: ReactNode;
   className?: string;
   radius?: number;
   onClick?: () => void;
+  glow?: string;
 }) {
   const Comp = onClick ? "button" : "div";
-  return (
+  const card = (
     <Comp
       onClick={onClick}
-      className={cn("text-left w-full", onClick && "transition-transform active:scale-[0.99]", className)}
+      className={cn("relative text-left w-full", onClick && "transition-transform active:scale-[0.99]", className)}
       style={{
         background: BRAND.surface,
         border: `1px solid ${BRAND.stroke}`,
         borderRadius: radius,
+        boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 14px 30px rgba(0,0,0,0.18)",
       }}
     >
       {children}
     </Comp>
+  );
+  if (!glow) return card;
+  return (
+    <div className="relative w-full">
+      <div
+        className="pointer-events-none absolute -inset-2 -z-10 opacity-30"
+        style={{ background: glow, filter: "blur(28px)", borderRadius: radius }}
+      />
+      {card}
+    </div>
   );
 }
 
@@ -171,14 +192,14 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      whileHover={disabled ? undefined : { scale: 1.015, boxShadow: "0 10px 26px rgba(0,0,0,0.34)" }}
+      whileHover={disabled ? undefined : { scale: 1.015, boxShadow: `0 12px 30px ${BRAND.violet}59, 0 4px 10px rgba(0,0,0,0.3)` }}
       whileTap={disabled ? undefined : { scale: 0.975 }}
       transition={{ type: "spring", stiffness: 500, damping: 30 }}
       className={cn(
-        "flex h-[54px] w-full items-center justify-center rounded-2xl text-[17px] font-semibold text-white shadow-lg disabled:opacity-50",
+        "flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-semibold text-white shadow-lg disabled:opacity-50",
         className,
       )}
-      style={{ background: GRADIENTS.primaryButton, boxShadow: "0 6px 18px rgba(0,0,0,0.28)" }}
+      style={{ background: GRADIENTS.primaryButton, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.16), 0 6px 18px rgba(0,0,0,0.28)" }}
     >
       {children}
     </motion.button>
@@ -299,23 +320,46 @@ export function ScoreRow({ label, value, icon, accent }: { label: string; value:
   );
 }
 
-/** Circular score ring — a conic-gradient dial with the number centered in
- *  the hole. Signature element for the Home "you're building" card: a glance
- *  at the ring communicates the score before the eye even reaches the title. */
+/** Circular score ring — signature element for the Home "you're building"
+ *  card: a glance at the ring communicates the score before the eye even
+ *  reaches the title. Sweeps in with a spring (matching ScoreSnapshot's
+ *  gauge ring — same technique, same easing token, reused rather than a
+ *  second one-off animation) instead of snapping to its final state, with a
+ *  soft ambient glow behind it so the ring reads as the room's light
+ *  source, not a flat icon. */
 export function ScoreRing({
   value, size = 92, thickness = 9, holeColor = BRAND.surface,
 }: { value: number; size?: number; thickness?: number; holeColor?: string }) {
+  const uid = useId();
   const pct = Math.max(0, Math.min(100, Math.round(value)));
-  const deg = (pct / 100) * 360;
+  const r = (size - thickness) / 2;
+  const c = 2 * Math.PI * r;
+  const dash = c * (pct / 100);
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <div
-        className="absolute inset-0 rounded-full"
-        style={{ background: `conic-gradient(${BRAND.lavender} ${deg}deg, rgba(255,255,255,0.09) ${deg}deg)` }}
+        className="pointer-events-none absolute -inset-3 -z-10 rounded-full opacity-40"
+        style={{ background: BRAND.lavender, filter: "blur(20px)" }}
       />
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth={thickness} />
+        <motion.circle
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#scoreRingGrad-${uid})`} strokeWidth={thickness} strokeLinecap="round"
+          strokeDasharray={`${c} ${c}`}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c - dash }}
+          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+        />
+        <defs>
+          <linearGradient id={`scoreRingGrad-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={BRAND.mauve} />
+            <stop offset="100%" stopColor={BRAND.lavender} />
+          </linearGradient>
+        </defs>
+      </svg>
       <div className="absolute rounded-full" style={{ inset: thickness, background: holeColor }} />
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[24px] font-semibold leading-none text-white">{pct}</span>
+        <AnimatedNumber value={pct} className="text-[24px] font-semibold leading-none text-white" />
         <span className="text-[9px] font-medium text-white/40">/100</span>
       </div>
     </div>
@@ -466,7 +510,7 @@ export function PillTabBar<T extends string>({
               <motion.span
                 layoutId={`pill-bg-${uid}`}
                 className="absolute inset-0 rounded-full"
-                style={{ background: GRADIENTS.titleAlt }}
+                style={{ background: GRADIENTS.titleAlt, boxShadow: `0 4px 14px ${BRAND.mauve}66` }}
                 transition={{ type: "spring", stiffness: 500, damping: 34 }}
               />
             )}
@@ -561,11 +605,17 @@ export function Sheet({
           className="pointer-events-none absolute -top-24 left-1/2 h-44 w-80 -translate-x-1/2 rounded-full opacity-25"
           style={{ background: BRAND.violet, filter: "blur(70px)" }}
         />
+        <div
+          className="pointer-events-none absolute -bottom-20 -right-16 h-36 w-56 rounded-full opacity-[0.12]"
+          style={{ background: BRAND.mauve, filter: "blur(70px)" }}
+        />
         <div className="relative flex justify-center pt-3 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-white/20" />
         </div>
         <div className="relative flex items-center justify-between px-5 pb-3 pt-4">
-          <h2 className="text-[18px] font-semibold text-white">{title}</h2>
+          <h2 className="text-[18px] font-semibold">
+            <GradientText gradient={GRADIENTS.titleAlt}>{title}</GradientText>
+          </h2>
           <button
             onClick={onClose}
             aria-label="Close"

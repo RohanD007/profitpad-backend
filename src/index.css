@@ -122,8 +122,31 @@ All colors MUST be HSL.
   50% { transform: translate(-5vw, 5vh); }
   100% { transform: translate(0, 0); }
 }
+@keyframes orb-drift-c {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-3vw, -3vh) scale(1.08); }
+  100% { transform: translate(0, 0) scale(1); }
+}
 .animate-orb-drift-a { animation: orb-drift-a 22s ease-in-out infinite; }
 .animate-orb-drift-b { animation: orb-drift-b 26s ease-in-out infinite; }
+.animate-orb-drift-c { animation: orb-drift-c 30s ease-in-out infinite; }
+
+/* Ambient background motion is decorative only — freeze it for anyone who
+   has asked the OS to reduce motion, per WCAG / pro-rules `reduced-motion`. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-orb-drift-a,
+  .animate-orb-drift-b,
+  .animate-orb-drift-c {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
 
 @layer base {
   * {
