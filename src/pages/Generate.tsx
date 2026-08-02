@@ -15,8 +15,8 @@ import { fetchFounderProfile, founderPromptContext } from "@/lib/founderProfile"
 import { recordActivity } from "@/lib/streak";
 import { proceduralSparks, type Spark } from "@/lib/sparks";
 import { AppShell } from "@/components/AppShell";
-import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
-import { BRAND, GRADIENTS } from "@/lib/theme";
+import { GradientText, ScoreSnapshot, useEntranceStagger, usePressBounce } from "@/components/Brand";
+import { BRAND, GRADIENTS, STUDIO } from "@/lib/theme";
 
 const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -63,6 +63,58 @@ function useRotatingText(list: string[], active: boolean, intervalMs = 3200) {
     return () => clearInterval(id);
   }, [active, list, intervalMs]);
   return list[i];
+}
+
+// The page's real signature element: instead of decorating empty space, the
+// right column dramatizes the actual product — a cycling example idea
+// scored live through the exact ScoreSnapshot component the detail page
+// uses. Same pattern as Landing's hero demo, scoped here so what you're
+// about to do (type an idea, get it scored) is shown, not just told.
+const DEMO_IDEAS = [
+  { title: "Bookkeeping copilot for solo landlords", tagline: "Auto-sorts rent, repairs and mortgage interest onto Schedule E.", demand: 82, profit: 74, feasibility: 88 },
+  { title: "Shift-swap marketplace for nurses", tagline: "Matches credentials automatically so swaps clear compliance.", demand: 76, profit: 68, feasibility: 71 },
+  { title: "Reorder forecasting for coffee roasters", tagline: "Predicts green bean reorder points from roast batch history.", demand: 69, profit: 79, feasibility: 83 },
+];
+
+function GenerationPreview() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const id = setInterval(() => setI((n) => (n + 1) % DEMO_IDEAS.length), 4200);
+    return () => clearInterval(id);
+  }, []);
+  const idea = DEMO_IDEAS[i];
+
+  return (
+    <div
+      className="relative w-full max-w-[380px] rounded-[28px] p-5"
+      style={{ background: "rgba(255,255,255,0.05)", backdropFilter: "blur(20px)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 30px 60px rgba(0,0,0,0.45)" }}
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-[10.5px] font-semibold tracking-[0.16em]" style={{ fontFamily: STUDIO.fontMono, color: "rgba(255,255,255,0.45)" }}>
+          YOUR IDEA, SCORED
+        </span>
+        <span className="flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: BRAND.green }}>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: BRAND.green }} />
+          LIVE
+        </span>
+      </div>
+      <motion.div key={idea.title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+        <p className="mb-1 text-[17px] font-semibold leading-snug text-white">{idea.title}</p>
+        <p className="mb-4 text-[13px] text-white/55">{idea.tagline}</p>
+      </motion.div>
+      <ScoreSnapshot demand={idea.demand} profit={idea.profit} feasibility={idea.feasibility} />
+      <div className="mt-3 flex justify-center gap-1.5">
+        {DEMO_IDEAS.map((d, idx) => (
+          <span
+            key={d.title}
+            className="h-1 rounded-full transition-all duration-300"
+            style={{ width: idx === i ? 18 : 6, background: idx === i ? BRAND.lavender : "rgba(255,255,255,0.18)" }}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // Web port of GenerateView.swift's `inputScreen`. Same single freeform
@@ -146,17 +198,16 @@ export default function Generate() {
 
   return (
     <AppShell activeTab="generate">
-      {/* Redesigned as a single centered composer — the whole screen sized to
-          what's actually visible (viewport minus the tab bar + AI disclaimer
-          AppShell reserves below), everything vertically centered rather
-          than stacked top-down. There's exactly one focal surface (the
-          input, with Generate embedded in it) instead of a title block +
-          card + grid + separate full-width button competing for attention —
-          input, examples and sparks are all visible on load, nothing to
-          discover by scrolling. */}
+      {/* Split hero, not a centered form. Left: headline + the composer
+          (input with Generate embedded) + spark chips. Right (lg+ only): a
+          live preview dramatizing what happens next — an example idea
+          scored through the real ScoreSnapshot component — so the page
+          shows the product instead of just holding an input field in empty
+          space. Below lg the preview drops out and the left column centers
+          alone; everything still fits one viewport, nothing to scroll for. */}
       <main
         ref={mainRef}
-        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-2xl"
+        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-5xl lg:grid lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-12 lg:text-left"
       >
         {/* Ambient depth behind the whole composition — without this the
             page reads as a tiny card floating in empty black on wide
@@ -169,20 +220,21 @@ export default function Generate() {
           <div className="absolute right-[18%] top-[62%] h-[300px] w-[300px] rounded-full opacity-[0.13]" style={{ background: BRAND.mauve, filter: "blur(100px)" }} />
         </div>
 
+        <div className="flex flex-col items-center gap-8 lg:items-start">
         <div className="gen-reveal flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
           <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
           <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-white/55">New venture</span>
         </div>
 
-        <h1 className="gen-reveal max-w-md text-[34px] font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg sm:text-[46px] lg:text-[54px]">
+        <h1 className="gen-reveal max-w-md text-[34px] font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg sm:text-[46px] lg:text-[52px]">
           What should we <GradientText gradient={GRADIENTS.titleAlt}>build</GradientText> today?
         </h1>
 
         <div className="gen-reveal w-full">
           {/* Unified composer — textarea + embedded send button in one
               surface, border glows brand lavender→mauve on focus. This is
-              the page's one signature element; everything else stays quiet
-              around it. */}
+              the left column's one signature element; everything else stays
+              quiet around it. */}
           <div
             className="relative rounded-[28px] p-[1.5px] transition-colors duration-300 sm:rounded-[32px]"
             style={{
@@ -252,7 +304,7 @@ export default function Generate() {
                 {statusText}
               </p>
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
                 <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/40">Try</span>
                 {sparks.map((s) => {
                   const Icon = ICON_MAP[s.icon] ?? Sparkles;
@@ -283,6 +335,11 @@ export default function Generate() {
           </div>
 
           {error && <p className="gen-reveal mt-2 text-[13px] font-medium text-destructive">{error}</p>}
+        </div>
+        </div>
+
+        <div className="gen-reveal hidden justify-center lg:flex lg:justify-end">
+          <GenerationPreview />
         </div>
       </main>
     </AppShell>
