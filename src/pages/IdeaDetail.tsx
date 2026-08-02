@@ -492,29 +492,37 @@ function TileCompact({
       onClick={onClick}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
-      className="bento-tile group relative flex aspect-square flex-col items-center justify-center gap-2 overflow-hidden rounded-[18px] p-2.5 text-center sm:aspect-auto sm:h-[102px]"
+      className="bento-tile group relative flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-[18px] p-2.5 text-center sm:aspect-auto sm:h-[108px]"
       style={{
-        background: active ? `${accent}14` : BRAND.surface,
-        border: `1px solid ${active ? accent : BRAND.stroke}`,
+        background: `linear-gradient(160deg, ${accent}${active ? "2e" : "1c"}, rgba(255,255,255,0.02))`,
+        border: `1px solid ${accent}${active ? "70" : "3a"}`,
+        boxShadow: `inset 0 1px 0 0 rgba(255,255,255,0.07), 0 10px 22px -8px ${accent}30`,
       }}
     >
       <span
+        className="pointer-events-none absolute -left-6 -top-8 h-20 w-20 rounded-full opacity-40 blur-[26px]"
+        style={{ background: accent }}
+      />
+      <span
         ref={glowRef}
-        className="pointer-events-none absolute left-0 top-0 h-[160px] w-[160px] rounded-full opacity-0 blur-[45px] transition-opacity duration-300 group-hover:opacity-30"
+        className="pointer-events-none absolute left-0 top-0 h-[160px] w-[160px] rounded-full opacity-0 blur-[45px] transition-opacity duration-300 group-hover:opacity-40"
         style={{ background: accent }}
       />
       {badge && (
         <span
-          className="absolute right-1.5 top-1.5 z-10 rounded-full px-1.5 py-[1px] text-[8.5px] font-bold"
-          style={{ background: `${accent}30`, color: accent }}
+          className="absolute right-1.5 top-1.5 z-10 rounded-full px-1.5 py-[2px] text-[9px] font-bold"
+          style={{ background: `${accent}38`, color: "#fff", border: `1px solid ${accent}55` }}
         >
           {badge}
         </span>
       )}
-      <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${accent}22`, color: accent }}>
+      <span
+        className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+        style={{ background: `linear-gradient(135deg, ${accent}55, ${accent}25)`, color: "#fff", boxShadow: `0 4px 14px ${accent}45` }}
+      >
         {icon}
       </span>
-      <span className="relative z-10 line-clamp-2 text-[11px] font-semibold leading-tight text-white">{label}</span>
+      <span className="relative z-10 line-clamp-2 text-[11.5px] font-semibold leading-tight text-white">{label}</span>
     </button>
   );
 }
@@ -542,10 +550,18 @@ function ChatTile({ onClick }: { onClick: () => void }) {
     <button
       ref={ref}
       onClick={onClick}
-      className="bento-tile flex aspect-square flex-col items-center justify-center gap-2 rounded-[18px] p-2.5 text-center text-[11px] font-semibold text-white sm:aspect-auto sm:h-[102px]"
-      style={{ background: BRAND.surface, border: `1px solid ${BRAND.stroke}`, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.16)" }}
+      className="bento-tile relative flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-[18px] p-2.5 text-center text-[11.5px] font-semibold text-white sm:aspect-auto sm:h-[108px]"
+      style={{
+        background: `linear-gradient(160deg, ${BRAND.lavender}1c, rgba(255,255,255,0.02))`,
+        border: `1px solid ${BRAND.lavender}3a`,
+        boxShadow: `inset 0 1px 0 0 rgba(255,255,255,0.07), 0 10px 22px -8px ${BRAND.lavender}30`,
+      }}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl" style={{ background: `${BRAND.lavender}22`, color: BRAND.lavender }}>
+      <span className="pointer-events-none absolute -left-6 -top-8 h-20 w-20 rounded-full opacity-40 blur-[26px]" style={{ background: BRAND.lavender }} />
+      <span
+        className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+        style={{ background: `linear-gradient(135deg, ${BRAND.lavender}55, ${BRAND.lavender}25)`, color: "#fff", boxShadow: `0 4px 14px ${BRAND.lavender}45` }}
+      >
         <MessageCircle size={15} />
       </span>
       Chat with this idea
