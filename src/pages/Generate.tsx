@@ -156,14 +156,25 @@ export default function Generate() {
           discover by scrolling. */}
       <main
         ref={mainRef}
-        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-7 px-4 py-6 text-center"
+        className="container relative z-10 mx-auto flex min-h-[calc(100svh-150px)] max-w-lg flex-col items-center justify-center gap-8 px-4 py-6 text-center sm:max-w-xl lg:max-w-2xl"
       >
-        <div className="gen-reveal flex items-center gap-2">
-          <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
-          <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/40">New venture</span>
+        {/* Ambient depth behind the whole composition — without this the
+            page reads as a tiny card floating in empty black on wide
+            viewports. Three soft brand-color blobs, same treatment
+            LiveBackground uses elsewhere, just scoped to this screen so it
+            has its own presence instead of borrowing a flat void. */}
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.16]" style={{ background: BRAND.violet, filter: "blur(120px)" }} />
+          <div className="absolute left-[20%] top-[30%] h-[320px] w-[320px] rounded-full opacity-[0.14]" style={{ background: BRAND.cyan, filter: "blur(110px)" }} />
+          <div className="absolute right-[18%] top-[62%] h-[300px] w-[300px] rounded-full opacity-[0.13]" style={{ background: BRAND.mauve, filter: "blur(100px)" }} />
         </div>
 
-        <h1 className="gen-reveal max-w-sm text-[30px] font-semibold leading-[1.15] tracking-tight text-white sm:text-[36px]">
+        <div className="gen-reveal flex items-center gap-2.5 rounded-full px-4 py-2" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)" }}>
+          <img src="/assets/romiia-logo.png" alt="" className="h-6 w-6 rounded-[7px] object-cover" style={{ border: "1px solid rgba(255,255,255,0.16)" }} />
+          <span className="text-[11.5px] font-bold uppercase tracking-[0.2em] text-white/55">New venture</span>
+        </div>
+
+        <h1 className="gen-reveal max-w-md text-[34px] font-semibold leading-[1.12] tracking-tight text-white sm:max-w-lg sm:text-[46px] lg:text-[54px]">
           What should we <GradientText gradient={GRADIENTS.titleAlt}>build</GradientText> today?
         </h1>
 
@@ -173,11 +184,14 @@ export default function Generate() {
               the page's one signature element; everything else stays quiet
               around it. */}
           <div
-            className="relative rounded-[28px] p-[1.5px] transition-colors duration-300"
-            style={{ background: focused ? `linear-gradient(135deg, ${BRAND.lavender}, ${BRAND.mauve})` : "rgba(255,255,255,0.10)" }}
+            className="relative rounded-[28px] p-[1.5px] transition-colors duration-300 sm:rounded-[32px]"
+            style={{
+              background: focused ? `linear-gradient(135deg, ${BRAND.lavender}, ${BRAND.mauve})` : "rgba(255,255,255,0.12)",
+              boxShadow: focused ? `0 20px 60px ${BRAND.violet}40` : "0 20px 60px rgba(0,0,0,0.35)",
+            }}
           >
             <div
-              className="relative flex items-end gap-2 rounded-[27px] p-3.5"
+              className="relative flex items-end gap-3 rounded-[27px] p-4 sm:rounded-[31px] sm:p-5"
               style={{ background: "rgba(13,11,19,0.92)", backdropFilter: "blur(20px)" }}
             >
               <div className="relative min-w-0 flex-1 text-left">
@@ -195,7 +209,7 @@ export default function Generate() {
                   }}
                   rows={2}
                   aria-label="Describe your idea"
-                  className="relative w-full resize-none bg-transparent text-[16px] font-semibold leading-snug text-white/90 focus:outline-none"
+                  className="relative w-full resize-none bg-transparent text-[16px] font-semibold leading-snug text-white/90 focus:outline-none sm:text-[19px]"
                 />
                 {showGhost && (
                   <div className="pointer-events-none absolute inset-0 top-[1px] overflow-hidden">
@@ -206,7 +220,7 @@ export default function Generate() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                        className="block text-[16px] font-semibold leading-snug text-white/30"
+                        className="block text-[16px] font-semibold leading-snug text-white/30 sm:text-[19px]"
                       >
                         {ghostText}
                       </motion.span>
@@ -219,37 +233,39 @@ export default function Generate() {
                 onClick={() => { generateBounce.onTap(); onGenerate(); }}
                 disabled={stage !== "idle" || !prompt.trim()}
                 aria-label="Generate idea"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-90 disabled:opacity-40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-90 disabled:opacity-40 sm:h-[52px] sm:w-[52px]"
                 style={{ background: GRADIENTS.primaryButton, boxShadow: `0 8px 20px ${BRAND.violet}55` }}
               >
                 {stage !== "idle" ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white sm:h-5 sm:w-5" />
                 ) : (
-                  <Zap size={18} />
+                  <Zap size={18} className="sm:h-6 sm:w-6" />
                 )}
               </button>
             </div>
           </div>
 
-          <div className="mt-4 flex min-h-[34px] items-center justify-center">
+          <div className="mt-5 flex min-h-[38px] items-center justify-center sm:mt-6">
             {statusText ? (
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-white/55">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-white/55 sm:text-[15px]">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                 {statusText}
               </p>
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">Try</span>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="pr-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/40">Try</span>
                 {sparks.map((s) => {
                   const Icon = ICON_MAP[s.icon] ?? Sparkles;
                   return (
                     <button
                       key={s.text}
                       onClick={() => setPrompt(s.text)}
-                      className="spark-tile flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-white/65 transition-colors hover:text-white"
-                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                      className="spark-tile flex items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-white/75 transition-colors hover:text-white sm:text-[13.5px]"
+                      style={{ background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.10)" }}
                     >
-                      <Icon size={12} style={{ color: s.a }} />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: `${s.a}25` }}>
+                        <Icon size={12} style={{ color: s.a }} />
+                      </span>
                       {s.tagLabel.split(" ").slice(0, 3).join(" ")}
                     </button>
                   );
@@ -257,16 +273,16 @@ export default function Generate() {
                 <button
                   onClick={refreshSparks}
                   aria-label="Refresh spark ideas"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/40 transition-colors hover:text-white/80"
-                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/45 transition-colors hover:text-white/85"
+                  style={{ background: "rgba(255,255,255,0.055)", border: "1px solid rgba(255,255,255,0.10)" }}
                 >
-                  <RefreshCw ref={refreshIconRef} size={11} />
+                  <RefreshCw ref={refreshIconRef} size={12} />
                 </button>
               </div>
             )}
           </div>
 
-          {error && <p className="gen-reveal mt-1 text-[13px] font-medium text-destructive">{error}</p>}
+          {error && <p className="gen-reveal mt-2 text-[13px] font-medium text-destructive">{error}</p>}
         </div>
       </main>
     </AppShell>
