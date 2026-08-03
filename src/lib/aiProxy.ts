@@ -12,14 +12,22 @@ export class LimitReachedError extends Error {
 
 /** How long to wait before giving up on a call, by kind — "build" calls edit
  *  or generate a complete, potentially large HTML document (up to 24k output
- *  tokens, sometimes with a big existing document as input too), so they
- *  legitimately take longer than a short text/JSON call. Every other kind
- *  gets a still-generous 2 minutes. Without this, a stalled connection
- *  (edge function killed mid-stream, network hiccup) left the caller's
- *  promise pending forever — e.g. a website edit stuck on "Updating…" with
- *  no way out, since nothing ever resolved or rejected. */
+ *  tokens, sometimes with a big EXISTING document as input too — an edit on
+ *  an already-generated multi-view app resends the whole current document as
+ *  context, which is real prefill time on top of the same output budget a
+ *  fresh generation has, so edits can legitimately run longer than a fresh
+ *  generation from short idea fields). The ai-proxy edge function itself
+ *  streams for up to ~400s wall-clock (see supabase/functions/ai-proxy —
+ *  headers flush immediately so the host's short "did you respond" window
+ *  never trips); this is set just under that so a genuinely-still-working
+ *  generation is never killed client-side before the one ceiling that
+ *  actually matters. Every other kind gets a still-generous 2 minutes.
+ *  Without any timeout, a stalled connection (edge function killed
+ *  mid-stream, network hiccup) left the caller's promise pending forever —
+ *  e.g. a website edit stuck on "Updating…" with no way out, since nothing
+ *  ever resolved or rejected. */
 function defaultTimeoutMs(kind: string): number {
-  return kind === "build" ? 240_000 : 120_000;
+  return kind === "build" ? 370_000 : 120_000;
 }
 
 /**

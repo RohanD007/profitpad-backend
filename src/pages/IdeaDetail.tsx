@@ -1687,20 +1687,6 @@ function summaryLine(run: AgentRun): string {
 // Chat sheet
 // ---------------------------------------------------------------------------
 
-/** Stops WAITING on `promise` after `ms` and rejects with `message` instead
- *  — doesn't cancel the underlying work (it may still finish and, for
- *  website edits, still save when it does), it just guarantees the caller
- *  is never left hanging past a hard, known ceiling. */
-function raceTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error(message)), ms);
-    promise.then(
-      (v) => { window.clearTimeout(timer); resolve(v); },
-      (e) => { window.clearTimeout(timer); reject(e); },
-    );
-  });
-}
-
 function ChatSheet({
   open, onClose, idea, dek, onPatch, onOpenBuild,
 }: {
@@ -1816,22 +1802,19 @@ function ChatSheet({
     const myRequestId = ++websiteEditRequestId.current;
     setApplyingWebsiteEdit(true);
     try {
-      // A full revamp is two sequential model calls under the hood in the
-      // worst case (see landingPage.ts's incomplete-retry) — each already
-      // timed-out at 240s by aiProxy.ts, but stacked that's up to 8 minutes
-      // with nothing visibly changing, which reads as hung even though it's
-      // technically still working. Capping the whole operation here means
-      // the founder is NEVER left waiting past this bound before getting a
-      // definitive answer — if the background call still finishes after
-      // this fires, it still saves (editLandingPageHTML always persists on
-      // success), the request-id check below just means this particular
-      // wait gave up and told the truth instead of freezing silently.
+      // Editing an already-generated app resends the ENTIRE current document
+      // as context on top of the same ~24k-token output budget a fresh
+      // generation has — real prefill time a fresh generation (short idea
+      // fields, no existing doc) doesn't pay, so edits can legitimately run
+      // longer. No artificial cap here beyond aiProxy.ts's own per-call
+      // timeout (currently 370s, just under the edge function's real ~400s
+      // streaming budget) — a previous version of this code raced the whole
+      // call against a shorter 200s ceiling and was killing genuinely-still-
+      // working generations before they could finish. Let it run; the
+      // per-call timeout is still the real backstop against an actually
+      // stalled connection.
       const current = await landingPageHTML(idea, idea.id, dek);
-      await raceTimeout(
-        editLandingPageHTML(current, idea, idea.id, dek, instruction),
-        200_000,
-        "This is taking longer than expected. It may still finish in the background and save automatically — give it a minute, then check Build It, or hit Apply again to retry now.",
-      );
+      await editLandingPageHTML(current, idea, idea.id, dek, instruction);
       if (websiteEditRequestId.current !== myRequestId) return; // dismissed/superseded while this was in flight
       setPendingWebsiteEdit(null);
       setMessages((m) => [...m, { role: "assistant", content: "Done — your site's updated." }]);
@@ -1956,7 +1939,9 @@ function ChatSheet({
               </div>
               {applyingWebsiteEdit && applyElapsedSec >= 15 && (
                 <p className="mt-2 text-xs text-white/45">
-                  A full revamp can genuinely take a couple of minutes — this closes and confirms on its own the moment it's done.
+                  {applyElapsedSec < 90
+                    ? "Editing an existing site takes longer than a fresh build — it's still working."
+                    : "Still going — a full revamp of an existing site can take a few minutes. This closes and confirms on its own the moment it's done."}
                 </p>
               )}
             </Surface>
