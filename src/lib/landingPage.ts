@@ -127,7 +127,11 @@ succeeds; ending exactly 0002 always declines — state this convention near the
 card ending in 0002 to see a decline"). CONFIRMED: a client-generated reference number (e.g.
 Date.now()), a real summary pulled from 'state', a clear next step. DECLINED: a specific reason and
 a "Try again" control back to payment with the previously entered non-sensitive details still in
-'state'.
+'state'. Keep the validation code itself lean: ONE validate() pass that collects every problem into
+a single array, then ONE shared inline error banner above the submit button listing them (e.g.
+"Check your card number and expiry.") — do NOT write a separate document.getElementById(...).
+textContent assignment per field; that pattern alone can double this view's code for no real user
+benefit and this is the single most output-heavy view in the whole app.
 
 Before writing any code, also privately derive this idea's own Design DNA — invented for THIS
 subject, not a template (do not print it, just use it to drive every decision below):
@@ -303,14 +307,36 @@ function pickDirection(seed: string): string {
 // written, the page LOOKS structurally complete (valid tags, right length)
 // but the app never runs. Require both markers so that case retries instead
 // of silently shipping an inert page.
+//
+// That marker check alone is NOT enough, though: a generation can get cut off
+// mid-statement INSIDE app-src (e.g. mid string literal) while both markers —
+// id="app-src" and the literal "new Function(" bootstrap text — are already
+// present earlier in the document. That truncated-but-marker-complete case
+// was silently accepted as done and shipped straight to the user (confirmed
+// live on a booking/checkout idea: cut off mid `a.getAttribute('`, both
+// markers present, isComplete() said true, so the strict retry never even
+// fired). The only real test is whether the extracted app-src text is
+// actually valid JavaScript on its own — so parse it for real with the same
+// Function constructor the page itself uses to run it.
 function isComplete(html: string): boolean {
-  return (
-    /<body[\s>]/i.test(html) &&
-    /<\/html>\s*$/i.test(html) &&
-    html.length > 400 &&
-    /id=["']app-src["']/.test(html) &&
-    /new Function\(/.test(html)
-  );
+  if (
+    !/<body[\s>]/i.test(html) ||
+    !/<\/html>\s*$/i.test(html) ||
+    html.length <= 400 ||
+    !/id=["']app-src["']/.test(html) ||
+    !/new Function\(/.test(html)
+  ) {
+    return false;
+  }
+  const match = html.match(/id=["']app-src["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!match) return false;
+  try {
+    // eslint-disable-next-line no-new-func -- syntax-only check, never invoked
+    new Function(match[1]);
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 /** Last-resort repair for a response that has real content but got cut off
@@ -357,7 +383,7 @@ with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
     strict
-      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer views (4 instead of 6 is fine), plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple app beats an elaborate unfinished one. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version DELIBERATELY LEAN — 3-4 views only (not 6), plainer CSS, no code comments, shorter copy, and if the flow is checkout/booking, skip the declined-payment detail and keep the confirmed state minimal. A complete simple app beats an elaborate unfinished one — budget is genuinely tight this time. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
       : ""
   }
 
@@ -369,7 +395,7 @@ not generic placeholder copy, and genuinely usable start to finish per the flow 
     model: "claude-sonnet-5",
     kind: "build",
     payload: {
-      max_tokens: 24000,
+      max_tokens: 32000,
       messages: [
         { role: "system", content: systemPrompt() },
         { role: "user", content: user },
@@ -437,7 +463,7 @@ Return the complete updated HTML document now — the requested change applied, 
     model: "claude-sonnet-5",
     kind: "build",
     payload: {
-      max_tokens: 24000,
+      max_tokens: 32000,
       messages: [
         { role: "system", content: editSystemPrompt() },
         { role: "user", content: user },

@@ -11,21 +11,34 @@ export class LimitReachedError extends Error {
 }
 
 /** How long to wait before giving up on a call, by kind — "build" calls edit
- *  or generate a complete, potentially large HTML document (up to 24k output
+ *  or generate a complete, potentially large HTML document (up to 32k output
  *  tokens, sometimes with a big EXISTING document as input too — an edit on
  *  an already-generated multi-view app resends the whole current document as
  *  context, which is real prefill time on top of the same output budget a
  *  fresh generation has, so edits can legitimately run longer than a fresh
- *  generation from short idea fields). The ai-proxy edge function itself
- *  streams for up to ~400s wall-clock (see supabase/functions/ai-proxy —
- *  headers flush immediately so the host's short "did you respond" window
- *  never trips); this is set just under that so a genuinely-still-working
- *  generation is never killed client-side before the one ceiling that
- *  actually matters. Every other kind gets a still-generous 2 minutes.
- *  Without any timeout, a stalled connection (edge function killed
- *  mid-stream, network hiccup) left the caller's promise pending forever —
- *  e.g. a website edit stuck on "Updating…" with no way out, since nothing
- *  ever resolved or rejected. */
+ *  generation from short idea fields).
+ *
+ *  IMPORTANT — this ceiling is NOT the real constraint for "build" calls:
+ *  Supabase's own Edge Function wall-clock limit is 150s on the Free plan
+ *  and 400s on paid plans (see
+ *  https://supabase.com/docs/guides/functions/limits) — the platform kills
+ *  the function's worker at that point regardless of what this client-side
+ *  timeout says, and does so SILENTLY from this client's point of view: the
+ *  ndjson stream just ends (no explicit {t:"error"} event), so whatever
+ *  partial text arrived looks like a normal, if short, response. A prior
+ *  version of this comment wrongly assumed ~400s applied unconditionally,
+ *  which masked exactly this failure mode for heavy generations (a
+ *  payment/checkout-archetype mini-app) that were quietly getting killed by
+ *  the REAL (150s, on Free) platform ceiling well before either this
+ *  client-side timeout or the model's own max_tokens budget was reached —
+ *  see romiia-blank-app-jsstructure-fix memory. If this project is on the
+ *  Free plan and complex ideas keep truncating even after
+ *  systemPrompt()'s DEMO CHECKOUT is kept lean, the durable fix is
+ *  upgrading the Supabase plan (150s -> 400s), not raising numbers here.
+ *  Every other kind gets a still-generous 2 minutes. Without any timeout, a
+ *  stalled connection (edge function killed mid-stream, network hiccup)
+ *  left the caller's promise pending forever — e.g. a website edit stuck on
+ *  "Updating…" with no way out, since nothing ever resolved or rejected. */
 function defaultTimeoutMs(kind: string): number {
   return kind === "build" ? 370_000 : 120_000;
 }

@@ -173,11 +173,15 @@ Deno.serve(async (req: Request) => {
     const aModel = (typeof model === "string" && model.startsWith("claude")) ? model : ANTHROPIC_DEFAULT_MODEL;
     const aBody: any = {
       model: aModel,
-      // Ceiling bumped 16000 -> 24000 for the landing-page/mini-app generator
-      // (src/lib/landingPage.ts): it now produces a full hash-routed
-      // multi-view app (router + state + validation + simulated checkout),
-      // which is a meaningfully bigger document than a single scrolling page.
-      max_tokens: Math.min(Number(src.max_tokens ?? 8000), 24000),
+      // Ceiling bumped 16000 -> 24000 -> 32000 for the landing-page/mini-app
+      // generator (src/lib/landingPage.ts): it now produces a full
+      // hash-routed multi-view app (router + state + validation + simulated
+      // checkout), which is a meaningfully bigger document than a single
+      // scrolling page. Keep this in sync with the client's own max_tokens —
+      // this Math.min silently overrides whatever the client asks for, so a
+      // client-side bump alone (as happened once) does nothing until this
+      // number is raised too and the function is redeployed.
+      max_tokens: Math.min(Number(src.max_tokens ?? 8000), 32000),
       messages: convo.length ? convo : [{ role: "user", content: "Hello" }],
       stream: true,
     };
@@ -237,7 +241,27 @@ Deno.serve(async (req: Request) => {
               } catch { /* ignore partial/non-JSON keepalive lines */ }
             }
           }
-          if (!any) send({ t: "error", v: `claude returned no text (stop_reason:${stopReason || "?"})` });
+          if (!any) {
+            send({ t: "error", v: `claude returned no text (stop_reason:${stopReason || "?"})` });
+          } else if (!stopReason) {
+            // The upstream stream ended (reader.read() returned done:true)
+            // WITHOUT Claude ever sending its own terminal stop_reason —
+            // that's not a normal finish, it means something outside the
+            // model cut the connection mid-generation, almost always this
+            // Edge Function worker hitting Supabase's wall-clock limit
+            // (150s Free plan / 400s paid — see
+            // https://supabase.com/docs/guides/functions/limits, and
+            // defaultTimeoutMs() in src/lib/aiProxy.ts). Previously this
+            // silently returned the partial text as if it were a complete,
+            // successful response — landingPage.ts's retry/repair logic had
+            // no way to tell a genuinely truncated generation apart from a
+            // short-but-complete one. Surfacing it explicitly means the
+            // client's isComplete()-driven retry (and, for "build" calls,
+            // its stricter/leaner second attempt) fires for the right
+            // reason instead of relying solely on downstream JS-parse
+            // validation to notice something's wrong.
+            send({ t: "error", v: "stream ended before Claude finished (no stop_reason) — likely hit the platform's wall-clock limit mid-generation" });
+          }
         } catch (e) {
           send({ t: "error", v: String(e) });
         }
