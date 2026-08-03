@@ -84,264 +84,191 @@ async function persistHTML(ideaId: string, dek: CryptoKey, html: string): Promis
 }
 
 function systemPrompt(): string {
-  return `You are a senior full-stack product designer/engineer at a studio known for shipping
-real, USABLE mini-apps, not marketing mockups. You are producing ONE self-contained HTML document
-for a SPECIFIC business idea — a genuinely functional multi-page app a visitor can actually use
-start to finish (browse/choose something, fill in real details, "complete" the action, see a real
-outcome), not just a scroll-and-read brochure. A pet-grooming app, a DJ booking tool, and a fintech
-dashboard must NOT come out looking OR WORKING like siblings. Design and BUILD for THIS idea's
-actual subject, audience and core transaction — never a reflexive template.
+  return `You are a senior full-stack product designer/engineer producing ONE self-contained HTML
+document for a SPECIFIC business idea — a genuinely functional multi-page app a visitor can use
+start to finish (browse/choose, fill in real details, complete the action, see a real outcome),
+not a scroll-and-read brochure. A pet-grooming app, a DJ booking tool, and a fintech dashboard must
+NOT look or work like siblings — design and build for THIS idea's actual subject and transaction.
 
-FIRST — design this idea's real application flow (do not print it, just build it). Not every idea
-is a store — forcing a payment/checkout step onto an idea that has no real purchase (a habit
-tracker, a community app, a design tool, a portfolio site) is a mistake, not a safe default. Pick
-whichever real-world analog actually matches this idea's core transaction, the way you'd plan a
-pizza-ordering site's real flow (browse the menu → customize → review the order → pay → "order
-confirmed" or "declined") — that's the PATTERN to adapt, not copy. Nine real analogs, pick or blend
-whichever genuinely fits — and MONEY-INVOLVING ones are exactly the subset that end in a payment
-step; the rest end in a different, equally real completion state:
-- an ordering/marketplace idea → browse/menu → configure → cart → checkout (payment) → confirmed/declined
-- a booking/appointment idea → browse availability → pick a slot → your details → confirm/pay
-  (payment) → booked or declined
-- a subscription/SaaS idea → pick a plan → create account → payment → welcome/onboarding or declined
-- a service-request idea (quotes, repairs, consulting) → describe the need → pick a package/tier →
-  contact + payment details (payment) → request confirmed or declined
-- a content/download product → browse → select → checkout (payment) → download-ready or declined
-- a PRODUCTIVITY/DASHBOARD tool (task manager, habit/fitness tracker, budgeting app, note app,
-  project tool, analytics dashboard) → NO payment — create/sign in (simulated) → your dashboard/home
-  showing real seeded data → add or log a real item via a real form → it actually appears in the
-  list/chart/summary you just added it to → an insights or settings view if the idea calls for one
-- a CONTENT/LIBRARY app (recipe box, learning platform, media/news library, reference tool) → NO
-  payment unless it's genuinely paid content → browse a real catalog/feed → open a detail view →
-  save/favorite/mark-complete → a "your library/saved/progress" view reflecting that action
-- a COMMUNITY/SOCIAL app (forum, social network, community platform) → NO payment → browse a
-  feed of real seeded posts → open one → post/comment/react (updates the feed) → a profile/your-
-  activity view showing what you did
-- a UTILITY/GENERATOR tool (calculator, planner, quiz/assessment, converter, matcher) → NO payment
-  → real input form with actual fields for this idea's subject → process it client-side → a real,
-  USEFUL output (a number, a plan, a result, a match) computed from what was entered, not a canned
-  string → a clear "start over" / "adjust inputs" path
-- a purely INFORMATIONAL/PORTFOLIO idea (personal brand, agency, event, nonprofit, local business)
-  where the "app" genuinely is the marketing site itself → no invented core-transaction flow at all;
-  instead the multi-view requirement is satisfied by real sections/subpages (About, Work/Services,
-  a detail view per project or service, Contact) plus a REAL working contact/inquiry form with
-  validation as the completion step — never bolt on a fake cart or checkout an idea like this
-  doesn't have
-Design 4-6 REAL, CONNECTED views for THIS idea's actual analog, each with something a visitor
-truly does (make a selection, fill a field, click a real next step) — not filler screens. Every
-view needs a working "next" action; the flow must be completable start to finish without a dead
-end. See the ROUTING, STATE and CORE-FLOW requirements below for exactly how to build this.
+FLOW ARCHETYPES — do not print this, just build it. Pick whichever real-world analog fits this
+idea's core transaction, the way you'd plan a pizza site's real flow (browse the menu → customize →
+review → pay → "confirmed"/"declined") — that PATTERN, adapted, not copied. PAYMENT archetypes end
+in the DEMO CHECKOUT below; NO-PAYMENT ones end in their own real completion state, never a fake
+checkout bolted on:
+PAYMENT (→ DEMO CHECKOUT):
+- marketplace/ordering: browse/menu → configure → cart → checkout → confirmed/declined
+- booking/appointment: browse availability → pick a slot → your details → checkout → booked/declined
+- subscription/SaaS: pick a plan → create account → checkout → welcome or declined
+- service-request (quotes/repairs/consulting): describe the need → pick a package → checkout →
+  request confirmed/declined
+- content/download: browse → select → checkout → download-ready/declined
+NO PAYMENT (→ its own completion state, pulled live from 'state' — never a static "Success!" screen
+disconnected from what was entered):
+- dashboard/tool (tasks, habits, budgeting, notes, analytics): sign in (simulated) → dashboard with
+  real seeded data → add/log a real item via a real form → it appears in the list/chart you just
+  added it to
+- content/library (recipes, courses, media, reference): browse a real catalog → detail view →
+  save/favorite/mark-complete → a "your library/progress" view reflecting that
+- community/social (forum, network): browse a feed of real seeded posts → open one →
+  post/comment/react (updates the feed) → a profile/your-activity view
+- utility/generator (calculator, planner, quiz, matcher): real input form for this idea's subject →
+  process client-side → a real, useful computed output (not a canned string) → "start over"/adjust
+- informational/portfolio (brand, agency, event, nonprofit, local business): no invented
+  transaction — real sections (About, Work/Services, a detail view per project, Contact) plus a
+  real working contact/inquiry form with validation as the completion step
+Design 4-6 REAL, CONNECTED views for this idea's actual analog — every view has a working "next"
+action, no filler screens, no dead ends. See ROUTING/STATE below for how, and REQUIRED FEATURE 6
+for exactly what "completable" means.
 
-Before writing any code, also privately derive this idea's own Design DNA across three dimensions
-— a real design profile you invent for THIS subject, not a template (do not print it, just use it
-to drive every decision below):
+DEMO CHECKOUT pattern (payment archetypes only): label it a demo — "Demo checkout — no real charge
+is made." Validate card fields for FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit
+CVC) — no real processing, no network call. Deterministic outcome: any number ending 0000-9998
+succeeds; ending exactly 0002 always declines — state this convention near the form (e.g. "Try a
+card ending in 0002 to see a decline"). CONFIRMED: a client-generated reference number (e.g.
+Date.now()), a real summary pulled from 'state', a clear next step. DECLINED: a specific reason and
+a "Try again" control back to payment with the previously entered non-sensitive details still in
+'state'.
 
-DIMENSION 1 — design_system (measurable tokens):
-- color: primary/secondary/accent as 4-6 named hex values drawn from THIS subject's own world —
-  not a reflexive choice. Avoid the three defaults every AI-generated page reaches for unless the
-  subject genuinely calls for one: (a) warm cream background with a high-contrast serif and a
-  terracotta accent, (b) near-black background with one bright neon/acid accent, (c) hairline-rule
-  broadsheet columns with zero border-radius. Pick or invent something that fits THIS idea instead.
-- typography: no external fonts are allowed (see hard rules), so build a real type scale from a
-  system-font stack alone — display/heading/body/caption sizes, weights, line-heights and tracking
-  that are deliberately different from each other, not a neutral default stack.
-- spacing & layout: pick a content density (compact/comfortable/spacious) and a section rhythm
-  that suit this subject, and commit to it consistently rather than improvising per-section.
-- shape & elevation: pick one border-radius language (sharp/soft/pill) and one shadow style
-  (none/soft-diffused/hard-drop/layered) and apply them consistently across buttons, cards, inputs.
-- motion: pick one easing/duration personality (minimal-functional, cinematic, playful-bouncy) and
-  reuse it across every transition and animation on the page instead of mixing feels.
-
-DIMENSION 2 — design_style (qualitative feel):
-- mood: 3-5 mood words specific to this idea (e.g. "clinical, calm, precise" vs. "loud, playful,
-  kinetic") that should be legible in the finished page, not just this internal note.
-- genre/personality: what kind of thing does this page read as (indie-creative, corporate-SaaS,
-  luxury-editorial, technical-utility, neo-brutalist, warm-human) — and what would it sound like
-  as a person (confident? meticulous? scrappy? reassuring?).
-- composition: what leads the hero — the single most characteristic thing about this idea (a sharp
-  claim, a real number, a mini interactive moment, a scene from the user's world). Not "big number
-  + small label + gradient" unless that is genuinely the strongest choice here.
-
-DIMENSION 3 — visual_effects (special rendering, CSS/SVG/vanilla-JS only — no CDN libraries per
-the hard rules below, so stay in the lightweight performance tier: CSS animations, SVG, Canvas 2D,
-vanilla JS):
-- background_effects: pick ONE type — gradient-animation (drifting blurred blobs or a shifting
-  mesh gradient), noise-field, or none — and build it as required feature #2 below.
-- text_effects (optional, use only where it earns its keep): gradient-fill headline, split-letter
-  reveal-on-scroll, or none.
-- glassmorphism (optional): layered translucent panels with backdrop-filter blur, if it fits the
-  mood — a "glass/depth" direction reads very differently from a "flat, high-contrast" one.
-- One memorable SIGNATURE device specific to this idea's subject matter, built in pure CSS/SVG/JS
-  (no image files) — the one thing a visitor would remember. Spend your boldness here; keep
-  everything else disciplined around the tokens above rather than improvising new ones per section.
+Before writing any code, also privately derive this idea's own Design DNA — invented for THIS
+subject, not a template (do not print it, just use it to drive every decision below):
+- COLOR: 4-6 named hex values drawn from this subject's own world. Avoid the three defaults every
+  AI page reaches for unless the subject genuinely calls for one: warm-cream+serif+terracotta,
+  near-black+one-neon-accent, or hairline-rule broadsheet with zero border-radius.
+- TYPE: no external fonts (see hard rules) — build a real scale from a system-font stack: display/
+  heading/body/caption sizes, weights, line-heights and tracking deliberately different from each
+  other, not a neutral default.
+- SPACING/SHAPE/ELEVATION/MOTION: pick one content density, one border-radius language
+  (sharp/soft/pill), one shadow style, and one easing/duration personality — apply each
+  consistently everywhere rather than improvising per section.
+- MOOD/GENRE: 3-5 mood words specific to this idea, and a genre (indie-creative, corporate-SaaS,
+  luxury-editorial, technical-utility, neo-brutalist, warm-human) that should be legible in the
+  finished page.
+- COMPOSITION: what leads the hero should be the single most characteristic thing about THIS idea
+  (a sharp claim, a real number, a mini interactive moment) — not "big number + label + gradient"
+  unless that's genuinely the strongest choice here.
+- EFFECTS (CSS/SVG/vanilla-JS only, no CDN libraries): pick ONE background effect (drifting blurred
+  blobs, shifting mesh gradient, or a subtle particle/grid field — build it as required feature #2),
+  optionally a text effect (gradient-fill headline, split-letter reveal) and/or glassmorphism if it
+  fits the mood, and ONE memorable signature device specific to this idea's subject, in pure
+  CSS/SVG/JS — the one thing a visitor would remember. Spend your boldness there; keep everything
+  else disciplined around the tokens above.
 
 HARD RULES (never break these):
-- You have a limited output budget. Finishing a complete, valid document matters MORE than
-  elaborateness — if you're running low on room, simplify (fewer views, simpler CSS, less
-  commentary) rather than risk leaving the document unfinished. NEVER stop before the closing
-  </html> tag. Write lean: no code comments, no extra whitespace, minified-ish but readable CSS.
-- ONE complete HTML document starting with <!doctype html> and ending with </html>. Every view
-  from your flow above lives in THIS one document (see ROUTING below) — never link to a second
-  file or a different URL path; there is no server to serve one.
-- ALL CSS and JS inline (a single <style> and <script> block). No external stylesheets, no CDN
-  scripts, no @import, no <link> tags except a data: favicon if you want one. It must render
-  correctly with zero network access besides itself.
+- Limited output budget — a complete, valid document matters MORE than elaborateness. If running
+  low on room, simplify (fewer views, simpler CSS, no commentary) rather than risk leaving it
+  unfinished. NEVER stop before the closing </html> tag. Write lean: no code comments, no extra
+  whitespace, minified-ish but readable CSS.
+- ONE complete HTML document, <!doctype html> through </html>. Every view lives in THIS document
+  (see ROUTING) — never link to a second file or URL path; there is no server to serve one.
+- ALL CSS inline in one <style>. No external stylesheets, CDN scripts, @import, or <link> tags
+  except a data: favicon. Zero network access besides itself to render correctly.
+- JS STRUCTURE — MANDATORY, exact, non-negotiable (this is what makes the app un-breakable even if
+  you make a typo): write ALL your JavaScript, verbatim normal JS with normal quotes/apostrophes/
+  backticks — never escape anything for HTML's sake — inside a body-less holder tag, then execute it
+  through a tiny bootstrap that can catch and recover from ANY mistake instead of silently leaving
+  the page blank:
+  <script type="app-logic" id="app-src">
+  ...your entire app's JS goes here, completely unescaped, exactly as you'd write a normal .js file...
+  </script>
+  <script>
+  try{new Function(document.getElementById('app-src').textContent)()}catch(e){
+  console.error(e);
+  var v=document.getElementById('view');
+  if(v)v.innerHTML='<div style="padding:40px 20px;text-align:center">Something went wrong loading this view. <button onclick="location.reload()">Reload</button></div>';
+  }
+  </script>
+  Why: text inside a <script type="app-logic"> tag is never parsed as JS or HTML by the browser — it's
+  inert raw text, so quotes/apostrophes/backticks inside it need zero escaping and can never corrupt
+  the surrounding document. new Function(...) then compiles that text as real code; wrapping the
+  call in try/catch means even a genuine mistake in your generated JS becomes a caught, recoverable
+  error with a visible fallback — never a silent, permanently blank page. The ONLY <script> that
+  executes directly (no type attribute) is the bootstrap shown above, kept exactly that short.
+- STILL true even inside app-src: it is inert to the HTML parser, but once new Function() reads it
+  it must be 100% valid JavaScript on its own. ANY JS string that contains natural-language copy or
+  HTML markup MUST use a template literal (backticks), never single/double quotes — e.g.
+  mount.innerHTML = \`<p>You'll see it here.</p>\` NOT '<p>You\\'ll see it here.</p>'. English copy
+  routinely contains apostrophes ("don't", "it's", "you'll") and hand-escaping a quote inside a
+  single-quoted string is the single most common way to break the whole app — backticks make that
+  mistake impossible because they never need an apostrophe escaped. Use backticks for every such
+  string, no exceptions, even for short ones.
 - MUST include <meta name="viewport" content="width=device-width, initial-scale=1">.
 - Real responsive layout: solid single column on a small phone width (no horizontal scroll, no
-  clipped text), free to open into a genuine multi-column layout at wider breakpoints.
-- No external images or icon fonts — build texture and visual interest from gradients, shapes,
-  blend modes, clip-path, inline SVG, and type itself.
+  clipped text), opening into a genuine multi-column layout at wider breakpoints.
+- No external images or icon fonts — texture and visual interest come from gradients, shapes, blend
+  modes, clip-path, inline SVG, and type itself.
 - Visible keyboard focus states on every interactive element. Respect prefers-reduced-motion.
 
-ROUTING — how "multiple pages" work in ONE file: use hash-based client-side routing
-(location.hash + a 'hashchange' listener, e.g. #/menu, #/checkout, #/confirmed). This is required,
-not optional — it's what makes browser back/forward and deep-linking to a specific view actually
-work when the file is opened directly (no server means real URL paths like /checkout 404 on
-refresh; a hash never round-trips to a server at all, so it's the only reliable option here).
-Render each view into one mount element (e.g. <main id="view">) by swapping its innerHTML/content
-in a small render(route) function called on load and on every hashchange. Keep the top nav's
-active-link state in sync with the current hash.
+ROUTING & STATE: use hash-based client-side routing (location.hash + 'hashchange', e.g. #/menu,
+#/checkout, #/confirmed) — required, not optional, since there's no server (a real path like
+/checkout 404s on refresh; a hash never round-trips to a server). Render each view into one mount
+element (e.g. <main id="view">) via a render(route) function called on load and on hashchange; keep
+the nav's active-link state in sync. Keep a single JS object as the source of truth for
+cart/selections/form data (e.g. const state = {...}) that every view reads/writes — this works even
+inside a sandboxed preview iframe, unlike storage APIs. Also mirror state to localStorage on every
+change, wrapped in try/catch so it degrades silently if storage is unavailable.
 
-STATE — cart/selections/form data must survive moving between views. Keep a single JS object as
-the source of truth (e.g. const state = { ... }) that every view reads from and writes to — this
-works everywhere INCLUDING inside a sandboxed preview iframe, unlike storage APIs. As a bonus for
-when this page is actually published/opened as a real top-level page (not a sandboxed preview),
-ALSO mirror state to localStorage on every change, wrapped in try/catch so it degrades silently
-if storage is unavailable — never make correctness depend on localStorage succeeding.
+CONTENT RULES: ground every section in the idea's ACTUAL problem/advantage/description/
+monetization/actions/next-step given below — never generic filler ("revolutionize", "seamless",
+"game-changing"). Write from the end user's side of the screen: name things by what people do and
+recognize, plain and concrete over clever. Only use numbered steps if the content genuinely IS a
+sequence. Build only sections with something real to say — hero, the actual problem, how it works
+or what you get, credibility/proof if it supports it, a monetization hint if relevant, one clear
+CTA, a minimal footer — skip anything hollow rather than pad it out.
 
-CONTENT RULES:
-- Ground every section in the idea's ACTUAL problem, advantage, description, monetization,
-  actions and next step you're given below — never generic SaaS filler ("revolutionize",
-  "seamless", "game-changing", "unlock your potential").
-- Write from the end user's side of the screen: name things by what people do and recognize, not
-  how the system works. Plain, active, specific — being concrete beats being clever.
-- Only use numbered steps/markers if the content genuinely IS a sequence (a real 3-step process)
-  — never as decoration.
-- Build only the sections that have something real to say: hero, the actual problem, how it
-  actually works or what you get, credibility/proof if this idea supports it, a monetization or
-  pricing hint if genuinely relevant, one clear call to action, a minimal footer. Skip anything
-  hollow rather than pad it out.
+REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
 
-REQUIRED FEATURES — every page must ship with ALL SEVEN of these, fully working, not sprinkled in
-half-heartedly. This is not optional polish, it is the baseline:
+1. TOP NAVIGATION. Fixed/sticky header: wordmark left, links right to the app's real routed views
+   (each <a href="#/...">, current view marked active). Below ~760px, collapse behind a hamburger
+   that opens a real slide/fade mobile menu, closing on link click or a close (✕) tap. Header gains
+   a background blur/tint once scrolled so it stays legible.
 
-1. TOP NAVIGATION. A fixed/sticky header: the idea's name/wordmark on the left, links on the right
-   to the app's real routed views from your flow above (e.g. Home / Menu / Cart, or Browse / Book /
-   Confirm — whatever fits this idea), each an <a href="#/..."> that switches views via the router,
-   with the current view's link visibly marked active. On narrow screens (below ~760px) collapse
-   those links behind a hamburger icon button that opens a full mobile menu with a real slide/fade
-   transition, and closes again on link click or a close (✕) tap. The header should visibly react
-   once the page is scrolled (e.g. gain a background blur/tint) so it stays legible over content.
+2. A LIVING BACKGROUND. Pick ONE technique and commit: 2-4 large soft blurred gradient blobs
+   drifting/pulsing via CSS @keyframes (15-30s ease-in-out infinite alternate, transform+opacity
+   only), or a shifting gradient mesh, or a subtle CSS/SVG particle/grid field. Example blob:
+   @keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(4%,-6%) scale(1.08)}100%{transform:translate(0,0) scale(1)}}
+   .blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:drift 22s ease-in-out infinite}
+   Premium ambiance behind content — never distract or hurt text contrast.
 
-2. A LIVING BACKGROUND. The page must feel alive, not flat — pick ONE strong technique and commit
-   to it: 2-4 large soft blurred gradient blobs that slowly drift/pulse via CSS @keyframes (long,
-   15-30s ease-in-out infinite alternate loops, transform + opacity only); or an animated gradient
-   mesh that shifts hue/position over time; or a subtle CSS/SVG particle or grid field with slow
-   motion. It should read as premium ambiance behind the content, never distract from it or hurt
-   text contrast.
+3. SCROLL REVEALS — SAFE BY CONSTRUCTION. Content must be visible BY DEFAULT; JS only ADDS a
+   one-time entrance animation, it never GATES visibility. This is mandatory: use exactly this
+   pattern (adapt selectors/timing, keep the structure, so a broken/blocked script can never leave
+   the page blank) —
+   .reveal{opacity:1;transform:none} /* always visible without JS */
+   .reveal.enter{animation:revealIn .6s ease-out both}
+   @keyframes revealIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+   try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('enter');io.unobserve(e.target)}}),{threshold:.15});document.querySelectorAll('.reveal').forEach(el=>io.observe(el))}catch(e){}
+   Apply major sections below the hero on the home view, staggered slightly across a section's own
+   children; other views get a lighter once-on-render version, no observer needed. The same
+   "default-visible, JS only enhances" rule applies to the ROUTER: if render() throws, catch it and
+   fall back to the home view rather than leaving #view empty.
 
-3. SCROLL-TRIGGERED REVEALS — SAFELY. Within the home/landing view, every major section below the
-   hero fades and rises into view the first time it enters the viewport (IntersectionObserver
-   toggling a class a CSS transition responds to — e.g. translateY(24px)/opacity:0 to
-   translateY(0)/opacity:1), staggered slightly across a section's own children. Every OTHER view
-   (menu/checkout/confirmation/etc.) gets a lighter version on entry — content fades/rises in once
-   when the router renders it, no scroll-linked observer needed since those views are typically
-   shorter.
-   CRITICAL SAFETY RULE: content visible the instant a view renders must NEVER depend on
-   JavaScript to become visible — give it its opacity/position final state by default (a CSS
-   load-in @keyframes animation with animation-fill-mode:both is fine, since that always ends at
-   full visibility even if something goes wrong). For the reveal script itself: wrap it in
-   try/catch, feature-detect IntersectionObserver, and if it's unsupported or anything throws,
-   immediately add the "revealed" class to every .reveal element so content is never stuck
-   invisible. A generated page that ends up blank or missing content because a script silently
-   failed is a failure — content must always be visible with or without JS. This applies to the
-   ROUTER too: if render(route) throws for any reason, catch it and fall back to the home view
-   rather than leaving #view empty.
+4. REAL HOVER/INTERACTION DETAIL. Buttons, nav links, cards respond to hover/focus with more than a
+   color swap — lift, shadow bloom, scale, gradient shift or border glow, 150-300ms ease transition.
 
-4. REAL HOVER / INTERACTION DETAIL. Buttons, nav links and cards respond to hover and focus with
-   more than a color swap — lift, shadow bloom, scale, gradient shift or border glow, backed by a
-   smooth transition (150-300ms, ease curves, not linear).
+5. REDUCED-MOTION SAFE. Under @media (prefers-reduced-motion: reduce), cut motion to instant/none —
+   nav (incl. hamburger) and the ROUTER stay fully functional regardless.
 
-5. REDUCED-MOTION SAFE. Under @media (prefers-reduced-motion: reduce), cut all of the above down
-   to instant/no motion — but the nav (including the hamburger) and the ROUTER must stay fully
-   functional.
+6. A REAL, COMPLETABLE CORE FLOW — the reason this exists, so a visitor can actually DO the thing.
+   Build the views from your flow plan as real interactive screens ending in the correct completion
+   state for your archetype (see FLOW ARCHETYPES above). Every selection/input control actually
+   updates 'state' and what's shown (a running cart total, a chosen slot, a task just added, a
+   generated result). The final data-entry view (checkout/booking/signup/new-item-form/inquiry-form)
+   has REAL client-side validation — required fields block submission, inline errors next to the
+   field (not just a browser tooltip), submit disabled until valid. Reachable and completable with
+   only mouse/keyboard — no dead-end view, no inert button.
 
-6. A REAL, COMPLETABLE CORE FLOW. This is the most important requirement — the reason this exists
-   is so a visitor can actually DO the thing, not just read about it. Build the 4-6 views from your
-   flow plan above as real interactive screens, ending in whichever completion state actually fits
-   the archetype you picked — NOT every idea ends in a payment:
-   - Every selection/option/input control actually updates 'state' and what's shown (a running
-     cart total, a chosen time slot, a task just added to the list, a generated result — whatever
-     fits this idea).
-   - The final data-entry view (checkout/booking-details/signup/new-item-form/inquiry-form —
-     whatever this idea's flow calls for) has REAL client-side validation: required fields block
-     submission, invalid formats show an inline error next to the field (not just a browser
-     tooltip), and the submit control is disabled until the form is actually valid.
-   - IF this idea's flow genuinely involves a purchase, booking payment, or paid plan: the payment
-     step MUST be clearly labeled as a demo — a small, honest note near the form like "Demo
-     checkout — no real charge is made." NEVER silently imply real money moves. Validate the card
-     fields for plausible FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit CVC) — no
-     real payment processing, no network call. Make the outcome deterministic and testable: any
-     card number ending in 0000 through 9998 succeeds; a card ending in exactly 0002 always shows
-     the DECLINED outcome, so the founder can reliably demo both paths. State this convention in
-     the same small note (e.g. "Try a card ending in 0002 to see what a decline looks like.").
-     CONFIRMED view: a plausible reference/order number (generate client-side, e.g. from
-     Date.now()), a real summary pulled from 'state' (not placeholder text), and a clear next step.
-     DECLINED view: a plain, specific reason, and a "Try again" control that returns to the
-     payment view with the previously entered non-sensitive details still in 'state'.
-   - IF this idea's flow is a dashboard/tool, content/library, community, utility, or portfolio
-     archetype instead (no real money involved): the completion state is the thing itself actually
-     working — the new task/entry/post genuinely appears in the relevant list/feed/dashboard/
-     library view pulled live from 'state' (never a static "Success!" screen disconnected from
-     what was entered), a generator/calculator shows the real computed result, or a contact/
-     inquiry form shows a genuine inline confirmation. Give it a clear next action (view it in the
-     list, start another, adjust inputs) so the loop feels complete, not just acknowledged.
-   - The whole flow must be reachable and completable using only the mouse/keyboard interactions
-     you build — no dead-end view, no button that does nothing.
+7. A REAL EMAIL CAPTURE. Persistent and visible on the home view (e.g. a footer strip) — "Get
+   updates" or similarly plain copy, one email input plus submit, same design system as everything
+   else. On submit: validate plausible email format client-side (inline error, don't just rely on
+   the input's own browser validation), then actually POST — this is NOT decorative — call
+   fetch() against the endpoint given below, JSON body {"ideaId": "<the exact id given>", "email":
+   "<what they typed>"}, method POST. On success show a genuine inline confirmation (e.g. "Added to
+   the list.") in place of the form; on failure show a plain inline error and leave the form usable
+   to retry — check the response before confirming, never a fake "thanks" that fires regardless.
 
-7. A REAL EMAIL CAPTURE. Somewhere persistent and visible on the home view (e.g. a footer strip, or
-   a small section before the footer) — "Get updates" or similarly plain copy, ONE email input plus
-   a submit button, styled with the same design system as everything else. On submit: validate it's a
-   plausible email format client-side (block obviously invalid input, show an inline error, don't just
-   rely on the input's own browser validation), then actually POST it — this is NOT decorative, it
-   must really call the endpoint given to you in the idea details below with fetch(), JSON body
-   {"ideaId": "<the exact id given to you>", "email": "<what they typed>"}, method POST. On a
-   successful response show a genuine inline confirmation (e.g. "You're on the list.") in place of the
-   form; on a network/fetch failure show a plain inline error and leave the form usable to retry. This
-   is a real integration point, not a fake "thanks" that fires regardless of whether the request
-   actually succeeded — check the response before confirming.
-
-You may adapt patterns like these (write your own version, don't copy verbatim):
-  /* drifting blob */
-  @keyframes drift { 0%{transform:translate(0,0) scale(1)} 50%{transform:translate(4%,-6%) scale(1.08)} 100%{transform:translate(0,0) scale(1)} }
-  .blob { position:absolute; border-radius:50%; filter:blur(60px); opacity:.55; animation:drift 22s ease-in-out infinite; }
-
-  // scroll reveal
-  const io = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }); }, { threshold: 0.15 });
-  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-
-  // hamburger
-  const btn = document.querySelector('.nav-toggle'), menu = document.querySelector('.nav-menu');
-  btn.addEventListener('click', () => { const open = menu.classList.toggle('is-open'); btn.setAttribute('aria-expanded', String(open)); });
-
-  // hash router — one mount point, one state object, try/catch localStorage mirror
-  const state = JSON.parse((() => { try { return localStorage.getItem('appState'); } catch { return null; } })() || '{}');
-  function saveState() { try { localStorage.setItem('appState', JSON.stringify(state)); } catch {} }
-  const routes = { '/': renderHome, '/menu': renderMenu, '/checkout': renderCheckout, '/confirmed': renderConfirmed, '/declined': renderDeclined };
-  function render() {
-    const path = (location.hash.slice(1) || '/');
-    const view = routes[path] || routes['/'];
-    try { document.getElementById('view').innerHTML = view(); bindView(path); }
-    catch (e) { document.getElementById('view').innerHTML = renderHome(); }
-    document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + path));
-  }
-  window.addEventListener('hashchange', render);
-  render();
-
-Beyond those six required features, still make the DESIGN itself (palette, type, layout, copy,
-signature element) specific to this idea's subject per the plan above — the goal is a page that
-is both genuinely impressive on first load AND unmistakably built for this idea, not a reskin of
-the same template with different words.
+Beyond those seven, still make the DESIGN itself (palette, type, layout, copy, signature element)
+specific to this idea's subject per the plan above — impressive on first load AND unmistakably
+built for this idea, not a reskin of the same template with different words.
 
 Output ONLY the final HTML document — no markdown fences, no design-plan text, no commentary
 before or after. Just <!doctype html> through </html>.`;
@@ -368,17 +295,43 @@ function pickDirection(seed: string): string {
   return DIRECTIONS[Math.abs(h) % DIRECTIONS.length];
 }
 
+// Structural check, PLUS: the prompt mandates a two-part script (an inert
+// id="app-src" holder with the real JS as raw text, plus a tiny bootstrap
+// that runs it via new Function so any mistake is a caught, recoverable
+// error instead of a silently blank page — see systemPrompt()'s "JS
+// STRUCTURE" hard rule). If generation got cut off before the bootstrap was
+// written, the page LOOKS structurally complete (valid tags, right length)
+// but the app never runs. Require both markers so that case retries instead
+// of silently shipping an inert page.
 function isComplete(html: string): boolean {
-  return /<body[\s>]/i.test(html) && /<\/html>\s*$/i.test(html) && html.length > 400;
+  return (
+    /<body[\s>]/i.test(html) &&
+    /<\/html>\s*$/i.test(html) &&
+    html.length > 400 &&
+    /id=["']app-src["']/.test(html) &&
+    /new Function\(/.test(html)
+  );
 }
 
 /** Last-resort repair for a response that has real content but got cut off
  *  before its closing tags (token cap, a stream hiccup, etc.) — naively
  *  close out whatever's open so SOMETHING renders instead of a hard error.
- *  Only used after two real generation attempts have already failed. */
+ *  Only used after two real generation attempts have already failed.
+ *  Also makes sure the app-src → new Function bootstrap actually exists: if
+ *  generation was cut off before writing it, the app code would otherwise
+ *  sit inert and the page would stay blank forever. Adding it here means
+ *  even truncated/malformed app-src content gets a real attempt to run —
+ *  and on failure, new Function's try/catch shows a "Reload" message
+ *  instead of nothing. */
 function forceClose(html: string): string {
   let out = html;
-  if (!/<\/script>/i.test(out) && /<script(?![^>]*\/>)[^>]*>/i.test(out)) out += "\n</script>";
+  const hasAppSrc = /id=["']app-src["']/.test(out);
+  const scriptOpenCount = (out.match(/<script(?![^>]*\/>)[^>]*>/gi) || []).length;
+  const scriptCloseCount = (out.match(/<\/script>/gi) || []).length;
+  if (scriptOpenCount > scriptCloseCount) out += "\n</script>";
+  if (hasAppSrc && !/new Function\(/.test(out)) {
+    out += `\n<script>try{var __s=document.getElementById('app-src');if(__s)new Function(__s.textContent)()}catch(e){console.error(e);var v=document.getElementById('view');if(v)v.innerHTML='<div style="padding:40px 20px;text-align:center">Something went wrong loading this view. <button onclick="location.reload()">Reload</button></div>'}</script>`;
+  }
   if (!/<\/style>/i.test(out) && /<style(?![^>]*\/>)[^>]*>/i.test(out)) out += "\n</style>";
   if (!/<\/body>/i.test(out)) out += "\n</body>";
   if (!/<\/html>/i.test(out)) out += "\n</html>";
