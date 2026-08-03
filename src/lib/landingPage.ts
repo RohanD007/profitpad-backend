@@ -4,19 +4,24 @@ import { decryptContent, encryptContent } from "./encryption";
 import type { IdeaContent } from "./ideaContent";
 
 // Generates a genuinely functional multi-view mini-app for each idea, not a
-// static single-page mockup: a real hash-routed flow (browse/select -> cart
-// or details -> checkout -> confirmed/declined, adapted per idea) with real
-// client-side state, form validation, and a clearly-labeled SIMULATED
-// checkout (never real payment processing). Kept to one self-contained HTML
-// file with client-side (hash) routing rather than literal separate files,
-// since there's no server here to route real paths -- see the ROUTING
-// section of systemPrompt() for why. Also follows the "design-dna" skill's
-// 3-dimension framework (design_system tokens, design_style qualitative
-// feel, visual_effects) for how it LOOKS -- see systemPrompt() below. There's
-// no reference image/URL to extract from, so this is the skill's "content
-// without DNA JSON" path: the model invents a coherent DNA for each idea's
-// own subject, then generates from it in a single pass (kept single-call for
-// latency/cost -- see romiia-ai-proxy-prices-redeploy memory).
+// static single-page mockup: a real hash-routed flow with real client-side
+// state and form validation, using whichever of NINE flow archetypes
+// actually fits the idea (see the FIRST section of systemPrompt()) --
+// commerce/booking/subscription/service-request/download flows get a
+// clearly-labeled SIMULATED checkout (never real payment processing), while
+// dashboard/tool, content/library, community, utility/generator, and
+// informational/portfolio ideas get their own real completion state instead
+// of a bolted-on payment step that doesn't belong there. Kept to one
+// self-contained HTML file with client-side (hash) routing rather than
+// literal separate files, since there's no server here to route real paths
+// -- see the ROUTING section of systemPrompt() for why. Also follows the
+// "design-dna" skill's 3-dimension framework (design_system tokens,
+// design_style qualitative feel, visual_effects) for how it LOOKS -- see
+// systemPrompt() below. There's no reference image/URL to extract from, so
+// this is the skill's "content without DNA JSON" path: the model invents a
+// coherent DNA for each idea's own subject, then generates from it in a
+// single pass (kept single-call for latency/cost -- see
+// romiia-ai-proxy-prices-redeploy memory).
 
 const CACHE_PREFIX = "romiia_landing_html_";
 
@@ -87,22 +92,45 @@ outcome), not just a scroll-and-read brochure. A pet-grooming app, a DJ booking 
 dashboard must NOT come out looking OR WORKING like siblings. Design and BUILD for THIS idea's
 actual subject, audience and core transaction — never a reflexive template.
 
-FIRST — design this idea's real application flow (do not print it, just build it):
-Think concretely about what someone actually DOES on this site, start to finish, the way you'd
-plan a pizza-ordering site: browse the menu → customize/add options → review the order → choose
-delivery or pickup → enter payment → land on "order confirmed" or "payment declined." That's the
-PATTERN to adapt, not copy — every idea has its own real analog:
-- an ordering/marketplace idea → browse/menu → configure → cart → checkout → confirmed/declined
-- a booking/appointment idea → browse availability → pick a slot → your details → confirm/pay →
-  booked or declined
+FIRST — design this idea's real application flow (do not print it, just build it). Not every idea
+is a store — forcing a payment/checkout step onto an idea that has no real purchase (a habit
+tracker, a community app, a design tool, a portfolio site) is a mistake, not a safe default. Pick
+whichever real-world analog actually matches this idea's core transaction, the way you'd plan a
+pizza-ordering site's real flow (browse the menu → customize → review the order → pay → "order
+confirmed" or "declined") — that's the PATTERN to adapt, not copy. Nine real analogs, pick or blend
+whichever genuinely fits — and MONEY-INVOLVING ones are exactly the subset that end in a payment
+step; the rest end in a different, equally real completion state:
+- an ordering/marketplace idea → browse/menu → configure → cart → checkout (payment) → confirmed/declined
+- a booking/appointment idea → browse availability → pick a slot → your details → confirm/pay
+  (payment) → booked or declined
 - a subscription/SaaS idea → pick a plan → create account → payment → welcome/onboarding or declined
 - a service-request idea (quotes, repairs, consulting) → describe the need → pick a package/tier →
-  contact + payment details → request confirmed or declined
-- a content/download product → browse → select → checkout → download-ready or declined
+  contact + payment details (payment) → request confirmed or declined
+- a content/download product → browse → select → checkout (payment) → download-ready or declined
+- a PRODUCTIVITY/DASHBOARD tool (task manager, habit/fitness tracker, budgeting app, note app,
+  project tool, analytics dashboard) → NO payment — create/sign in (simulated) → your dashboard/home
+  showing real seeded data → add or log a real item via a real form → it actually appears in the
+  list/chart/summary you just added it to → an insights or settings view if the idea calls for one
+- a CONTENT/LIBRARY app (recipe box, learning platform, media/news library, reference tool) → NO
+  payment unless it's genuinely paid content → browse a real catalog/feed → open a detail view →
+  save/favorite/mark-complete → a "your library/saved/progress" view reflecting that action
+- a COMMUNITY/SOCIAL app (forum, social network, community platform) → NO payment → browse a
+  feed of real seeded posts → open one → post/comment/react (updates the feed) → a profile/your-
+  activity view showing what you did
+- a UTILITY/GENERATOR tool (calculator, planner, quiz/assessment, converter, matcher) → NO payment
+  → real input form with actual fields for this idea's subject → process it client-side → a real,
+  USEFUL output (a number, a plan, a result, a match) computed from what was entered, not a canned
+  string → a clear "start over" / "adjust inputs" path
+- a purely INFORMATIONAL/PORTFOLIO idea (personal brand, agency, event, nonprofit, local business)
+  where the "app" genuinely is the marketing site itself → no invented core-transaction flow at all;
+  instead the multi-view requirement is satisfied by real sections/subpages (About, Work/Services,
+  a detail view per project or service, Contact) plus a REAL working contact/inquiry form with
+  validation as the completion step — never bolt on a fake cart or checkout an idea like this
+  doesn't have
 Design 4-6 REAL, CONNECTED views for THIS idea's actual analog, each with something a visitor
 truly does (make a selection, fill a field, click a real next step) — not filler screens. Every
 view needs a working "next" action; the flow must be completable start to finish without a dead
-end. See the ROUTING, STATE and CHECKOUT requirements below for exactly how to build this.
+end. See the ROUTING, STATE and CORE-FLOW requirements below for exactly how to build this.
 
 Before writing any code, also privately derive this idea's own Design DNA across three dimensions
 — a real design profile you invent for THIS subject, not a template (do not print it, just use it
@@ -240,27 +268,34 @@ half-heartedly. This is not optional polish, it is the baseline:
 
 6. A REAL, COMPLETABLE CORE FLOW. This is the most important requirement — the reason this exists
    is so a visitor can actually DO the thing, not just read about it. Build the 4-6 views from your
-   flow plan above as real interactive screens:
-   - Every selection/option control actually updates 'state' and what's shown (a running cart
-     total, a chosen time slot, a selected plan — whatever fits this idea).
-   - The final data-entry view (checkout/booking-details/signup — whatever this idea's flow calls
-     for) has REAL client-side validation: required fields block submission, invalid formats show
-     an inline error next to the field (not just a browser tooltip), and the submit control is
-     disabled until the form is actually valid.
-   - If the flow involves payment, the payment step MUST be clearly labeled as a demo — a small,
-     honest note near the form like "Demo checkout — no real charge is made." NEVER silently
-     imply real money moves. Validate the card fields for plausible FORMAT only (16ish digits,
-     MM/YY not in the past, 3-4 digit CVC) — no real payment processing, no network call. Make the
-     outcome deterministic and testable: any card number ending in 0000 through 9998 succeeds;
-     a card ending in exactly 0002 always shows the DECLINED outcome, so the founder can reliably
-     demo both paths. State this convention in the same small note (e.g. "Try a card ending in
-     0002 to see what a decline looks like.").
-   - CONFIRMED outcome view: a plausible reference/order number (generate client-side, e.g. from
-     Date.now()), a real summary of what was actually selected/entered (pull from 'state', not
-     placeholder text), and a clear next step (e.g. "Back to home" / "Book another").
-   - DECLINED outcome view: a plain, specific reason (not vague), and a "Try again" control that
-     returns to the payment view with the previously entered non-sensitive details still in
-     'state' (don't make them redo the whole flow from scratch).
+   flow plan above as real interactive screens, ending in whichever completion state actually fits
+   the archetype you picked — NOT every idea ends in a payment:
+   - Every selection/option/input control actually updates 'state' and what's shown (a running
+     cart total, a chosen time slot, a task just added to the list, a generated result — whatever
+     fits this idea).
+   - The final data-entry view (checkout/booking-details/signup/new-item-form/inquiry-form —
+     whatever this idea's flow calls for) has REAL client-side validation: required fields block
+     submission, invalid formats show an inline error next to the field (not just a browser
+     tooltip), and the submit control is disabled until the form is actually valid.
+   - IF this idea's flow genuinely involves a purchase, booking payment, or paid plan: the payment
+     step MUST be clearly labeled as a demo — a small, honest note near the form like "Demo
+     checkout — no real charge is made." NEVER silently imply real money moves. Validate the card
+     fields for plausible FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit CVC) — no
+     real payment processing, no network call. Make the outcome deterministic and testable: any
+     card number ending in 0000 through 9998 succeeds; a card ending in exactly 0002 always shows
+     the DECLINED outcome, so the founder can reliably demo both paths. State this convention in
+     the same small note (e.g. "Try a card ending in 0002 to see what a decline looks like.").
+     CONFIRMED view: a plausible reference/order number (generate client-side, e.g. from
+     Date.now()), a real summary pulled from 'state' (not placeholder text), and a clear next step.
+     DECLINED view: a plain, specific reason, and a "Try again" control that returns to the
+     payment view with the previously entered non-sensitive details still in 'state'.
+   - IF this idea's flow is a dashboard/tool, content/library, community, utility, or portfolio
+     archetype instead (no real money involved): the completion state is the thing itself actually
+     working — the new task/entry/post genuinely appears in the relevant list/feed/dashboard/
+     library view pulled live from 'state' (never a static "Success!" screen disconnected from
+     what was entered), a generator/calculator shows the real computed result, or a contact/
+     inquiry form shows a genuine inline confirmation. Give it a clear next action (view it in the
+     list, start another, adjust inputs) so the loop feels complete, not just acknowledged.
    - The whole flow must be reachable and completable using only the mouse/keyboard interactions
      you build — no dead-end view, no button that does nothing.
 
@@ -369,7 +404,7 @@ with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
     strict
-      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer views (4 instead of 6 is fine), plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple app beats an elaborate unfinished one. Do not drop the core flow itself (selection -> checkout -> confirmed/declined) — simplify everything AROUND it before you'd ever cut the flow short."
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version simpler — fewer views (4 instead of 6 is fine), plainer CSS, no code comments — so it comfortably finishes within budget. A complete simple app beats an elaborate unfinished one. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
       : ""
   }
 
@@ -419,8 +454,9 @@ HARD RULES — this is an edit, not a regeneration:
   the single 'state' object + try/catch localStorage mirror) rather than introducing a new one.
 - The result must still be ONE complete, valid, self-contained HTML document: <!doctype html> through
   </html>, everything inline (no external CSS/JS/fonts/CDNs), hash-based routing intact, real responsive
-  layout intact, and the core selection -> checkout -> confirmed/declined flow still fully completable
-  end to end — UNLESS the request specifically targets that flow.
+  layout intact, and this app's core flow (whatever it actually is — a checkout, a booking, a
+  dashboard's add-item loop, a generator's input-to-result loop, a contact form, etc.) still fully
+  completable end to end — UNLESS the request specifically targets that flow.
 - If the instruction is ambiguous about exactly where/what to change, make the smallest, most literal,
   most reasonable interpretation — ambiguity is never a license to touch more than necessary.
 - You have a limited output budget. Returning the COMPLETE document matters more than anything else —

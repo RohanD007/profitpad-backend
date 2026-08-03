@@ -809,7 +809,18 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
                 )}
 
                 <button
-                  onClick={() => window.open("about:blank", "_blank")?.document.write(html)}
+                  onClick={() => {
+                    // A blob: URL, not window.open("about:blank")?.document.write(html) — document.write
+                    // streams the string through the HTML parser live and, on real (not synthetic)
+                    // click events, could intermittently throw a SyntaxError mid-parse on totally valid
+                    // generated apps ("Failed to execute 'write' on 'Document': Unexpected identifier"),
+                    // leaving the user with a blank tab and no way to see their app. A blob URL loads the
+                    // exact same HTML as a normal navigation — no live-parser race, so it's reliable.
+                    if (!html) return;
+                    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+                    window.open(url, "_blank");
+                    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                  }}
                   className="flex h-[52px] items-center justify-center gap-2 rounded-full text-[16px] font-semibold text-white"
                   style={{ background: "linear-gradient(90deg, #43E97B, #38F9D7)" }}
                 >
