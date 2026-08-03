@@ -476,6 +476,100 @@ Return the complete updated HTML document now — the requested change applied, 
   return html;
 }
 
+// ---- Fast patch-based edit path -------------------------------------------
+// The full-document edit above (requestEditedHTML) resends the ENTIRE
+// existing app as input AND requires the ENTIRE app back as output, even for
+// a one-line tweak ("make the button blue") — for a real multi-view app
+// that's tens of thousands of output tokens on every single edit, which is
+// slow AND carries the same truncation risk as a fresh generation (Supabase
+// Edge Functions kill the connection at a wall-clock limit — 150s Free plan,
+// 400s paid, see romiia-blank-app-jsstructure-fix memory — well before any
+// max_tokens ceiling for output-heavy calls). Try a much cheaper SEARCH/
+// REPLACE patch FIRST: the model returns only the diff, typically a few
+// hundred tokens, which is both dramatically faster and far less likely to
+// ever hit that ceiling. Any ambiguity or failure here (can't parse, search
+// text not found, not unique, or opts out via NEEDS_FULL_REWRITE) falls
+// straight through to the proven full-document path below — this is a speed
+// optimization layered in FRONT of the existing safety net, never a
+// replacement for its correctness guarantees.
+function patchEditSystemPrompt(): string {
+  return `You are making a SURGICAL, MINIMAL edit to an existing HTML app. You are given the current
+complete document and one instruction. Instead of returning the whole document, return ONLY the
+change(s) as SEARCH/REPLACE blocks, this exact format, one or more blocks, nothing else:
+
+<<<<<<< SEARCH
+(exact text copied character-for-character from the document, including whitespace — the smallest
+unique snippet that identifies where to change, typically 1-6 lines)
+=======
+(the replacement text)
+>>>>>>> REPLACE
+
+HARD RULES:
+- SEARCH text must match the document EXACTLY (same whitespace/quotes/everything) and must be unique
+  in the document — it is matched literally, once. If a line repeats, include enough surrounding
+  context in SEARCH to make it unique.
+- Keep each SEARCH block as small as possible — just enough to be unique, never a whole section.
+- Multiple separate blocks are fine for multiple distinct changes.
+- Output ONLY the block(s) — no markdown fences, no commentary, no explanation, nothing else.
+- If the requested change genuinely requires touching too much of the document to express as a few
+  small, unique SEARCH/REPLACE blocks (e.g. "redesign the whole page"), output exactly one line:
+  NEEDS_FULL_REWRITE — and nothing else.`;
+}
+
+async function requestPatchHTML(existingHtml: string, idea: IdeaContent, instruction: string): Promise<string> {
+  const user = `Idea: ${idea.title} — ${idea.tagline}
+
+Requested change: ${instruction}
+
+Current complete HTML document (this is the live app right now):
+${existingHtml}
+
+Return ONLY the SEARCH/REPLACE block(s) for this change now.`;
+
+  const result = await callAIProxy({
+    provider: "anthropic",
+    model: "claude-sonnet-5",
+    kind: "build",
+    payload: {
+      max_tokens: 4000,
+      messages: [
+        { role: "system", content: patchEditSystemPrompt() },
+        { role: "user", content: user },
+      ],
+    },
+  });
+
+  let text: string = result?.choices?.[0]?.message?.content ?? "";
+  text = text.replace(/^```(?:\w+)?\n?/i, "").replace(/```$/i, "").trim();
+  return text;
+}
+
+/** Applies one or more SEARCH/REPLACE blocks to `html`. Returns the patched
+ *  document, or `null` if there's nothing safe to apply — no valid blocks
+ *  parsed, the model opted out via NEEDS_FULL_REWRITE, or any block's SEARCH
+ *  text isn't found EXACTLY ONCE in the (progressively-patched) document.
+ *  Never guesses: an ambiguous or missing match means the caller should fall
+ *  back to the full-document edit path instead of risking a wrong change. */
+function applySearchReplaceBlocks(html: string, patchText: string): string | null {
+  if (!patchText || /NEEDS_FULL_REWRITE/.test(patchText)) return null;
+  const blockRe = /<{7}\s*SEARCH\s*\n([\s\S]*?)\n={7}\s*\n([\s\S]*?)\n>{7}\s*REPLACE/g;
+  let match: RegExpExecArray | null;
+  let out = html;
+  let count = 0;
+  while ((match = blockRe.exec(patchText)) !== null) {
+    const search = match[1];
+    const replace = match[2];
+    if (!search) return null;
+    const firstIdx = out.indexOf(search);
+    if (firstIdx === -1) return null; // not found — unsafe to guess
+    const secondIdx = out.indexOf(search, firstIdx + search.length);
+    if (secondIdx !== -1) return null; // ambiguous — unsafe to guess which one
+    out = out.slice(0, firstIdx) + replace + out.slice(firstIdx + search.length);
+    count++;
+  }
+  return count > 0 ? out : null;
+}
+
 /** Generates a fresh functional multi-view mini-app for `idea` via the shared
  *  ai-proxy pipeline (same "build" kind/metering bucket the iOS Build It flow
  *  uses), and caches it client-side. Uses Claude (claude-sonnet-5) via the
@@ -543,8 +637,17 @@ export async function landingPageHTML(idea: IdeaContent, ideaId: string, dek: Cr
 /** Applies ONE targeted, "Lovable-style" edit to an already-generated app —
  *  everything the founder didn't ask about stays byte-for-byte the same,
  *  unlike Regenerate (which throws the whole thing away for a fresh take).
- *  Reuses the same completeness/retry/repair safety net as a fresh
- *  generation, and persists the result as the new canonical version. */
+ *
+ *  Tries the fast SEARCH/REPLACE patch path first (small in, small out —
+ *  see requestPatchHTML above): most edits are small enough to qualify, and
+ *  a small, fast call is both quicker AND far less likely to ever hit the
+ *  platform truncation issue a full-document call risks. Falls back to the
+ *  full-document edit + the same completeness/retry/repair safety net as a
+ *  fresh generation whenever the patch path can't safely apply. Either way,
+ *  a genuinely unrecoverable result NEVER overwrites the founder's live,
+ *  working app — the caller only ever gets back something that passed
+ *  real validation, or the original unchanged, or an explicit throw naming
+ *  what happened (never a silently broken site). */
 export async function editLandingPageHTML(
   existingHtml: string,
   idea: IdeaContent,
@@ -552,6 +655,21 @@ export async function editLandingPageHTML(
   dek: CryptoKey,
   instruction: string,
 ): Promise<string> {
+  // Fast path — try this before ever touching the slow, output-heavy
+  // full-document rewrite below. Any failure just falls through silently.
+  try {
+    const patchText = await requestPatchHTML(existingHtml, idea, instruction);
+    const patched = applySearchReplaceBlocks(existingHtml, patchText);
+    if (patched && isComplete(patched)) {
+      setCached(ideaId, patched);
+      await persistHTML(ideaId, dek, patched);
+      return patched;
+    }
+  } catch {
+    // Network hiccup, parse failure, whatever — fall through to the slower
+    // but proven full-document path rather than failing the whole edit.
+  }
+
   let html = await requestEditedHTML(existingHtml, idea, instruction, false);
   if (!isComplete(html)) {
     html = await requestEditedHTML(existingHtml, idea, instruction, true);
@@ -560,8 +678,12 @@ export async function editLandingPageHTML(
     if (html.length > 400 && /<body[\s>]/i.test(html)) {
       html = forceClose(html);
     } else {
+      // Fast patch AND both full-document attempts all failed — rather than
+      // leaving the founder stuck on a dead end, the site they already have
+      // is untouched and still live; say so plainly instead of implying
+      // something broke.
       throw new Error(
-        "That edit got cut off before it finished — try again, maybe as a smaller change.",
+        "That edit didn't go through — your site is unchanged and still live. Try rephrasing it as a smaller, more specific change.",
       );
     }
   }
