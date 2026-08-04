@@ -92,12 +92,13 @@ NOT look or work like siblings — design and build for THIS idea's actual subje
 
 SPEED IS A REQUIREMENT, NOT A FALLBACK: this is a fast demo MVP, not a finished product — every
 extra line of markup/CSS/JS costs real generation time. For anything below with an exact code
-snippet given (background, scroll-reveal, bootstrap), reuse it near-verbatim — swap only the
-selectors/colors/timing it says to adapt — instead of writing your own version from scratch. Write
-terse, minified-ish CSS and JS throughout (still readable, just no wasted characters), no code
-comments anywhere, no restating instructions back, no invented sections beyond what's asked. Treat
-this as the FIRST priority alongside correctness, not something to fall back on only if running low
-on room.
+snippet given (background, scroll-reveal, bootstrap, router safeRender), reuse it near-verbatim —
+swap only the selectors/colors/timing/route names it says to adapt — instead of writing your own
+version from scratch or reasoning about how to build one; copying costs far less output than
+composing. Write terse, minified-ish CSS and JS throughout (still readable, just no wasted
+characters), no code comments anywhere, no restating instructions back, no invented sections beyond
+what's asked. Treat this as the FIRST priority alongside correctness, not something to fall back on
+only if running low on room.
 
 FLOW ARCHETYPES — do not print this, just build it. Pick whichever real-world analog fits this
 idea's core transaction, the way you'd plan a pizza site's real flow (browse the menu → customize →
@@ -222,11 +223,8 @@ cart/selections/form data (e.g. const state = {...}) that every view reads/write
 inside a sandboxed preview iframe, unlike storage APIs. Also mirror state to localStorage on every
 change, wrapped in try/catch so it degrades silently if storage is unavailable.
 
-  ROUTER SAFETY NET — MANDATORY, exact, non-negotiable: a bug in ONE view (a bad array index, an
-  undefined value, a missing element) must never kill the whole app or strand the visitor on a dead
-  error screen — it must fall back to a working view instead. Never call render(route) directly from
-  the load/hashchange listeners; always go through this wrapper (adapt only the render/route names to
-  match what you actually wrote):
+  ROUTER SAFETY NET — mandatory, exact — a bug in one view must fall back to a working view, never
+  strand the visitor on a dead screen. Call render only through this wrapper, copied near-verbatim:
   function safeRender(route){
     try{render(route)}
     catch(e){
@@ -236,12 +234,6 @@ change, wrapped in try/catch so it degrades silently if storage is unavailable.
   }
   window.addEventListener('hashchange',()=>safeRender(location.hash.slice(1)||'/'));
   window.addEventListener('DOMContentLoaded',()=>safeRender(location.hash.slice(1)||'/'));
-  This is a SEPARATE safety net from the outer app-src/new Function bootstrap below — that one only
-  catches a mistake during initial script execution (e.g. a syntax slip), this one catches a mistake
-  during a SPECIFIC view's render, every time the route changes, for the entire life of the page.
-  Without it, one broken view (commonly one with computed/derived data — see the defensive-data rule
-  in REQUIRED FEATURE 6) permanently shows "Something went wrong loading this view" for that route
-  even though the rest of the app is fine.
 
 CONTENT RULES: ground every section in the idea's ACTUAL problem/advantage/description/
 monetization/actions/next-step given below — never generic filler ("revolutionize", "seamless",
@@ -291,13 +283,9 @@ REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
    has REAL client-side validation — required fields block submission, inline errors next to the
    field (not just a browser tooltip), submit disabled until valid. Reachable and completable with
    only mouse/keyboard — no dead-end view, no inert button.
-   DEFENSIVE DATA — the #1 cause of a single broken view: any view that computes/derives something
-   (a forecast, a total, an average, a chart, "days until X") MUST assume the underlying array/value
-   can be empty or missing on first render, before the seeded/added data exists — e.g.
-   \`const items = state.items || []\` before using it, \`items.length ? total/items.length : 0\`
-   never a bare division, \`document.getElementById('chart')\` checked truthy before drawing into it.
-   These are exactly the views most likely to throw if written carelessly — write them assuming zero
-   data first, then real data.
+   DEFENSIVE DATA — computed views (forecast, total, average, chart) must assume the source array/
+   value can be empty first: \`state.items || []\`, length-checked division not a bare one,
+   getElementById checked truthy before drawing into it.
 
 7. A REAL EMAIL CAPTURE. Persistent and visible on the home view (e.g. a footer strip) — "Get
    updates" or similarly plain copy, one email input plus submit, same design system as everything
