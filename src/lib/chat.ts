@@ -71,6 +71,45 @@ function numbered(points: string[]): string {
   return points.map((p, i) => `${i + 1}. ${p}`).join("\n");
 }
 
+// Broad/vague requests are the ONE case where a multi-field patch is
+// legitimate (see the system prompt's own "revamp/redesign/overhaul/make it
+// better/make it pop/polish/improve everything" exception) — everywhere
+// else, a patch should only ever touch the field(s) the founder actually
+// named. Model output can drift from that rule (e.g. asked for the tagline,
+// also rewrote the title "to match"), so this is a deterministic backstop
+// applied client-side, independent of how well the model followed the
+// prompt this turn.
+const BROAD_REQUEST_RE = /\b(revamp|redesign|overhaul|make it better|make it pop|polish|improve everything|comprehensive)\b/i;
+
+const FIELD_KEYWORDS: Record<keyof ContentPatch, RegExp> = {
+  title: /\b(title|rename|name it|call it)\b/i,
+  tagline: /\b(tagline|slogan|catchphrase)\b/i,
+  ideaDescription: /\b(description|describe it|blurb)\b/i,
+  monetization: /\b(monetization|monetize|pricing|revenue model)\b/i,
+  actions: /\b(actions?|features?|roadmap)\b/i,
+  strategy: /\b(strategy|pitch|moat)\b/i,
+  breakdown: /\b(breakdown)\b/i,
+  validate: /\b(validate|validation|demand|competition|success rate|channel|risk|target audience|cost)\b/i,
+};
+
+/** Deterministic backstop for the "asked for tagline, got title changed too"
+ *  class of bug: strips any patch field the founder's message doesn't
+ *  actually reference by name, unless the message uses one of the prompt's
+ *  own broad/vague trigger words (in which case a multi-field pass is
+ *  intentional). If filtering would remove every field — meaning our
+ *  keyword list just didn't recognize how they phrased it — falls back to
+ *  the original patch rather than silently discarding a legitimate edit. */
+export function scopePatchToMessage(patch: ContentPatch, message: string): ContentPatch {
+  if (BROAD_REQUEST_RE.test(message)) return patch;
+  const scoped: ContentPatch = {};
+  for (const key of Object.keys(patch) as (keyof ContentPatch)[]) {
+    if (FIELD_KEYWORDS[key].test(message)) {
+      (scoped as Record<string, unknown>)[key] = patch[key];
+    }
+  }
+  return Object.keys(scoped).length ? scoped : patch;
+}
+
 const CHAT_HISTORY_LIMIT = 200; // cap so one long-running conversation can't grow localStorage unbounded
 
 function chatHistoryKey(ideaId: string): string {
@@ -276,6 +315,12 @@ page"/"the app"/"the demo"/"the preview") rather than the idea's own content fie
 
 TARGET "content" — the founder wants the idea's title, tagline, description, monetization list, actions
 list, a Strategy point, a Breakdown point, or a Validate field changed:
+- STRICT ONE-FIELD-IN, ONE-FIELD-OUT RULE: if the founder names exactly one field (e.g. "change the
+  tagline", "update the title", "fix the description"), "patch" must contain EXACTLY that one key and
+  nothing else — not title when they said tagline, not tagline when they said title, not description
+  unless they said description. A new tagline never implies a new title, and vice versa, even if you think
+  a matching one would read better — that's a DIFFERENT request they didn't make. Example: founder says
+  "change the tagline to X" → patch is {"tagline": "X"} ONLY. Including "title" in that patch is a bug.
 - Only include a field/section in "patch" that the founder actually asked to change. Never touch anything
   else, even if you think it could be better.
 - title/tagline/ideaDescription/validate's demand|competition|monetization|successRate|channel|url|post|

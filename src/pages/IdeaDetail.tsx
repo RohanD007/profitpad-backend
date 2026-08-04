@@ -16,7 +16,7 @@ import { landingPageHTML, editLandingPageHTML, cachedLandingHTML, withRomiiaBadg
 import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
 import { useSubscription } from "@/hooks/use-subscription";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
-import { chatWithIdea, loadChatHistory, saveChatHistory, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
+import { chatWithIdea, loadChatHistory, saveChatHistory, scopePatchToMessage, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
 import { loadDeepDive, peekDeepDive, applyDeepDivePatch, type DeepDive } from "@/lib/deepDive";
 import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
@@ -1886,7 +1886,11 @@ function ChatSheet({
         // the same turn instead of the reply confidently claiming a change
         // that's still sitting unapplied in an editable textarea below.
         try {
-          await onPatch(res.patch);
+          // Backstop against the model including a field the founder didn't
+          // actually ask for (e.g. "change the tagline" also rewriting the
+          // title) — scopePatchToMessage strips anything not named in this
+          // turn's message, unless it's a broad/vague "revamp it" request.
+          await onPatch(scopePatchToMessage(res.patch, text));
           await revealReply(res.reply);
         } catch (err) {
           await revealReply(
