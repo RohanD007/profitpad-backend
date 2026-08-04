@@ -332,8 +332,69 @@ window.addEventListener('DOMContentLoaded',function(){__rtSafeRender(location.ha
 const RUNTIME_BOOTSTRAP =
   '<script>try{var __s=document.getElementById(\'app-src\');if(__s)new Function(__s.textContent)()}catch(e){console.error(e);var v=document.getElementById(\'view\');if(v)v.innerHTML=\'<div style="padding:40px 20px;text-align:center">Something went wrong loading this view. <button onclick="location.reload()">Reload</button></div>\'}</script>';
 
+// Windows-1252 byte value for a single JS character, or null if it has no
+// Windows-1252 representation. ASCII and 0xA0-0xFF map straight through;
+// 0x80-0x9F is the one range where Windows-1252 diverges from Latin-1 by
+// remapping to printable punctuation (smart quotes, dashes, ellipsis, etc).
+const WIN1252_HIGH: Record<string, number> = {
+  "€": 0x80, "": 0x81, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85,
+  "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a,
+  "‹": 0x8b, "Œ": 0x8c, "": 0x8d, "Ž": 0x8e, "": 0x8f,
+  "": 0x90, "‘": 0x91, "’": 0x92,
+  "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97,
+  "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "": 0x9d,
+  "ž": 0x9e, "Ÿ": 0x9f,
+};
+function win1252Byte(ch: string): number | null {
+  const code = ch.codePointAt(0)!;
+  if (code < 0x80 || (code >= 0xa0 && code <= 0xff)) return code;
+  return WIN1252_HIGH[ch] ?? null;
+}
+
+// Repairs "mojibake" -- a real bug observed live from the Gemini provider:
+// a punctuation character (smart quote, en/em dash, ellipsis, non-breaking
+// hyphen) comes back UTF-8-encoded but got misread as Windows-1252 somewhere
+// upstream, so one real character shows up as 2-3 garbled ones, e.g. "aâ€‘minute"
+// instead of "a‑minute". Deterministic and narrow: only fires on the exact
+// UTF-8 lead-byte characters (Â/Ã/â), only consumes exactly as many
+// continuation-byte characters as that lead byte's UTF-8 length requires, and
+// only commits the replacement if the reassembled bytes decode to exactly one
+// valid character -- so it can't misfire on legitimately-encoded text.
+function fixMojibake(text: string): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const lead = win1252Byte(text[i]);
+    const need = lead === 0xc2 || lead === 0xc3 ? 1 : lead === 0xe2 ? 2 : 0;
+    if (need > 0 && i + need < text.length) {
+      const bytes = [lead as number];
+      let ok = true;
+      for (let k = 1; k <= need; k++) {
+        const b = win1252Byte(text[i + k]);
+        if (b === null || b < 0x80 || b > 0xbf) { ok = false; break; }
+        bytes.push(b);
+      }
+      if (ok) {
+        try {
+          const decoded = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes));
+          if (decoded.length === 1) {
+            out += decoded;
+            i += need + 1;
+            continue;
+          }
+        } catch {
+          // Not a valid UTF-8 sequence after all -- leave the original characters alone.
+        }
+      }
+    }
+    out += text[i];
+    i++;
+  }
+  return out;
+}
+
 function injectRuntime(html: string): string {
-  let out = html;
+  let out = fixMojibake(html);
 
   // Reveal CSS: once, right before </head> (falls back to right before
   // <body> for a malformed/missing-head document rather than skipping it).
