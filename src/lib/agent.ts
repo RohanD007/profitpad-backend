@@ -1,5 +1,5 @@
 import type { IdeaContent, StoredIdea } from "./ideaContent";
-import { generateLandingPage, publishLandingPage, cachedLandingHTML } from "./landingPage";
+import { generateLandingPage, publishLandingPage, cachedLandingHTML, withRomiiaBadge } from "./landingPage";
 import { deployToHatchable, HatchableNotConnectedError } from "./hatchable";
 import { hasValidProof, setProof, verifyLink } from "./buildJourney";
 import { loadValidation } from "./validate";
@@ -105,7 +105,11 @@ Next step on file: ${idea.nextStep}`;
  *  making the promise AND a working v1 a visitor can actually use. */
 async function deployApp(idea: StoredIdea, dek: CryptoKey, html: string): Promise<string | null> {
   try {
-    const result = await deployToHatchable(html, idea.title, idea.id);
+    // Unconditional for now — the agent doesn't currently know the account's
+    // subscription tier (see IdeaDetail.tsx's manual "Deploy" button for the
+    // paid-skips-it version). publishLandingPage's own fallback below always
+    // carries it too, so every path this function can return is consistent.
+    const result = await deployToHatchable(withRomiiaBadge(html), idea.title, idea.id);
     if (result.url) return result.url;
   } catch (err) {
     if (!(err instanceof HatchableNotConnectedError)) {

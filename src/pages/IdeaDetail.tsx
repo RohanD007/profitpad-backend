@@ -12,8 +12,9 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
 import { loadValidation, peekValidation, applyValidatePatch, type ValidationResult } from "@/lib/validate";
-import { landingPageHTML, editLandingPageHTML, cachedLandingHTML } from "@/lib/landingPage";
+import { landingPageHTML, editLandingPageHTML, cachedLandingHTML, withRomiiaBadge } from "@/lib/landingPage";
 import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
+import { useSubscription } from "@/hooks/use-subscription";
 import { loadBuildKit, type BuildKit } from "@/lib/buildKit";
 import { chatWithIdea, loadChatHistory, saveChatHistory, type ChatMessage, type ChatReply, type ContentPatch } from "@/lib/chat";
 import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, type Proof, type Milestone } from "@/lib/buildJourney";
@@ -711,6 +712,7 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
   const [copiedCode, setCopiedCode] = useState(false);
   const codeTrigger = useAccordionTrigger(openCode);
   const navigate = useNavigate();
+  const { subscribed } = useSubscription();
 
   useEffect(() => {
     if (!open || kit) return;
@@ -750,7 +752,10 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
     setDeployNote(null);
     setDeployNeedsConnect(false);
     try {
-      const result = await deployToHatchable(html, idea.title, idea.id);
+      // Attribution badge on the deployed site, skipped for subscribed
+      // accounts — same free-tier-only pattern Lovable uses on its own
+      // "Built with Lovable" badge (see withRomiiaBadge in landingPage.ts).
+      const result = await deployToHatchable(withRomiiaBadge(html, { skip: subscribed }), idea.title, idea.id);
       setDeployedUrl(result.url);
       setDeployNote(
         result.isDraft

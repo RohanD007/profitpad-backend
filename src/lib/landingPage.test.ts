@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkComplete } from "./landingPage";
+import { checkComplete, withRomiiaBadge } from "./landingPage";
 
 // A real (short but valid) doc shaped exactly like what injectRuntime()
 // produces: app-src holder + a bootstrap that calls `new Function(...)` on
@@ -44,5 +44,33 @@ describe("checkComplete", () => {
     const result = checkComplete(html);
     expect(result.ok).toBe(false);
     expect(result.reason).toBe("truncated");
+  });
+});
+
+describe("withRomiiaBadge", () => {
+  const doc = "<!doctype html><html><head></head><body><p>hi</p></body></html>";
+
+  it("injects the badge right before </body>", () => {
+    const out = withRomiiaBadge(doc);
+    expect(out).toContain("__romiia-badge");
+    expect(out).toContain("Built with Romiia");
+    expect(out.indexOf("__romiia-badge")).toBeLessThan(out.indexOf("</body>"));
+  });
+
+  it("is idempotent — re-running on already-badged HTML doesn't duplicate it", () => {
+    const once = withRomiiaBadge(doc);
+    const twice = withRomiiaBadge(once);
+    expect((twice.match(/__romiia-badge/g) ?? []).length).toBe(1);
+  });
+
+  it("skips injection entirely when opts.skip is true (paid accounts)", () => {
+    expect(withRomiiaBadge(doc, { skip: true })).toBe(doc);
+  });
+
+  it("still produces valid HTML with the badge appended when there's no </body>/</html> tag", () => {
+    const bodyless = "<div>fragment</div>";
+    const out = withRomiiaBadge(bodyless);
+    expect(out).toContain("__romiia-badge");
+    expect(out.startsWith(bodyless)).toBe(true);
   });
 });

@@ -976,14 +976,53 @@ export async function editLandingPageHTML(
   return html;
 }
 
+// ---- Growth-loop attribution badge ----------------------------------------
+// Every founder-shared demo is a top-of-funnel surface Romiia wasn't using —
+// same "Built with X" pattern Lovable's own free tier grew on. Deliberately
+// NOT injected by injectRuntime() (which also runs on the private in-app
+// builder preview, where a visitor-acquisition badge has zero audience and
+// is just clutter for the founder) — only the two genuinely PUBLIC paths
+// (Hatchable deploy, Storage publish) get it, and only via this one function
+// so there's a single place to change the copy/link/style later.
+//
+// TODO: ${ROMIIA_SITE_URL} is a best guess at the production marketing
+// domain — no canonical URL exists anywhere in this repo (checked README,
+// index.html, capacitor.config.ts, the handoff doc). Confirm/correct this
+// one constant once the real domain is settled; everywhere the badge is
+// shown updates automatically.
+const ROMIIA_SITE_URL = "https://romiia.app";
+
+function romiiaBadgeHTML(): string {
+  const href = `${ROMIIA_SITE_URL}?utm_source=badge&utm_medium=generated_app`;
+  return `<a id="__romiia-badge" href="${href}" target="_blank" rel="noopener noreferrer" style="position:fixed;right:14px;bottom:14px;z-index:2147483000;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:rgba(18,16,24,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.28);opacity:.86;transition:opacity .2s ease" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='.86'">✦ Built with Romiia</a>`;
+}
+
+/** Appends the attribution badge right before </body> of a document about to
+ *  be made PUBLICLY visible (deployed or published) — idempotent (a re-deploy
+ *  of already-badged HTML is a safe no-op, matched by the `__romiia-badge`
+ *  marker) and skippable for paid accounts via `skip` (same free-tier-only
+ *  pattern Lovable uses on its own badge). Never call this on HTML destined
+ *  only for the private in-app builder preview. */
+export function withRomiiaBadge(html: string, opts: { skip?: boolean } = {}): string {
+  if (opts.skip || /__romiia-badge/.test(html)) return html;
+  const badge = romiiaBadgeHTML();
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${badge}\n</body>`);
+  if (/<\/html>/i.test(html)) return html.replace(/<\/html>/i, `${badge}\n</html>`);
+  return `${html}\n${badge}`;
+}
+
 /** Publishes the given HTML to the same public `landing-pages` Storage bucket
  *  the iOS app uses (see supabase_setup.sql) and returns its public URL —
- *  genuinely shareable, works from any device, no app required to view it. */
+ *  genuinely shareable, works from any device, no app required to view it.
+ *  Always carries the attribution badge (see withRomiiaBadge) — this is
+ *  inherently the free-tier/no-custom-domain path, so there's no "paid,
+ *  skip it" case to thread through here the way deployToHatchable's caller
+ *  has to. */
 export async function publishLandingPage(ideaId: string, html: string): Promise<string> {
   const path = `${ideaId}/${Date.now()}.html`;
   const { error } = await supabase.storage
     .from("landing-pages")
-    .upload(path, new Blob([html], { type: "text/html" }), {
+    .upload(path, new Blob([withRomiiaBadge(html)], { type: "text/html" }), {
       contentType: "text/html",
       upsert: true,
     });
