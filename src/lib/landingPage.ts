@@ -467,8 +467,8 @@ Design and build the complete, fully functional HTML app now — grounded in the
 not generic placeholder copy, and genuinely usable start to finish per the flow you planned.`;
 
   const result = await callAIProxy({
-    provider: "anthropic",
-    model: "claude-sonnet-5",
+    provider: "gemini",
+    model: "gemini-2.5-flash",
     kind: "build",
     payload: {
       max_tokens: 32000,
@@ -542,8 +542,8 @@ ${existingHtml}
 Return the complete updated HTML document now — the requested change applied, everything else untouched.`;
 
   const result = await callAIProxy({
-    provider: "anthropic",
-    model: "claude-sonnet-5",
+    provider: "gemini",
+    model: "gemini-2.5-flash",
     kind: "build",
     payload: {
       max_tokens: 32000,
@@ -616,8 +616,8 @@ ${existingHtml}
 Return ONLY the SEARCH/REPLACE block(s) for this change now.`;
 
   const result = await callAIProxy({
-    provider: "anthropic",
-    model: "claude-sonnet-5",
+    provider: "gemini",
+    model: "gemini-2.5-flash",
     kind: "build",
     payload: {
       max_tokens: 4000,
