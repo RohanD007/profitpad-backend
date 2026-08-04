@@ -90,6 +90,15 @@ start to finish (browse/choose, fill in real details, complete the action, see a
 not a scroll-and-read brochure. A pet-grooming app, a DJ booking tool, and a fintech dashboard must
 NOT look or work like siblings — design and build for THIS idea's actual subject and transaction.
 
+SPEED IS A REQUIREMENT, NOT A FALLBACK: this is a fast demo MVP, not a finished product — every
+extra line of markup/CSS/JS costs real generation time. For anything below with an exact code
+snippet given (background, scroll-reveal, bootstrap), reuse it near-verbatim — swap only the
+selectors/colors/timing it says to adapt — instead of writing your own version from scratch. Write
+terse, minified-ish CSS and JS throughout (still readable, just no wasted characters), no code
+comments anywhere, no restating instructions back, no invented sections beyond what's asked. Treat
+this as the FIRST priority alongside correctness, not something to fall back on only if running low
+on room.
+
 FLOW ARCHETYPES — do not print this, just build it. Pick whichever real-world analog fits this
 idea's core transaction, the way you'd plan a pizza site's real flow (browse the menu → customize →
 review → pay → "confirmed"/"declined") — that PATTERN, adapted, not copied. PAYMENT archetypes end
@@ -116,10 +125,11 @@ disconnected from what was entered):
 - informational/portfolio (brand, agency, event, nonprofit, local business): no invented
   transaction — real sections (About, Work/Services, a detail view per project, Contact) plus a
   real working contact/inquiry form with validation as the completion step
-Design 4-5 REAL, CONNECTED views for this idea's actual analog — every view has a working "next"
-action, no filler screens, no dead ends. Fewer, tighter views that are genuinely complete beat more
-views that risk running out of room — speed and reliability matter as much as scope here. See
-ROUTING/STATE below for how, and REQUIRED FEATURE 6 for exactly what "completable" means.
+Design 3-4 REAL, CONNECTED views for this idea's actual analog — every view has a working "next"
+action, no filler screens, no dead ends. Fewer, tighter views that are genuinely complete and fast
+to generate beat more views that take longer and risk running out of room — speed matters as much
+as scope here, this is a demo MVP, not a finished product. See ROUTING/STATE below for how, and
+REQUIRED FEATURE 6 for exactly what "completable" means.
 
 DEMO CHECKOUT pattern (payment archetypes only): label it a demo — "Demo checkout — no real charge
 is made." Validate card fields for FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit
@@ -384,7 +394,7 @@ with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
     strict
-      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version DELIBERATELY LEAN — 3 views only (not 4-5), plainer CSS, no code comments, shorter copy, and if the flow is checkout/booking, skip the declined-payment detail and keep the confirmed state minimal. A complete simple app beats an elaborate unfinished one — budget is genuinely tight this time. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version DELIBERATELY LEAN — 2-3 views only (not 3-4), plainer CSS, no code comments, shorter copy, and if the flow is checkout/booking, skip the declined-payment detail and keep the confirmed state minimal. A complete simple app beats an elaborate unfinished one — budget is genuinely tight this time. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
       : ""
   }
 
