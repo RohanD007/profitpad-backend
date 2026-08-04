@@ -7,7 +7,7 @@ import {
   Sparkles, ChevronRight, ChevronLeft, Layers, FileText, Zap, ShieldCheck,
   MessageCircle, Copy, Flag, Target, MessageSquare, Globe, Hammer,
   Megaphone, Users, DollarSign, Repeat2, Check, Circle, MapPin, ArrowUpRight,
-  Bookmark, Sparkle, Heart, Flame,
+  Bookmark, Sparkle, Heart, Flame, TrendingUp, Wand2, AlertTriangle, Map,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
@@ -1783,15 +1783,8 @@ function ChatSheet({
   }, [idea.id, messages]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [pendingPatch, setPendingPatch] = useState<ContentPatch | null>(null);
-  // The patch itself stays structured (onPatch needs real objects/arrays),
-  // but what's shown for editing is its JSON text — the founder can type,
-  // delete, or rewrite anything in it before applying; re-parsed on Apply.
-  const [patchText, setPatchText] = useState("");
-  const [patchError, setPatchError] = useState<string | null>(null);
   const [pendingWebsiteEdit, setPendingWebsiteEdit] = useState<string | null>(null);
   const [applyingWebsiteEdit, setApplyingWebsiteEdit] = useState(false);
-  const [applyingPatch, setApplyingPatch] = useState(false);
   // Two distinct waiting states, shown one after another instead of a single
   // opaque spinner: "thinking" while the model call is in flight (nothing to
   // show yet), then a word-by-word reveal of the reply once it comes back —
@@ -1805,11 +1798,26 @@ function ChatSheet({
   // finally arrives after the founder already dismissed/moved on is
   // recognized as stale and ignored instead of clobbering fresh state.
   const websiteEditRequestId = useRef(0);
-  const patchRequestId = useRef(0);
   // Set right after a website edit lands, so there's an unmissable, one-click
   // "go look at it" action instead of a plain sentence buried in the log —
   // the founder shouldn't have to go hunting for Build It themselves.
   const [siteReady, setSiteReady] = useState(false);
+  // Auto-scrolls the message log to the bottom whenever the conversation
+  // grows in any way a founder would want to keep watching — a new message,
+  // the "Agent is thinking" dots appearing, the reply streaming in word by
+  // word, or a proposed website edit landing — so hitting Send/Enter always
+  // scrolls down to show what's happening next instead of leaving it
+  // scrolled to wherever it was, below the fold.
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    // rAF so this runs after the DOM has actually grown to its new height
+    // (e.g. the thinking dots or a fresh streamed word) — scrolling on the
+    // same tick as the state update can still measure the pre-update height.
+    const id = requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+    return () => cancelAnimationFrame(id);
+  }, [messages, thinking, streamingReply, pendingWebsiteEdit, siteReady]);
   // Seconds since the current website-edit Apply started, so the button can
   // show honest progress ("still working, this is normal for a full
   // revamp") instead of a static "Updating…" that reads as frozen after
@@ -1844,8 +1852,12 @@ function ChatSheet({
     setStreamingReply(null);
   };
 
-  const send = async () => {
-    const text = input.trim();
+  // Accepts an optional override so starter-prompt chips can set the text
+  // and send it in the same click — calling setInput() then send() back to
+  // back would race against React's async state update and send whatever
+  // was in `input` BEFORE the chip's text landed, not the chip's prompt.
+  const send = async (overrideText?: string) => {
+    const text = (overrideText ?? input).trim();
     if (!text || sending) return;
     setInput("");
     const history = messages;
@@ -1866,14 +1878,28 @@ function ChatSheet({
       });
       setThinking(false);
       if (res.target === "content" && res.patch && Object.keys(res.patch).length) {
-        setPendingPatch(res.patch);
-        setPatchText(JSON.stringify(res.patch, null, 2));
-        setPatchError(null);
-      } else if (res.target === "website" && res.websiteInstruction) {
-        setPendingWebsiteEdit(res.websiteInstruction);
-        setSiteReady(false); // a fresh edit is proposed — the last "view it" no longer reflects the latest ask
+        // Content patches (title/tagline/description/Strategy/Breakdown/
+        // Validate fields) are cheap, structured, already-parsed data — no
+        // reason to stage them behind a raw-JSON "Apply" step the founder
+        // has to notice and click. Apply immediately, so "changed the
+        // title" in the reply and the title actually changing happen in
+        // the same turn instead of the reply confidently claiming a change
+        // that's still sitting unapplied in an editable textarea below.
+        try {
+          await onPatch(res.patch);
+          await revealReply(res.reply);
+        } catch (err) {
+          await revealReply(
+            err instanceof Error ? `That didn't save — ${err.message}` : "That didn't save — try asking again.",
+          );
+        }
+      } else {
+        if (res.target === "website" && res.websiteInstruction) {
+          setPendingWebsiteEdit(res.websiteInstruction);
+          setSiteReady(false); // a fresh edit is proposed — the last "view it" no longer reflects the latest ask
+        }
+        await revealReply(res.reply);
       }
-      await revealReply(res.reply);
     } catch (err) {
       console.error("chatWithIdea failed:", err);
       setThinking(false);
@@ -1931,36 +1957,45 @@ function ChatSheet({
     setApplyingWebsiteEdit(false);
   };
 
-  const applyPatch = async () => {
-    let parsed: ContentPatch;
-    try {
-      parsed = JSON.parse(patchText);
-    } catch {
-      setPatchError("That's not valid JSON — fix the syntax (or hit Dismiss and ask again) before applying.");
-      return;
+  // A smart, idea-aware first chip that targets the weakest market score —
+  // direct port of ChatWithIdea.swift's weakestChip. "Landing copy" is
+  // deliberately NOT ported from the iOS chip set: Build It already
+  // generates the founder's full landing page copy automatically, so
+  // suggesting it here would be the same redundant busywork the founder
+  // asked to have removed from Next Move too.
+  const weakestChip = (() => {
+    const { score: demand, monetizationPotential: profit, potential: feasibility } = idea;
+    const lowest = Math.min(demand, profit, feasibility);
+    if (lowest === demand) {
+      return {
+        icon: <TrendingUp size={12} />, label: "Boost demand",
+        prompt: `My demand score is ${demand}/100 — the weakest part of this idea. Be honest about why, then give me concrete, prioritized ways to prove and raise real demand.`,
+      };
     }
-    setPatchError(null);
-    const myRequestId = ++patchRequestId.current;
-    setApplyingPatch(true);
-    try {
-      await onPatch(parsed);
-      if (patchRequestId.current !== myRequestId) return;
-      setPendingPatch(null);
-      setPatchText("");
-    } catch (err) {
-      if (patchRequestId.current !== myRequestId) return;
-      setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't apply that change — try again." }]);
-    } finally {
-      if (patchRequestId.current === myRequestId) setApplyingPatch(false);
+    if (lowest === profit) {
+      return {
+        icon: <DollarSign size={12} />, label: "Boost profit",
+        prompt: `My profit potential is ${profit}/100 — the weakest part of this idea. Be honest about why, then give me concrete ways to make this meaningfully more profitable.`,
+      };
     }
-  };
+    return {
+      icon: <Hammer size={12} />, label: "Make it buildable",
+      prompt: `My feasibility is ${feasibility}/100 — the weakest part of this idea. Be honest about why, then give me a leaner way to build, launch, and stand out from existing competitors.`,
+    };
+  })();
 
-  const dismissPatch = () => {
-    patchRequestId.current++; // invalidate any in-flight apply so its eventual result is ignored
-    setPendingPatch(null);
-    setPatchText("");
-    setPatchError(null);
-  };
+  const STARTER_PROMPTS: { icon: React.ReactNode; label: string; prompt: string }[] = [
+    { icon: <Zap size={12} />, label: "My one move today", prompt: "Based on my progress, what is the single most important thing I should do today? Give me just one concrete move." },
+    weakestChip,
+    { icon: <Wand2 size={12} />, label: "Refine the idea", prompt: "Refine and sharpen this idea — make it stronger and more focused." },
+    { icon: <Sparkle size={12} />, label: "Brand names", prompt: "Give me 10 brand name ideas for this, with a short tagline for each." },
+    { icon: <DollarSign size={12} />, label: "Pricing", prompt: "Suggest a pricing model with concrete price points and tiers for this idea." },
+    { icon: <Users size={12} />, label: "Find customers", prompt: "Who exactly is the ideal customer, and where do I find the first 100 of them?" },
+    { icon: <TrendingUp size={12} />, label: "Growth plan", prompt: "Give me a 30-day growth plan to get this idea its first users." },
+    { icon: <Megaphone size={12} />, label: "Pitch line", prompt: "Write a one-line investor pitch and a 3-sentence elevator pitch for this idea." },
+    { icon: <AlertTriangle size={12} />, label: "Spot risks", prompt: "What are the biggest risks with this idea and how do I de-risk each one?" },
+    { icon: <Map size={12} />, label: "MVP roadmap", prompt: "Lay out a lean MVP scope and a week-by-week roadmap to launch." },
+  ];
 
   return (
     <Sheet open={open} onClose={onClose} title={`Chat About: ${idea.title}`} wide>
@@ -1968,7 +2003,7 @@ function ChatSheet({
         {/* Capped + internally scrollable so the Send button and input stay
             reachable right below it, instead of getting pushed further down
             the sheet's own scroll as the conversation grows. */}
-        <div className="flex max-h-[62vh] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
+        <div ref={chatScrollRef} className="flex max-h-[62vh] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-2xl p-4" style={{ border: `1px solid ${BRAND.stroke}` }}>
           {messages.length === 0 && <p className="text-sm text-white/45">Ask anything, or tell it what to change — the idea's fields, Strategy, Breakdown, Validate, or the generated website.</p>}
           {messages.map((m, i) => (
             <div
@@ -1990,28 +2025,6 @@ function ChatSheet({
               {streamingReply}
               <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse bg-white/60 align-middle" />
             </div>
-          )}
-          {pendingPatch && (
-            <Surface radius={14} className="w-full max-w-xl self-start p-3.5">
-              <p className="mb-2 text-xs font-semibold text-white/50">Proposed change — edit anything before applying</p>
-              <textarea
-                value={patchText}
-                onChange={(e) => { setPatchText(e.target.value); setPatchError(null); }}
-                spellCheck={false}
-                rows={10}
-                className="mb-2 max-h-80 w-full resize-y overflow-auto rounded-lg bg-black/30 p-2 font-mono text-xs text-white/80 outline-none"
-                style={{ border: `1px solid ${patchError ? BRAND.orange : BRAND.stroke}` }}
-              />
-              {patchError && <p className="mb-2 text-xs" style={{ color: BRAND.orange }}>{patchError}</p>}
-              <div className="flex gap-2">
-                <SmallButton primary onClick={applyPatch} disabled={applyingPatch}>
-                  {applyingPatch ? "Applying…" : "Apply"}
-                </SmallButton>
-                {/* Never disabled — even mid-request, so a hung call always
-                    has an escape hatch instead of trapping the founder. */}
-                <SmallButton onClick={dismissPatch}>Dismiss</SmallButton>
-              </div>
-            </Surface>
           )}
           {pendingWebsiteEdit && (
             <Surface radius={14} className="w-full max-w-xl self-start p-3.5">
@@ -2059,6 +2072,24 @@ function ChatSheet({
             </Surface>
           )}
         </div>
+        {/* Always-visible row of idea-aware starter prompts right above the
+            composer — same placement/behavior as the iOS app's ChatWithIdea
+            starterPrompts: tap one and it sends immediately, no extra step. */}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" style={{ scrollbarWidth: "none" }}>
+          {STARTER_PROMPTS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => send(p.prompt)}
+              disabled={sending}
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-white/85 transition-colors hover:text-white disabled:opacity-40"
+              style={{ background: "rgba(255,255,255,0.06)", border: `1px solid ${BRAND.stroke}` }}
+            >
+              <span style={{ color: BRAND.violet }}>{p.icon}</span>
+              {p.label}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-2">
           <Textarea
             value={input}
@@ -2067,7 +2098,7 @@ function ChatSheet({
             className="min-h-[44px]"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
           />
-          <SmallButton onClick={send} disabled={sending} primary>Send</SmallButton>
+          <SmallButton onClick={() => send()} disabled={sending} primary>Send</SmallButton>
         </div>
       </div>
     </Sheet>

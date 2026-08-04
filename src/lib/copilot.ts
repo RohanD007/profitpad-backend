@@ -68,6 +68,10 @@ export async function planNextMove(idea: IdeaContent, founderContext = "", progr
 - deliverableLabel: 1-3 words naming the asset (e.g. "Outreach DM", "Launch post", "Cold email").
 - deliverable: the actual ready-to-send/post content for that asset — specific to this idea and audience, no placeholders.
 CODE RULE: the deliverable is ALWAYS human copy — a message, email, DM, post, headline, or script. NEVER output code, HTML, CSS, JS or JSON.
+NEVER suggest writing/drafting landing page copy, website copy, or app copy as the move itself — Build
+It already generates the founder's full landing page and its copy automatically, so that move would be
+redundant busywork, not real leverage. Focus the move on validation, outreach, distribution, sales, or
+proof — something Build It doesn't already do for them.
 Output strictly valid JSON only.`;
 
   const user = `Idea: ${idea.title}

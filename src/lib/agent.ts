@@ -61,7 +61,11 @@ function recordRun(ideaId: string, run: AgentRun) {
 async function planNextMove(idea: IdeaContent): Promise<{ move: string; why: string } | null> {
   const system = `You are Romiia's autonomous co-pilot. Given a business idea and its current state,
 suggest the SINGLE most valuable next action the founder should take right now. Return ONLY JSON:
-{"move": "<one concrete action, one sentence>", "why": "<one sentence on why this, why now>"}`;
+{"move": "<one concrete action, one sentence>", "why": "<one sentence on why this, why now>"}
+NEVER suggest writing/drafting landing page copy, website copy, or app copy — Build It (and this same
+Agent run) already generates the founder's full landing page and its copy automatically, so that
+suggestion is always redundant. Suggest something Build It doesn't already do: validation, outreach,
+distribution, sales, or proof.`;
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
 Description: ${idea.ideaDescription}
