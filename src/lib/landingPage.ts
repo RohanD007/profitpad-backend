@@ -1,6 +1,7 @@
 import { callAIProxy } from "./aiProxy";
 import { supabase } from "./supabaseClient";
 import { decryptContent, encryptContent } from "./encryption";
+import { pickModel } from "./modelRouter";
 import type { IdeaContent } from "./ideaContent";
 
 // Generates a genuinely functional multi-view mini-app for each idea, not a
@@ -455,7 +456,19 @@ function injectRuntime(html: string): string {
 // retry never even fired). The only real test is whether the extracted
 // app-src text is actually valid JavaScript on its own — so parse it for
 // real with the same Function constructor the page itself uses to run it.
-function isComplete(html: string): boolean {
+/** Structured version of the completeness check — same underlying rules as
+ *  the old boolean isComplete() (kept below as a thin wrapper for the few
+ *  callers that only need yes/no), but on failure it says WHICH of the two
+ *  real failure modes this architecture can detect actually happened:
+ *  "truncated" (missing/short/unclosed — nothing here to repair, just
+ *  incomplete) vs "invalid_js" (structurally a complete document, but the
+ *  app-src content itself doesn't parse as JavaScript — a concrete,
+ *  extractable error a targeted repair call can actually fix, see
+ *  tryRepairInvalidJs above). Distinguishing these matters: blindly retrying
+ *  a full regeneration for BOTH cases (the old behavior) wastes a full
+ *  generation's worth of time/cost on failures a small, cheap, targeted fix
+ *  could resolve instead. */
+export function checkComplete(html: string): { ok: boolean; reason: "ok" | "truncated" | "invalid_js"; error?: string; appSrc?: string } {
   if (
     !/<body[\s>]/i.test(html) ||
     !/<\/html>\s*$/i.test(html) ||
@@ -463,17 +476,21 @@ function isComplete(html: string): boolean {
     !/id=["']app-src["']/.test(html) ||
     !/new Function\(/.test(html)
   ) {
-    return false;
+    return { ok: false, reason: "truncated" };
   }
   const match = html.match(/id=["']app-src["'][^>]*>([\s\S]*?)<\/script>/i);
-  if (!match) return false;
+  if (!match) return { ok: false, reason: "truncated" };
   try {
-    // eslint-disable-next-line no-new-func -- syntax-only check, never invoked
+    // Syntax-only check — this Function is never invoked, just parsed.
     new Function(match[1]);
-  } catch {
-    return false;
+  } catch (e) {
+    return { ok: false, reason: "invalid_js", error: e instanceof Error ? e.message : String(e), appSrc: match[1] };
   }
-  return true;
+  return { ok: true, reason: "ok" };
+}
+
+function isComplete(html: string): boolean {
+  return checkComplete(html).ok;
 }
 
 /** Last-resort repair for a response that has real content but got cut off
@@ -527,9 +544,10 @@ entirely if this idea's own subject calls for something else: ${direction}.${
 Design and build the complete, fully functional HTML app now — grounded in the specifics above,
 not generic placeholder copy, and genuinely usable start to finish per the flow you planned.`;
 
+  const { provider, model } = pickModel("app_generate");
   const result = await callAIProxy({
-    provider: "gemini",
-    model: "gemini-2.5-flash",
+    provider,
+    model,
     kind: "build",
     payload: {
       max_tokens: 32000,
@@ -602,9 +620,10 @@ ${existingHtml}
 
 Return the complete updated HTML document now — the requested change applied, everything else untouched.`;
 
+  const { provider, model } = pickModel("app_full_edit");
   const result = await callAIProxy({
-    provider: "gemini",
-    model: "gemini-2.5-flash",
+    provider,
+    model,
     kind: "build",
     payload: {
       max_tokens: 32000,
@@ -676,9 +695,10 @@ ${existingHtml}
 
 Return ONLY the SEARCH/REPLACE block(s) for this change now.`;
 
+  const { provider, model } = pickModel("app_patch_edit");
   const result = await callAIProxy({
-    provider: "gemini",
-    model: "gemini-2.5-flash",
+    provider,
+    model,
     kind: "build",
     payload: {
       max_tokens: 4000,
@@ -693,6 +713,83 @@ Return ONLY the SEARCH/REPLACE block(s) for this change now.`;
   let text: string = result?.choices?.[0]?.message?.content ?? "";
   text = text.replace(/^```(?:\w+)?\n?/i, "").replace(/```$/i, "").trim();
   return text;
+}
+
+// ---- Targeted error repair -------------------------------------------------
+// isComplete() below used to be a pure yes/no gate: any failure (truncated
+// mid-tag, OR a real JS syntax error inside app-src) triggered the exact
+// same response — a blind full regeneration with a "keep it simpler"
+// instruction, hoping a second unguided attempt happens to avoid whatever
+// went wrong the first time. That's "retry and pray," not the "extract the
+// real error, hand the model ONLY that, ask for a surgical fix" loop a real
+// build-repair pipeline uses. checkComplete() below distinguishes the two
+// real failure modes this architecture can actually detect (there's no
+// bundler/typechecker here, just a syntax-valid-JS check via `new
+// Function`) — "truncated" (nothing to repair, the strict-retry path
+// already handles this) vs "invalid_js" (something concrete IS broken, and
+// the exact engine error is known) — and only the latter gets this
+// dedicated, much cheaper repair call: send just the broken app-src plus
+// the exact error message, ask for the minimal fix, splice it back in. One
+// bounded attempt, same "never guess, fall through to the proven path on
+// any failure" discipline as the SEARCH/REPLACE patch path above.
+function repairSystemPrompt(): string {
+  return `You are fixing ONE concrete JavaScript syntax error in a function body. You are given the exact
+broken code and the exact error the JS engine reported when parsing it.
+
+HARD RULES:
+- Fix ONLY what's required to make this valid JavaScript. Do not refactor, rename, restyle, reorganize,
+  "improve," or rewrite anything else — same logic, same variable/function names, same behavior.
+- Return the COMPLETE corrected code (the full replacement for what you were given), not just the
+  changed lines.
+- Output ONLY the corrected code — no markdown fences, no commentary, no explanation before or after.`;
+}
+
+async function requestAppSrcRepair(brokenSrc: string, errorMessage: string, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
+  const user = `JavaScript engine error when parsing this code: ${errorMessage}
+
+Broken code:
+${brokenSrc}
+
+Return the complete corrected code now.`;
+
+  const { provider, model } = pickModel("app_repair");
+  const result = await callAIProxy({
+    provider,
+    model,
+    kind: "build",
+    payload: {
+      max_tokens: 8000,
+      messages: [
+        { role: "system", content: repairSystemPrompt() },
+        { role: "user", content: user },
+      ],
+    },
+    onDelta: onDelta ? (_chunk, full) => onDelta(full) : undefined,
+  });
+
+  let text: string = result?.choices?.[0]?.message?.content ?? "";
+  text = text.replace(/^```(?:js|javascript)?\n?/i, "").replace(/```$/i, "").trim();
+  return text;
+}
+
+/** Attempts ONE targeted repair of a structurally-complete document whose
+ *  app-src content fails to parse as JavaScript — replaces ONLY the broken
+ *  script body with the model's fix and re-validates. Returns the repaired,
+ *  now-valid document, or null if the repair call failed, returned nothing
+ *  usable, or still doesn't parse (never guesses; caller falls back to the
+ *  existing strict-regeneration path on null, exactly as before this
+ *  existed). */
+async function tryRepairInvalidJs(html: string, appSrc: string, errorMessage: string, onDelta?: (fullTextSoFar: string) => void): Promise<string | null> {
+  try {
+    const fixed = await requestAppSrcRepair(appSrc, errorMessage, onDelta);
+    if (!fixed.trim()) return null;
+    const idx = html.indexOf(appSrc);
+    if (idx === -1) return null; // document changed shape unexpectedly — don't guess
+    const patched = html.slice(0, idx) + fixed + html.slice(idx + appSrc.length);
+    return checkComplete(patched).ok ? patched : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Applies one or more SEARCH/REPLACE blocks to `html`. Returns the patched
@@ -723,14 +820,14 @@ function applySearchReplaceBlocks(html: string, patchText: string): string | nul
 
 /** Generates a fresh functional multi-view mini-app for `idea` via the shared
  *  ai-proxy pipeline (same "build" kind/metering bucket the iOS Build It flow
- *  uses), and caches it client-side. Uses Claude (claude-sonnet-5) via the
- *  edge function's streamed "anthropic" path — the model with real
- *  design/frontend taste — instead of the small fast model the rest of the
- *  app's quick text generations use; this is the one call in the app where
- *  visual/aesthetic AND interaction-design judgment actually matter. Falls
- *  back to Groq automatically server-side if no Anthropic key is configured,
- *  so this never breaks even if that key isn't set — it just won't be
- *  Claude-quality until it is.
+ *  uses), and caches it client-side. Model/provider come from
+ *  modelRouter.ts's "app_generate" role — Claude sonnet-5 is the intended
+ *  target for this call (the one place in the app where real visual/
+ *  interaction-design judgment matters most), but it currently resolves to
+ *  Gemini 2.5 Flash while Anthropic build calls are paused (see
+ *  modelRouter.ts's ANTHROPIC_AVAILABLE flag / romiia-gemini-provider-
+ *  stopgap memory) — flipping that one flag restores Claude here with no
+ *  other code changes needed.
  *
  *  Never dead-ends on the user: a cut-off response is retried once with a
  *  "keep it simpler" instruction, and if that still comes back incomplete,
@@ -749,10 +846,23 @@ export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek
   const direction = pickDirection(`${ideaId}:${Date.now()}`);
 
   let html = await requestLandingHTML(idea, ideaId, direction, false, onDelta);
-  if (!isComplete(html)) {
-    html = await requestLandingHTML(idea, ideaId, direction, true, onDelta);
+  let check = checkComplete(html);
+  // A concrete, extractable JS error (not a truncation) gets ONE targeted
+  // repair attempt first — far cheaper and faster than a blind full
+  // regeneration, and it's the only failure mode here where the model is
+  // actually told what's wrong instead of just "try again, but leaner."
+  if (!check.ok && check.reason === "invalid_js" && check.appSrc) {
+    const repaired = await tryRepairInvalidJs(html, check.appSrc, check.error ?? "unknown error", onDelta);
+    if (repaired) {
+      html = repaired;
+      check = checkComplete(html);
+    }
   }
-  if (!isComplete(html)) {
+  if (!check.ok) {
+    html = await requestLandingHTML(idea, ideaId, direction, true, onDelta);
+    check = checkComplete(html);
+  }
+  if (!check.ok) {
     if (html.length > 400 && /<body[\s>]/i.test(html)) {
       html = forceClose(html);
     } else {
@@ -812,8 +922,19 @@ export async function editLandingPageHTML(
   try {
     const patchText = await requestPatchHTML(existingHtml, idea, instruction, onDelta);
     const patched0 = applySearchReplaceBlocks(existingHtml, patchText);
-    const patched = patched0 ? injectRuntime(patched0) : patched0;
-    if (patched && isComplete(patched)) {
+    let patched = patched0 ? injectRuntime(patched0) : patched0;
+    let patchCheck = patched ? checkComplete(patched) : null;
+    // A small SEARCH/REPLACE patch broke the JS syntax — still worth ONE
+    // cheap targeted repair before giving up on the whole fast path and
+    // falling all the way back to a full-document rewrite.
+    if (patched && patchCheck && !patchCheck.ok && patchCheck.reason === "invalid_js" && patchCheck.appSrc) {
+      const repaired = await tryRepairInvalidJs(patched, patchCheck.appSrc, patchCheck.error ?? "unknown error", onDelta);
+      if (repaired) {
+        patched = repaired;
+        patchCheck = checkComplete(patched);
+      }
+    }
+    if (patched && patchCheck?.ok) {
       setCached(ideaId, patched);
       await persistHTML(ideaId, dek, patched);
       return patched;
@@ -824,10 +945,19 @@ export async function editLandingPageHTML(
   }
 
   let html = await requestEditedHTML(existingHtml, idea, instruction, false, onDelta);
-  if (!isComplete(html)) {
-    html = await requestEditedHTML(existingHtml, idea, instruction, true, onDelta);
+  let check = checkComplete(html);
+  if (!check.ok && check.reason === "invalid_js" && check.appSrc) {
+    const repaired = await tryRepairInvalidJs(html, check.appSrc, check.error ?? "unknown error", onDelta);
+    if (repaired) {
+      html = repaired;
+      check = checkComplete(html);
+    }
   }
-  if (!isComplete(html)) {
+  if (!check.ok) {
+    html = await requestEditedHTML(existingHtml, idea, instruction, true, onDelta);
+    check = checkComplete(html);
+  }
+  if (!check.ok) {
     if (html.length > 400 && /<body[\s>]/i.test(html)) {
       html = forceClose(html);
     } else {

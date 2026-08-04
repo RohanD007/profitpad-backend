@@ -1,4 +1,5 @@
 import { callAIProxy } from "./aiProxy";
+import { pickModel } from "./modelRouter";
 import type { IdeaContent } from "./ideaContent";
 import type { DeepDive } from "./deepDive";
 import type { ValidationResult } from "./validate";
@@ -312,11 +313,12 @@ Always return ONLY that JSON object, nothing else, no markdown fences.`;
     { role: "user" as const, content: message },
   ];
 
+  const { provider, model } = pickModel("chat");
   const result = await callAIProxy({
-    provider: "groq",
+    provider,
     kind: "chat",
     payload: {
-      model: "openai/gpt-oss-120b",
+      model,
       response_format: { type: "json_object" },
       temperature: 0.6,
       max_tokens: 2200,
