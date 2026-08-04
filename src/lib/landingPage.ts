@@ -222,6 +222,27 @@ cart/selections/form data (e.g. const state = {...}) that every view reads/write
 inside a sandboxed preview iframe, unlike storage APIs. Also mirror state to localStorage on every
 change, wrapped in try/catch so it degrades silently if storage is unavailable.
 
+  ROUTER SAFETY NET — MANDATORY, exact, non-negotiable: a bug in ONE view (a bad array index, an
+  undefined value, a missing element) must never kill the whole app or strand the visitor on a dead
+  error screen — it must fall back to a working view instead. Never call render(route) directly from
+  the load/hashchange listeners; always go through this wrapper (adapt only the render/route names to
+  match what you actually wrote):
+  function safeRender(route){
+    try{render(route)}
+    catch(e){
+      console.error(e);
+      if(route!=='/'){location.hash='#/';try{render('/')}catch(e2){}}
+    }
+  }
+  window.addEventListener('hashchange',()=>safeRender(location.hash.slice(1)||'/'));
+  window.addEventListener('DOMContentLoaded',()=>safeRender(location.hash.slice(1)||'/'));
+  This is a SEPARATE safety net from the outer app-src/new Function bootstrap below — that one only
+  catches a mistake during initial script execution (e.g. a syntax slip), this one catches a mistake
+  during a SPECIFIC view's render, every time the route changes, for the entire life of the page.
+  Without it, one broken view (commonly one with computed/derived data — see the defensive-data rule
+  in REQUIRED FEATURE 6) permanently shows "Something went wrong loading this view" for that route
+  even though the rest of the app is fine.
+
 CONTENT RULES: ground every section in the idea's ACTUAL problem/advantage/description/
 monetization/actions/next-step given below — never generic filler ("revolutionize", "seamless",
 "game-changing"). Write from the end user's side of the screen: name things by what people do and
@@ -253,9 +274,8 @@ REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
    @keyframes revealIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
    try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('enter');io.unobserve(e.target)}}),{threshold:.15});document.querySelectorAll('.reveal').forEach(el=>io.observe(el))}catch(e){}
    Apply major sections below the hero on the home view, staggered slightly across a section's own
-   children; other views get a lighter once-on-render version, no observer needed. The same
-   "default-visible, JS only enhances" rule applies to the ROUTER: if render() throws, catch it and
-   fall back to the home view rather than leaving #view empty.
+   children; other views get a lighter once-on-render version, no observer needed. The ROUTER gets
+   its own separate safety net — see the mandatory safeRender() pattern in ROUTING & STATE above.
 
 4. REAL HOVER/INTERACTION DETAIL. Buttons, nav links, cards respond to hover/focus with more than a
    color swap — lift, shadow bloom, scale, gradient shift or border glow, 150-300ms ease transition.
@@ -271,6 +291,13 @@ REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
    has REAL client-side validation — required fields block submission, inline errors next to the
    field (not just a browser tooltip), submit disabled until valid. Reachable and completable with
    only mouse/keyboard — no dead-end view, no inert button.
+   DEFENSIVE DATA — the #1 cause of a single broken view: any view that computes/derives something
+   (a forecast, a total, an average, a chart, "days until X") MUST assume the underlying array/value
+   can be empty or missing on first render, before the seeded/added data exists — e.g.
+   \`const items = state.items || []\` before using it, \`items.length ? total/items.length : 0\`
+   never a bare division, \`document.getElementById('chart')\` checked truthy before drawing into it.
+   These are exactly the views most likely to throw if written carelessly — write them assuming zero
+   data first, then real data.
 
 7. A REAL EMAIL CAPTURE. Persistent and visible on the home view (e.g. a footer strip) — "Get
    updates" or similarly plain copy, one email input plus submit, same design system as everything
