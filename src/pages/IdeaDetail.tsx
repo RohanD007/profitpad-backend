@@ -91,21 +91,6 @@ export default function IdeaDetail() {
   // (and therefore a fresh cache read, which is instant) right after an edit.
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Fetched once per account (not per chat message) and handed to
-  // chatWithIdea so replies are tailored the same way the iOS app's
-  // IdeaDeepChatService.respond(founder:) already is. Empty string until
-  // loaded / if there's no profile yet — chatWithIdea treats that as "no
-  // founder context" and skips the block entirely.
-  const [founderCtx, setFounderCtx] = useState("");
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    fetchFounderProfile(user.id).then((p) => {
-      if (!cancelled) setFounderCtx(p ? founderPromptContext(p) : "");
-    });
-    return () => { cancelled = true; };
-  }, [user]);
-
   const mainRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const taglineRef = useRef<HTMLParagraphElement>(null);
@@ -1769,6 +1754,21 @@ function ChatSheet({
   // Lazy-init from localStorage so the conversation survives closing the
   // sheet or reloading the page, then mirror every change back to storage —
   // device-local only, same pattern as landingPage.ts's HTML cache.
+  // Fetched once per sheet-mount, not re-fetched per message — mirrors
+  // IdeaDetail's own founder-context cache but lives here since ChatSheet is
+  // the component that actually calls chatWithIdea (a separate top-level
+  // component from IdeaDetail, not nested inside it).
+  const { user } = useAuth();
+  const [founderCtx, setFounderCtx] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchFounderProfile(user.id).then((p) => {
+      if (!cancelled) setFounderCtx(p ? founderPromptContext(p) : "");
+    });
+    return () => { cancelled = true; };
+  }, [user]);
+
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatHistory(idea.id));
   useEffect(() => {
     setMessages(loadChatHistory(idea.id));
@@ -1869,7 +1869,8 @@ function ChatSheet({
         setSiteReady(false); // a fresh edit is proposed — the last "view it" no longer reflects the latest ask
       }
       await revealReply(res.reply);
-    } catch {
+    } catch (err) {
+      console.error("chatWithIdea failed:", err);
       setThinking(false);
       await revealReply("Something went wrong — try again.");
     } finally {
