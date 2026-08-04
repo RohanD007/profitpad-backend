@@ -670,6 +670,20 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
 
   const [html, setHtml] = useState<string | null>(null);
   const [genCode, setGenCode] = useState(false);
+  // Live-streamed text of the app currently being written, Lovable-style —
+  // watching real content appear makes the same wall-clock wait feel
+  // dramatically faster than a blind spinner. streamRef absorbs every
+  // network delta (can fire many times a second); a low-frequency interval
+  // copies it into React state so re-renders stay cheap regardless of how
+  // chatty the stream is.
+  const [streamedText, setStreamedText] = useState("");
+  const streamRef = useRef("");
+  const streamTimerRef = useRef<number | null>(null);
+  const streamBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (streamBoxRef.current) streamBoxRef.current.scrollTop = streamBoxRef.current.scrollHeight;
+  }, [streamedText]);
+  useEffect(() => () => { if (streamTimerRef.current) window.clearInterval(streamTimerRef.current); }, []);
   const [openCode, setOpenCode] = useState(false);
   const [openV1, setOpenV1] = useState(false);
   const [openPrompt, setOpenPrompt] = useState(false);
@@ -696,11 +710,16 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
   const loadCode = async (force = false) => {
     setGenCode(true);
     setError(null);
+    streamRef.current = "";
+    setStreamedText("");
+    if (streamTimerRef.current) window.clearInterval(streamTimerRef.current);
+    streamTimerRef.current = window.setInterval(() => setStreamedText(streamRef.current), 90);
     try {
-      setHtml(await landingPageHTML(idea, idea.id, dek, force));
+      setHtml(await landingPageHTML(idea, idea.id, dek, force, (full) => { streamRef.current = full; }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't build the page.");
     } finally {
+      if (streamTimerRef.current) { window.clearInterval(streamTimerRef.current); streamTimerRef.current = null; }
       setGenCode(false);
     }
   };
@@ -777,10 +796,25 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
 
           <AnimatedReveal open={openCode}>
             {genCode ? (
-              <div className="flex h-[220px] flex-col items-center justify-center gap-3 rounded-2xl text-center" style={{ background: BRAND.surface, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06)" }}>
-                <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                <p className="text-[15px] font-semibold text-white/88">Building your app…</p>
-                <p className="max-w-xs text-[12px] font-medium text-white/50">Give it a few seconds — writing a complete, working app.</p>
+              <div className="flex h-[220px] flex-col overflow-hidden rounded-2xl" style={{ background: BRAND.surface, boxShadow: "inset 0 1px 0 0 rgba(255,255,255,0.06)" }}>
+                <div className="flex items-center gap-2 px-3.5 py-2.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                  <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  <p className="text-[12.5px] font-semibold text-white/80">
+                    {streamedText ? "Writing your app…" : "Building your app…"}
+                  </p>
+                  {streamedText.length > 0 && (
+                    <span className="ml-auto text-[10.5px] font-medium text-white/35">{streamedText.length.toLocaleString()} chars</span>
+                  )}
+                </div>
+                {/* Live text as the model writes it — watching real content
+                    appear (Lovable-style) instead of a blind spinner makes the
+                    same wait feel dramatically faster. */}
+                <div
+                  ref={streamBoxRef}
+                  className="flex-1 overflow-y-auto whitespace-pre-wrap break-all px-3.5 py-2 font-mono text-[10px] leading-[1.55] text-white/40"
+                >
+                  {streamedText || "Connecting…"}
+                </div>
               </div>
             ) : !html ? (
               <button
@@ -1753,6 +1787,14 @@ function ChatSheet({
     const id = window.setInterval(() => setApplyElapsedSec(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => window.clearInterval(id);
   }, [applyingWebsiteEdit]);
+  // Live streamed progress for the currently-applying website edit — same
+  // Lovable-style "watch it write" pattern as the Build It panel, so waiting
+  // for an edit doesn't feel like a black box either. editStreamRef absorbs
+  // network deltas; a low-frequency interval copies into React state.
+  const [editStreamedChars, setEditStreamedChars] = useState(0);
+  const editStreamRef = useRef("");
+  const editStreamTimerRef = useRef<number | null>(null);
+  useEffect(() => () => { if (editStreamTimerRef.current) window.clearInterval(editStreamTimerRef.current); }, []);
 
   const revealReply = async (text: string) => {
     const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
@@ -1812,6 +1854,10 @@ function ChatSheet({
     if (!instruction) return;
     const myRequestId = ++websiteEditRequestId.current;
     setApplyingWebsiteEdit(true);
+    editStreamRef.current = "";
+    setEditStreamedChars(0);
+    if (editStreamTimerRef.current) window.clearInterval(editStreamTimerRef.current);
+    editStreamTimerRef.current = window.setInterval(() => setEditStreamedChars(editStreamRef.current.length), 120);
     try {
       // Editing an already-generated app resends the ENTIRE current document
       // as context on top of the same ~24k-token output budget a fresh
@@ -1825,7 +1871,7 @@ function ChatSheet({
       // per-call timeout is still the real backstop against an actually
       // stalled connection.
       const current = await landingPageHTML(idea, idea.id, dek);
-      await editLandingPageHTML(current, idea, idea.id, dek, instruction);
+      await editLandingPageHTML(current, idea, idea.id, dek, instruction, (full) => { editStreamRef.current = full; });
       if (websiteEditRequestId.current !== myRequestId) return; // dismissed/superseded while this was in flight
       setPendingWebsiteEdit(null);
       setMessages((m) => [...m, { role: "assistant", content: "Done — your site's updated." }]);
@@ -1837,6 +1883,7 @@ function ChatSheet({
       // instruction first) instead of having to re-ask the whole question.
       setMessages((m) => [...m, { role: "assistant", content: err instanceof Error ? err.message : "Couldn't update the site — try again." }]);
     } finally {
+      if (editStreamTimerRef.current) { window.clearInterval(editStreamTimerRef.current); editStreamTimerRef.current = null; }
       if (websiteEditRequestId.current === myRequestId) setApplyingWebsiteEdit(false);
     }
   };
@@ -1942,7 +1989,11 @@ function ChatSheet({
               />
               <div className="flex items-center gap-2">
                 <SmallButton primary onClick={applyWebsiteEdit} disabled={applyingWebsiteEdit || !pendingWebsiteEdit.trim()}>
-                  {applyingWebsiteEdit ? (applyElapsedSec < 15 ? "Updating…" : `Still working… ${applyElapsedSec}s`) : "Apply"}
+                  {applyingWebsiteEdit
+                    ? editStreamedChars > 0
+                      ? `Writing… ${editStreamedChars.toLocaleString()} chars`
+                      : "Updating…"
+                    : "Apply"}
                 </SmallButton>
                 {/* Never disabled — even mid-request, so a hung call always
                     has an escape hatch instead of trapping the founder. */}
@@ -1950,9 +2001,11 @@ function ChatSheet({
               </div>
               {applyingWebsiteEdit && applyElapsedSec >= 15 && (
                 <p className="mt-2 text-xs text-white/45">
-                  {applyElapsedSec < 90
-                    ? "Editing an existing site takes longer than a fresh build — it's still working."
-                    : "Still going — a full revamp of an existing site can take a few minutes. This closes and confirms on its own the moment it's done."}
+                  {editStreamedChars > 0
+                    ? "Most edits apply as a fast targeted patch — a full rewrite (shown above) only happens when the change is too broad for that, which takes longer."
+                    : applyElapsedSec < 90
+                      ? "Editing an existing site takes longer than a fresh build — it's still working."
+                      : "Still going — a full revamp of an existing site can take a few minutes. This closes and confirms on its own the moment it's done."}
                 </p>
               )}
             </Surface>

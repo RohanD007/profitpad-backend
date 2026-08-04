@@ -116,9 +116,10 @@ disconnected from what was entered):
 - informational/portfolio (brand, agency, event, nonprofit, local business): no invented
   transaction — real sections (About, Work/Services, a detail view per project, Contact) plus a
   real working contact/inquiry form with validation as the completion step
-Design 4-6 REAL, CONNECTED views for this idea's actual analog — every view has a working "next"
-action, no filler screens, no dead ends. See ROUTING/STATE below for how, and REQUIRED FEATURE 6
-for exactly what "completable" means.
+Design 4-5 REAL, CONNECTED views for this idea's actual analog — every view has a working "next"
+action, no filler screens, no dead ends. Fewer, tighter views that are genuinely complete beat more
+views that risk running out of room — speed and reliability matter as much as scope here. See
+ROUTING/STATE below for how, and REQUIRED FEATURE 6 for exactly what "completable" means.
 
 DEMO CHECKOUT pattern (payment archetypes only): label it a demo — "Demo checkout — no real charge
 is made." Validate card fields for FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit
@@ -364,7 +365,7 @@ function forceClose(html: string): string {
   return out;
 }
 
-async function requestLandingHTML(idea: IdeaContent, ideaId: string, direction: string, strict: boolean): Promise<string> {
+async function requestLandingHTML(idea: IdeaContent, ideaId: string, direction: string, strict: boolean, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
   const user = `Idea: ${idea.title}
 Tagline: ${idea.tagline}
 Problem it solves: ${idea.problem}
@@ -383,7 +384,7 @@ with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${
     strict
-      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version DELIBERATELY LEAN — 3-4 views only (not 6), plainer CSS, no code comments, shorter copy, and if the flow is checkout/booking, skip the declined-payment detail and keep the confirmed state minimal. A complete simple app beats an elaborate unfinished one — budget is genuinely tight this time. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
+      ? " IMPORTANT: a previous attempt got cut off before finishing. Keep this version DELIBERATELY LEAN — 3 views only (not 4-5), plainer CSS, no code comments, shorter copy, and if the flow is checkout/booking, skip the declined-payment detail and keep the confirmed state minimal. A complete simple app beats an elaborate unfinished one — budget is genuinely tight this time. Do not drop the core flow itself (whatever it actually is for this idea — checkout, booking, dashboard add-item loop, generator input-to-result, contact form) — simplify everything AROUND it before you'd ever cut the flow short."
       : ""
   }
 
@@ -401,6 +402,7 @@ not generic placeholder copy, and genuinely usable start to finish per the flow 
         { role: "user", content: user },
       ],
     },
+    onDelta: onDelta ? (_chunk, full) => onDelta(full) : undefined,
   });
 
   let html: string = result?.choices?.[0]?.message?.content ?? "";
@@ -444,7 +446,7 @@ HARD RULES — this is an edit, not a regeneration:
   before or after. Just <!doctype html> through </html>.`;
 }
 
-async function requestEditedHTML(existingHtml: string, idea: IdeaContent, instruction: string, strict: boolean): Promise<string> {
+async function requestEditedHTML(existingHtml: string, idea: IdeaContent, instruction: string, strict: boolean, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
   const user = `Idea: ${idea.title} — ${idea.tagline}
 
 Requested change: ${instruction}${
@@ -469,6 +471,7 @@ Return the complete updated HTML document now — the requested change applied, 
         { role: "user", content: user },
       ],
     },
+    onDelta: onDelta ? (_chunk, full) => onDelta(full) : undefined,
   });
 
   let html: string = result?.choices?.[0]?.message?.content ?? "";
@@ -516,7 +519,7 @@ HARD RULES:
   NEEDS_FULL_REWRITE — and nothing else.`;
 }
 
-async function requestPatchHTML(existingHtml: string, idea: IdeaContent, instruction: string): Promise<string> {
+async function requestPatchHTML(existingHtml: string, idea: IdeaContent, instruction: string, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
   const user = `Idea: ${idea.title} — ${idea.tagline}
 
 Requested change: ${instruction}
@@ -537,6 +540,7 @@ Return ONLY the SEARCH/REPLACE block(s) for this change now.`;
         { role: "user", content: user },
       ],
     },
+    onDelta: onDelta ? (_chunk, full) => onDelta(full) : undefined,
   });
 
   let text: string = result?.choices?.[0]?.message?.content ?? "";
@@ -591,15 +595,15 @@ function applySearchReplaceBlocks(html: string, patchText: string): string | nul
  *  just won't push the result to the shared Supabase copy. Pass it whenever
  *  it's available (every founder-initiated call has it) so the result
  *  becomes the canonical version both platforms read. */
-export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek?: CryptoKey): Promise<string> {
+export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek?: CryptoKey, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
   // Re-rolls on every regenerate (Date.now()), not just per-idea, so hitting
   // "Regenerate" actually gets you something different, not the same layout
   // with reworded copy.
   const direction = pickDirection(`${ideaId}:${Date.now()}`);
 
-  let html = await requestLandingHTML(idea, ideaId, direction, false);
+  let html = await requestLandingHTML(idea, ideaId, direction, false, onDelta);
   if (!isComplete(html)) {
-    html = await requestLandingHTML(idea, ideaId, direction, true);
+    html = await requestLandingHTML(idea, ideaId, direction, true, onDelta);
   }
   if (!isComplete(html)) {
     if (html.length > 400 && /<body[\s>]/i.test(html)) {
@@ -621,7 +625,7 @@ export async function generateLandingPage(idea: IdeaContent, ideaId: string, dek
  *  instead of silently generating a second, different one), then the local
  *  cache (fast, works offline), then a fresh generation. `force` skips
  *  straight to generating a genuinely new version (Regenerate). */
-export async function landingPageHTML(idea: IdeaContent, ideaId: string, dek: CryptoKey, force = false): Promise<string> {
+export async function landingPageHTML(idea: IdeaContent, ideaId: string, dek: CryptoKey, force = false, onDelta?: (fullTextSoFar: string) => void): Promise<string> {
   if (!force) {
     const stored = await fetchStoredHTML(ideaId, dek);
     if (stored) {
@@ -631,7 +635,7 @@ export async function landingPageHTML(idea: IdeaContent, ideaId: string, dek: Cr
     const cached = cachedLandingHTML(ideaId);
     if (cached) return cached;
   }
-  return generateLandingPage(idea, ideaId, dek);
+  return generateLandingPage(idea, ideaId, dek, onDelta);
 }
 
 /** Applies ONE targeted, "Lovable-style" edit to an already-generated app —
@@ -654,11 +658,12 @@ export async function editLandingPageHTML(
   ideaId: string,
   dek: CryptoKey,
   instruction: string,
+  onDelta?: (fullTextSoFar: string) => void,
 ): Promise<string> {
   // Fast path — try this before ever touching the slow, output-heavy
   // full-document rewrite below. Any failure just falls through silently.
   try {
-    const patchText = await requestPatchHTML(existingHtml, idea, instruction);
+    const patchText = await requestPatchHTML(existingHtml, idea, instruction, onDelta);
     const patched = applySearchReplaceBlocks(existingHtml, patchText);
     if (patched && isComplete(patched)) {
       setCached(ideaId, patched);
@@ -670,9 +675,9 @@ export async function editLandingPageHTML(
     // but proven full-document path rather than failing the whole edit.
   }
 
-  let html = await requestEditedHTML(existingHtml, idea, instruction, false);
+  let html = await requestEditedHTML(existingHtml, idea, instruction, false, onDelta);
   if (!isComplete(html)) {
-    html = await requestEditedHTML(existingHtml, idea, instruction, true);
+    html = await requestEditedHTML(existingHtml, idea, instruction, true, onDelta);
   }
   if (!isComplete(html)) {
     if (html.length > 400 && /<body[\s>]/i.test(html)) {

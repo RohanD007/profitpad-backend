@@ -62,6 +62,15 @@ export async function callAIProxy(opts: {
   model?: string;
   payload: unknown;
   timeoutMs?: number;
+  /** Called with each incremental text chunk AND the full accumulated text
+   *  so far, as it streams in — only fires for the "anthropic" ndjson path
+   *  (every other provider/path already returns in one shot, nothing to
+   *  stream). Purely a UI progress hook: the returned Promise still resolves
+   *  with the complete final text exactly as before, so existing callers
+   *  that don't pass this keep working unchanged. This is what makes a
+   *  generation/edit feel like Lovable — watching real content appear
+   *  instead of staring at a blind spinner for the same wall-clock time. */
+  onDelta?: (chunk: string, fullTextSoFar: string) => void;
 }): Promise<any> {
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData.session?.access_token;
@@ -122,8 +131,10 @@ export async function callAIProxy(opts: {
           if (!line) continue;
           try {
             const evt = JSON.parse(line) as { t: string; v?: string };
-            if (evt.t === "delta" && evt.v) text += evt.v;
-            else if (evt.t === "error") streamError = evt.v ?? "stream error";
+            if (evt.t === "delta" && evt.v) {
+              text += evt.v;
+              opts.onDelta?.(evt.v, text);
+            } else if (evt.t === "error") streamError = evt.v ?? "stream error";
           } catch {
             // ignore malformed/partial line
           }
