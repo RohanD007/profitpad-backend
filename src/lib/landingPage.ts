@@ -91,12 +91,14 @@ not a scroll-and-read brochure. A pet-grooming app, a DJ booking tool, and a fin
 NOT look or work like siblings — design and build for THIS idea's actual subject and transaction.
 
 SPEED IS A REQUIREMENT, NOT A FALLBACK: this is a fast demo MVP, not a finished product — every
-extra line of markup/CSS/JS costs real generation time. For anything below with an exact code
-snippet given (background, scroll-reveal, bootstrap, router safeRender), reuse it near-verbatim —
-swap only the selectors/colors/timing/route names it says to adapt — instead of writing your own
-version from scratch or reasoning about how to build one; copying costs far less output than
-composing. Write terse, minified-ish CSS and JS throughout (still readable, just no wasted
-characters), no code comments anywhere, no restating instructions back, no invented sections beyond
+extra line of markup/CSS/JS costs real generation time. The platform already owns the router
+wiring, error recovery, and scroll-reveal mechanics for you (see JS STRUCTURE/ROUTING/SCROLL REVEALS
+below) — never spend output re-deriving those, just use the contracts they describe. For anything
+else below with an exact code snippet given (background), reuse it near-verbatim — swap only the
+selectors/colors/timing it says to adapt — instead of writing your own version from scratch or
+reasoning about how to build one; copying costs far less output than composing. Write terse,
+minified-ish CSS and JS throughout (still readable, just no wasted characters), no code comments
+anywhere, no restating instructions back, no invented sections beyond
 what's asked. Treat this as the FIRST priority alongside correctness, not something to fall back on
 only if running low on room.
 
@@ -180,26 +182,19 @@ HARD RULES (never break these):
   except a data: favicon. Zero network access besides itself to render correctly.
 - JS STRUCTURE — MANDATORY, exact, non-negotiable (this is what makes the app un-breakable even if
   you make a typo): write ALL your JavaScript, verbatim normal JS with normal quotes/apostrophes/
-  backticks — never escape anything for HTML's sake — inside a body-less holder tag, then execute it
-  through a tiny bootstrap that can catch and recover from ANY mistake instead of silently leaving
-  the page blank:
+  backticks — never escape anything for HTML's sake — inside ONE body-less holder tag, nothing else:
   <script type="app-logic" id="app-src">
   ...your entire app's JS goes here, completely unescaped, exactly as you'd write a normal .js file...
   </script>
-  <script>
-  try{new Function(document.getElementById('app-src').textContent)()}catch(e){
-  console.error(e);
-  var v=document.getElementById('view');
-  if(v)v.innerHTML='<div style="padding:40px 20px;text-align:center">Something went wrong loading this view. <button onclick="location.reload()">Reload</button></div>';
-  }
-  </script>
   Why: text inside a <script type="app-logic"> tag is never parsed as JS or HTML by the browser — it's
   inert raw text, so quotes/apostrophes/backticks inside it need zero escaping and can never corrupt
-  the surrounding document. new Function(...) then compiles that text as real code; wrapping the
-  call in try/catch means even a genuine mistake in your generated JS becomes a caught, recoverable
-  error with a visible fallback — never a silent, permanently blank page. The ONLY <script> that
-  executes directly (no type attribute) is the bootstrap shown above, kept exactly that short.
-- STILL true even inside app-src: it is inert to the HTML parser, but once new Function() reads it
+  the surrounding document. Do NOT also write a second <script> that runs it, wires up routing, adds a
+  hashchange/DOMContentLoaded listener, or calls render() yourself — the platform reads this tag,
+  executes it, wires up routing with its own crash-proof wrapper, and drives the scroll-reveal
+  animation automatically, every time, byte-for-byte identical. Composing that infrastructure yourself
+  costs real output for zero benefit; ALL you owe this contract is defining \`function render(route){...}\`
+  (see ROUTING & STATE) — never call it, never catch its errors, never touch location.hash listeners.
+- STILL true even inside app-src: it is inert to the HTML parser, but once the platform reads it
   it must be 100% valid JavaScript on its own. ANY JS string that contains natural-language copy or
   HTML markup MUST use a template literal (backticks), never single/double quotes — e.g.
   mount.innerHTML = \`<p>You'll see it here.</p>\` NOT '<p>You\\'ll see it here.</p>'. English copy
@@ -214,26 +209,16 @@ HARD RULES (never break these):
   modes, clip-path, inline SVG, and type itself.
 - Visible keyboard focus states on every interactive element. Respect prefers-reduced-motion.
 
-ROUTING & STATE: use hash-based client-side routing (location.hash + 'hashchange', e.g. #/menu,
-#/checkout, #/confirmed) — required, not optional, since there's no server (a real path like
-/checkout 404s on refresh; a hash never round-trips to a server). Render each view into one mount
-element (e.g. <main id="view">) via a render(route) function called on load and on hashchange; keep
-the nav's active-link state in sync. Keep a single JS object as the source of truth for
-cart/selections/form data (e.g. const state = {...}) that every view reads/writes — this works even
-inside a sandboxed preview iframe, unlike storage APIs. Also mirror state to localStorage on every
-change, wrapped in try/catch so it degrades silently if storage is unavailable.
-
-  ROUTER SAFETY NET — mandatory, exact — a bug in one view must fall back to a working view, never
-  strand the visitor on a dead screen. Call render only through this wrapper, copied near-verbatim:
-  function safeRender(route){
-    try{render(route)}
-    catch(e){
-      console.error(e);
-      if(route!=='/'){location.hash='#/';try{render('/')}catch(e2){}}
-    }
-  }
-  window.addEventListener('hashchange',()=>safeRender(location.hash.slice(1)||'/'));
-  window.addEventListener('DOMContentLoaded',()=>safeRender(location.hash.slice(1)||'/'));
+ROUTING & STATE: use hash-based routes (e.g. #/menu, #/checkout, #/confirmed) — required, not
+optional, since there's no server (a real path like /checkout 404s on refresh; a hash never
+round-trips to a server). Define ONE function, \`function render(route){...}\`, that draws the given
+route into one mount element (e.g. <main id="view">) and keeps the nav's active-link state in sync —
+the platform calls it on load and on every hashchange for you, wrapped in its own crash-proof
+try/catch that falls back to the home view if your code throws (never write this wiring yourself, see
+JS STRUCTURE above). Keep a single JS object as the source of truth for cart/selections/form data
+(e.g. const state = {...}) that every view reads/writes — this works even inside a sandboxed preview
+iframe, unlike storage APIs. Also mirror state to localStorage on every change, wrapped in try/catch
+so it degrades silently if storage is unavailable.
 
 CONTENT RULES: ground every section in the idea's ACTUAL problem/advantage/description/
 monetization/actions/next-step given below — never generic filler ("revolutionize", "seamless",
@@ -257,17 +242,11 @@ REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
    .blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:drift 22s ease-in-out infinite}
    Premium ambiance behind content — never distract or hurt text contrast.
 
-3. SCROLL REVEALS — SAFE BY CONSTRUCTION. Content must be visible BY DEFAULT; JS only ADDS a
-   one-time entrance animation, it never GATES visibility. This is mandatory: use exactly this
-   pattern (adapt selectors/timing, keep the structure, so a broken/blocked script can never leave
-   the page blank) —
-   .reveal{opacity:1;transform:none} /* always visible without JS */
-   .reveal.enter{animation:revealIn .6s ease-out both}
-   @keyframes revealIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-   try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('enter');io.unobserve(e.target)}}),{threshold:.15});document.querySelectorAll('.reveal').forEach(el=>io.observe(el))}catch(e){}
-   Apply major sections below the hero on the home view, staggered slightly across a section's own
-   children; other views get a lighter once-on-render version, no observer needed. The ROUTER gets
-   its own separate safety net — see the mandatory safeRender() pattern in ROUTING & STATE above.
+3. SCROLL REVEALS. Content must be visible BY DEFAULT — the platform's reveal CSS/JS (added
+   automatically, do not write your own) only ADDS a one-time entrance animation on top, it never
+   gates visibility. All you do: add class="reveal" to major sections below the hero on the home
+   view (stagger slightly across a section's own children via nth-child delays if you want), and
+   optionally to other views' content too. No CSS, no IntersectionObserver — just the class name.
 
 4. REAL HOVER/INTERACTION DETAIL. Buttons, nav links, cards respond to hover/focus with more than a
    color swap — lift, shadow bloom, scale, gradient shift or border glow, 150-300ms ease transition.
@@ -325,25 +304,96 @@ function pickDirection(seed: string): string {
   return DIRECTIONS[Math.abs(h) % DIRECTIONS.length];
 }
 
-// Structural check, PLUS: the prompt mandates a two-part script (an inert
-// id="app-src" holder with the real JS as raw text, plus a tiny bootstrap
-// that runs it via new Function so any mistake is a caught, recoverable
-// error instead of a silently blank page — see systemPrompt()'s "JS
-// STRUCTURE" hard rule). If generation got cut off before the bootstrap was
-// written, the page LOOKS structurally complete (valid tags, right length)
-// but the app never runs. Require both markers so that case retries instead
-// of silently shipping an inert page.
+// The router bootstrap, the safeRender/error-recovery wrapper, and the
+// scroll-reveal CSS+JS used to all be boilerplate the model had to compose
+// from scratch on EVERY single generation and full-document edit -- real
+// output cost for text that's identical every time, and a recurring source
+// of bugs whenever the model got the wrapper slightly wrong (see
+// romiia-blank-app-jsstructure-fix memory, CleanSupplyTracker's dead
+// Forecast view). Lovable's own speed comes largely from NOT asking the
+// model to regenerate standard infrastructure every time -- this mirrors
+// that: the model now only writes `function render(route){...}` inside
+// app-src (see systemPrompt()'s JS STRUCTURE/ROUTING sections) and this
+// function deterministically injects the fixed, always-identical runtime
+// around it afterward. Idempotent (checks its own markers before adding
+// anything) so re-running it on an already-injected document, or one from
+// an older cached generation that still wrote its own bootstrap, is a safe
+// no-op rather than a duplicate.
+const RUNTIME_CSS =
+  '<style id="__rt-css">.reveal{opacity:1;transform:none}.reveal.enter{animation:__rtReveal .6s ease-out both}@keyframes __rtReveal{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}</style>';
+
+const RUNTIME_JS = `
+function __rtReveal(){try{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('enter');io.unobserve(e.target)}})},{threshold:.15});document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)})}catch(e){}}
+function __rtSafeRender(route){try{render(route);__rtReveal()}catch(e){console.error(e);if(route!=='/'){location.hash='#/';try{render('/');__rtReveal()}catch(e2){}}}}
+window.addEventListener('hashchange',function(){__rtSafeRender(location.hash.slice(1)||'/')});
+window.addEventListener('DOMContentLoaded',function(){__rtSafeRender(location.hash.slice(1)||'/')});
+`;
+
+const RUNTIME_BOOTSTRAP =
+  '<script>try{var __s=document.getElementById(\'app-src\');if(__s)new Function(__s.textContent)()}catch(e){console.error(e);var v=document.getElementById(\'view\');if(v)v.innerHTML=\'<div style="padding:40px 20px;text-align:center">Something went wrong loading this view. <button onclick="location.reload()">Reload</button></div>\'}</script>';
+
+function injectRuntime(html: string): string {
+  let out = html;
+
+  // Reveal CSS: once, right before </head> (falls back to right before
+  // <body> for a malformed/missing-head document rather than skipping it).
+  if (!/__rt-css/.test(out)) {
+    if (/<\/head>/i.test(out)) {
+      out = out.replace(/<\/head>/i, `${RUNTIME_CSS}\n</head>`);
+    } else if (/<body[\s>]/i.test(out)) {
+      out = out.replace(/<body[\s>]/i, (m) => `${RUNTIME_CSS}\n${m}`);
+    }
+  }
+
+  // Router/error-recovery/reveal JS: appended INSIDE app-src, right before
+  // its closing tag, so it shares scope with the model's own render()
+  // function -- this only runs once per document, guarded by its own
+  // marker so it's safe even if app-src already contains it somehow.
+  if (!/__rtSafeRender/.test(out)) {
+    out = out.replace(
+      /(id=["']app-src["'][^>]*>)([\s\S]*?)(<\/script>)/i,
+      (_m, open: string, body: string, close: string) => `${open}${body}\n${RUNTIME_JS}${close}`,
+    );
+  }
+
+  // Bootstrap: always ensure exactly one exists -- a cached/older document
+  // that already wrote its own is left alone (the /new Function(/ check
+  // already passes), a fresh model response that correctly left it out
+  // gets this one added. MUST land before the closing </body>/</html> (not
+  // blindly appended at the very end) -- isComplete() anchors its check to
+  // /<\/html>\s*$/, so a trailing script tag appended after an already-closed
+  // </html> would make every correctly-lean response look incomplete and
+  // burn a needless strict-mode retry on every single generation.
+  if (!/new Function\(/.test(out)) {
+    if (/<\/body>/i.test(out)) {
+      out = out.replace(/<\/body>/i, `${RUNTIME_BOOTSTRAP}\n</body>`);
+    } else if (/<\/html>/i.test(out)) {
+      out = out.replace(/<\/html>/i, `${RUNTIME_BOOTSTRAP}\n</html>`);
+    } else {
+      out += `\n${RUNTIME_BOOTSTRAP}`;
+    }
+  }
+
+  return out;
+}
+
+// Structural check. Callers run injectRuntime() BEFORE this, so by the time
+// isComplete() sees the document it already has the platform-added bootstrap
+// (new Function(...)) regardless of whether the model wrote its own — this
+// check only cares whether the app-src holder exists at all, which is the
+// model's actual responsibility now (see systemPrompt()'s "JS STRUCTURE").
+// If generation got cut off before app-src was even opened, the page LOOKS
+// structurally complete (valid tags, right length) but there's no app to run.
 //
-// That marker check alone is NOT enough, though: a generation can get cut off
-// mid-statement INSIDE app-src (e.g. mid string literal) while both markers —
-// id="app-src" and the literal "new Function(" bootstrap text — are already
-// present earlier in the document. That truncated-but-marker-complete case
-// was silently accepted as done and shipped straight to the user (confirmed
-// live on a booking/checkout idea: cut off mid `a.getAttribute('`, both
-// markers present, isComplete() said true, so the strict retry never even
-// fired). The only real test is whether the extracted app-src text is
-// actually valid JavaScript on its own — so parse it for real with the same
-// Function constructor the page itself uses to run it.
+// The marker check alone is NOT enough, though: a generation can get cut off
+// mid-statement INSIDE app-src (e.g. mid string literal) while the
+// id="app-src" marker is already present earlier in the document. That
+// truncated-but-marker-complete case was silently accepted as done and
+// shipped straight to the user (confirmed live on a booking/checkout idea:
+// cut off mid `a.getAttribute('`, isComplete() said true, so the strict
+// retry never even fired). The only real test is whether the extracted
+// app-src text is actually valid JavaScript on its own — so parse it for
+// real with the same Function constructor the page itself uses to run it.
 function isComplete(html: string): boolean {
   if (
     !/<body[\s>]/i.test(html) ||
@@ -433,6 +483,12 @@ not generic placeholder copy, and genuinely usable start to finish per the flow 
   let html: string = result?.choices?.[0]?.message?.content ?? "";
   // Strip accidental markdown fences if the model adds them anyway.
   html = html.replace(/^```(?:html)?\n?/i, "").replace(/```$/i, "").trim();
+  // Add the router/error-recovery/reveal runtime the model no longer writes
+  // itself — BEFORE isComplete() checks it, so a correctly-lean response
+  // (no bootstrap, per the new JS STRUCTURE contract) reads as complete on
+  // the first attempt instead of always looking truncated and burning a
+  // needless strict-mode retry.
+  html = injectRuntime(html);
   return html;
 }
 
@@ -501,6 +557,11 @@ Return the complete updated HTML document now — the requested change applied, 
 
   let html: string = result?.choices?.[0]?.message?.content ?? "";
   html = html.replace(/^```(?:html)?\n?/i, "").replace(/```$/i, "").trim();
+  // Idempotent — the existing document already has the runtime injected, so
+  // this is a no-op unless the edit somehow stripped it, and it correctly
+  // does nothing to an unrelated older cached document that still wrote its
+  // own bootstrap (the /new Function(/ marker check short-circuits it).
+  html = injectRuntime(html);
   return html;
 }
 
@@ -689,7 +750,8 @@ export async function editLandingPageHTML(
   // full-document rewrite below. Any failure just falls through silently.
   try {
     const patchText = await requestPatchHTML(existingHtml, idea, instruction, onDelta);
-    const patched = applySearchReplaceBlocks(existingHtml, patchText);
+    const patched0 = applySearchReplaceBlocks(existingHtml, patchText);
+    const patched = patched0 ? injectRuntime(patched0) : patched0;
     if (patched && isComplete(patched)) {
       setCached(ideaId, patched);
       await persistHTML(ideaId, dek, patched);
