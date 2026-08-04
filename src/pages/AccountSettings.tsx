@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronLeft, Globe, LogOut, Megaphone } from "lucide-react";
+import { ChevronLeft, CreditCard, Globe, LogOut, Megaphone } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { GradientText, useEntranceStagger, usePressBounce } from "@/components/Brand";
 import { GRADIENTS, BRAND } from "@/lib/theme";
 import { connectHatchable, disconnectHatchable, hatchableStatus } from "@/lib/hatchable";
 import { connectReddit, disconnectReddit, redditStatus, RedditNotConfiguredError } from "@/lib/reddit";
+import { startStripeConnectOnboarding, disconnectStripe, stripeConnectStatus } from "@/lib/stripeConnect";
 
 export default function AccountSettings() {
   const { user, signOut } = useAuth();
@@ -26,10 +27,16 @@ export default function AccountSettings() {
   const [redditBusy, setRedditBusy] = useState(false);
   const [redditNote, setRedditNote] = useState<string | null>(null);
 
+  const [stripeConnected, setStripeConnected] = useState(false);
+  const [stripeChargesEnabled, setStripeChargesEnabled] = useState(false);
+  const [stripeBusy, setStripeBusy] = useState(false);
+  const [stripeNote, setStripeNote] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user) return;
     hatchableStatus(user.id).then((s) => setHatchConnected(s.connected));
     redditStatus(user.id).then((s) => { setRedditConnected(s.connected); setRedditUsername(s.username); });
+    stripeConnectStatus(user.id).then((s) => { setStripeConnected(s.connected); setStripeChargesEnabled(s.chargesEnabled); });
   }, [user]);
 
   useEffect(() => {
@@ -44,6 +51,22 @@ export default function AccountSettings() {
     const next = new URLSearchParams(searchParams);
     next.delete("reddit");
     next.delete("reddit_message");
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, user]);
+
+  useEffect(() => {
+    const status = searchParams.get("stripe_connect");
+    if (!status) return;
+    if (status === "success") {
+      setStripeNote("Connected. Set a price on any idea's Build It sheet and real customer payments go straight to your Stripe account.");
+      if (user) stripeConnectStatus(user.id).then((s) => { setStripeConnected(s.connected); setStripeChargesEnabled(s.chargesEnabled); });
+    } else if (status === "error") {
+      setStripeNote("Couldn't connect Stripe — try again.");
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("stripe_connect");
+    next.delete("detail");
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, user]);
@@ -97,6 +120,31 @@ export default function AccountSettings() {
       setRedditNote("Disconnected.");
     } finally {
       setRedditBusy(false);
+    }
+  };
+
+  const onConnectStripe = async () => {
+    setStripeBusy(true);
+    setStripeNote(null);
+    try {
+      await startStripeConnectOnboarding();
+    } catch (err) {
+      setStripeNote(err instanceof Error ? err.message : "Couldn't connect Stripe.");
+      setStripeBusy(false);
+    }
+  };
+
+  const onDisconnectStripe = async () => {
+    setStripeBusy(true);
+    try {
+      await disconnectStripe();
+      setStripeConnected(false);
+      setStripeChargesEnabled(false);
+      setStripeNote("Disconnected. Any idea's checkout is paused until you reconnect.");
+    } catch (err) {
+      setStripeNote(err instanceof Error ? err.message : "Couldn't disconnect — try again.");
+    } finally {
+      setStripeBusy(false);
     }
   };
 
@@ -181,6 +229,43 @@ export default function AccountSettings() {
               </div>
             )}
             {hatchNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{hatchNote}</p>}
+          </div>
+
+          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="mb-2.5 flex items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] text-white" style={{ background: "linear-gradient(135deg, #635BFF, #43E97B)" }}>
+                <CreditCard size={14} />
+              </div>
+              <p className="text-[14px] font-semibold text-white">Payments (Stripe)</p>
+            </div>
+            <p className="mb-3 text-[12.5px] font-medium leading-relaxed text-white/55">
+              Connect your own Stripe account so real customers can actually pay for what your generated apps sell — money goes straight to YOUR account, Romiia never touches it. Set a price on any idea from its Build It sheet once this is connected.
+            </p>
+
+            {stripeConnected ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-[12.5px] font-semibold" style={{ color: stripeChargesEnabled ? BRAND.green : "#F5A623" }}>
+                  {stripeChargesEnabled ? "Connected — ready to accept payments" : "Connected — finish setup in Stripe to accept payments"}
+                </p>
+                <button
+                  onClick={onDisconnectStripe}
+                  disabled={stripeBusy}
+                  className="self-start rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-semibold text-white/80 disabled:opacity-50"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={onConnectStripe}
+                disabled={stripeBusy}
+                className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-40"
+                style={{ background: GRADIENTS.primaryButton }}
+              >
+                {stripeBusy ? "Redirecting…" : "Connect Stripe"}
+              </button>
+            )}
+            {stripeNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{stripeNote}</p>}
           </div>
 
           <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>

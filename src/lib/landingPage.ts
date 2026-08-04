@@ -106,9 +106,9 @@ only if running low on room.
 FLOW ARCHETYPES — do not print this, just build it. Pick whichever real-world analog fits this
 idea's core transaction, the way you'd plan a pizza site's real flow (browse the menu → customize →
 review → pay → "confirmed"/"declined") — that PATTERN, adapted, not copied. PAYMENT archetypes end
-in the DEMO CHECKOUT below; NO-PAYMENT ones end in their own real completion state, never a fake
+in the REAL CHECKOUT below; NO-PAYMENT ones end in their own real completion state, never a fake
 checkout bolted on:
-PAYMENT (→ DEMO CHECKOUT):
+PAYMENT (→ REAL CHECKOUT):
 - marketplace/ordering: browse/menu → configure → cart → checkout → confirmed/declined
 - booking/appointment: browse availability → pick a slot → your details → checkout → booked/declined
 - subscription/SaaS: pick a plan → create account → checkout → welcome or declined
@@ -135,18 +135,37 @@ to generate beat more views that take longer and risk running out of room — sp
 as scope here, this is a demo MVP, not a finished product. See ROUTING/STATE below for how, and
 REQUIRED FEATURE 6 for exactly what "completable" means.
 
-DEMO CHECKOUT pattern (payment archetypes only): label it a demo — "Demo checkout — no real charge
-is made." Validate card fields for FORMAT only (16ish digits, MM/YY not in the past, 3-4 digit
-CVC) — no real processing, no network call. Deterministic outcome: any number ending 0000-9998
-succeeds; ending exactly 0002 always declines — state this convention near the form (e.g. "Try a
-card ending in 0002 to see a decline"). CONFIRMED: a client-generated reference number (e.g.
-Date.now()), a real summary pulled from 'state', a clear next step. DECLINED: a specific reason and
-a "Try again" control back to payment with the previously entered non-sensitive details still in
-'state'. Keep the validation code itself lean: ONE validate() pass that collects every problem into
-a single array, then ONE shared inline error banner above the submit button listing them (e.g.
-"Check your card number and expiry.") — do NOT write a separate document.getElementById(...).
-textContent assignment per field; that pattern alone can double this view's code for no real user
-benefit and this is the single most output-heavy view in the whole app.
+REAL CHECKOUT pattern (payment archetypes only): this is a GENUINE payment, not a simulation — never
+say "demo" anywhere in this flow, never invent your own card form, never validate/store/touch a card
+number, expiry, or CVC yourself. Card collection happens entirely on Stripe's own hosted Checkout
+page (real PCI-compliant infrastructure this app never has to implement) after a redirect — that is
+what makes this SECURE, not a client-side simulation of security.
+- The final data-entry view (your checkout/booking/signup step) collects only what THIS idea's flow
+  actually needs from the user before paying (e.g. a service note, a chosen slot, quantity) — never a
+  card field of any kind — then on submit calls the CHECKOUT endpoint given in the per-idea details
+  below (exact literal URL and idea id — use them verbatim, no placeholders): POST with JSON body
+  {"ideaId": "<the exact id given>", "successUrl": <this page's own full URL through
+  location.origin+location.pathname, plus a confirmed-view hash>, "cancelUrl": <same, plus a
+  cancelled/back-to-checkout hash>}, method POST.
+- On a successful response, read \`url\` from the JSON and navigate the whole page there —
+  \`location.href = data.url\` — this leaves your app and lands on Stripe's own real checkout page;
+  do not try to render payment UI yourself past this point.
+- On a non-OK response, read \`message\` from the JSON (falls back to a plain generic line if it's
+  missing) and show it inline where the submit button was, with the form still usable to retry —
+  common real cases you must handle gracefully, not crash on: the founder hasn't set a price yet, or
+  hasn't finished connecting their own payment account yet. Never imply a charge happened when it
+  didn't.
+- CONFIRMED view (the successUrl's hash route): Stripe only ever redirects here after a real
+  successful payment, so simply landing on this route IS the confirmation — no further verification
+  call needed. Show a real summary pulled from 'state' (whatever was chosen/entered before checkout)
+  and a clear next step. Never fabricate a reference number or amount here; if you don't have real
+  order details in 'state' from before the redirect, keep the confirmation generic rather than
+  inventing specifics.
+- CANCELLED view (the cancelUrl's hash route): a plain "checkout cancelled" state with the
+  previously entered non-sensitive selections still in 'state' and a clear way back to try again.
+- Keep this view's code lean: ONE small submit handler that builds the request, calls fetch, and
+  branches on ok/not-ok as above — no card-field validation logic of any kind belongs here anymore,
+  that entire category of code is Stripe's responsibility now, not this app's.
 
 Before writing any code, also privately derive this idea's own Design DNA — invented for THIS
 subject, not a template (do not print it, just use it to drive every decision below):
@@ -203,7 +222,9 @@ HARD RULES (never break these):
   single-quoted string is the single most common way to break the whole app — backticks make that
   mistake impossible because they never need an apostrophe escaped. Use backticks for every such
   string, no exceptions, even for short ones.
-- MUST include <meta name="viewport" content="width=device-width, initial-scale=1">.
+- MUST include <meta name="viewport" content="width=device-width, initial-scale=1"> and a real
+  <title> in <head> naming this specific idea (used for the browser tab AND as the installable
+  app's name — see PWA installability below).
 - Real responsive layout: solid single column on a small phone width (no horizontal scroll, no
   clipped text), opening into a genuine multi-column layout at wider breakpoints.
 - No external images or icon fonts — texture and visual interest come from gradients, shapes, blend
@@ -229,7 +250,7 @@ sequence. Build only sections with something real to say — hero, the actual pr
 or what you get, credibility/proof if it supports it, a monetization hint if relevant, one clear
 CTA, a minimal footer — skip anything hollow rather than pad it out.
 
-REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
+REQUIRED FEATURES — ship ALL EIGHT, fully working, not sprinkled in:
 
 1. TOP NAVIGATION. Fixed/sticky header: wordmark left, links right to the app's real routed views
    (each <a href="#/...">, current view marked active). Below ~760px, collapse behind a hamburger
@@ -276,7 +297,33 @@ REQUIRED FEATURES — ship ALL SEVEN, fully working, not sprinkled in:
    the list.") in place of the form; on failure show a plain inline error and leave the form usable
    to retry — check the response before confirming, never a fake "thanks" that fires regardless.
 
-Beyond those seven, still make the DESIGN itself (palette, type, layout, copy, signature element)
+8. SECURITY, non-negotiable on every view, not just the payment one:
+   - ANY value that came from a person (a form field, a URL param, anything read out of 'state' that
+     originated as typed input) MUST be escaped before it's ever inserted into innerHTML — write and
+     reuse one small helper, e.g. \`function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}\`,
+     and wrap every such interpolation in it: \`\`<p>\${esc(item.name)}</p>\`\` never
+     \`\`<p>\${item.name}</p>\`\`. This is what stops a visitor typing something like
+     \`<img src=x onerror=...>\` into a note/comment/review field from ever executing as code —
+     required on every view that renders anything a person typed, not just forms.
+   - Add \`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:;
+     style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval';
+     connect-src 'self' https://tlimxxzfirkmxwnbwxrm.supabase.co https://api.stripe.com
+     https://checkout.stripe.com; frame-src https://checkout.stripe.com; object-src 'none';
+     base-uri 'self'">\` in <head> — script-src needs 'unsafe-eval' because the platform's own
+     runtime executes app-src via \`new Function(...)\` (see JS STRUCTURE above), not because your
+     code should use eval-like patterns; never add eval(), Function(), or setTimeout/setInterval
+     with a string argument anywhere in app-src itself.
+   - Never write real-looking security theater: a "sign in" step (dashboard/tool archetype) has no
+     real backend, so never claim passwords are hashed/stored/secure — plain, honest copy like
+     "Continue" or "Enter your name to get started" beats a fake "Login" that implies protections
+     that don't exist. The one place a REAL secure integration exists is the checkout above (real
+     Stripe-hosted payment) — never blur that line by making anything else look equally "real."
+   - Every external link (any \`<a target="_blank">\` you add beyond the platform's own badge) needs
+     \`rel="noopener noreferrer"\`. Never store anything resembling a password, card number, or other
+     sensitive value in 'state' or localStorage — there is nothing in this app that legitimately
+     needs to (checkout collects payment details on Stripe's own page, never this one).
+
+Beyond those eight, still make the DESIGN itself (palette, type, layout, copy, signature element)
 specific to this idea's subject per the plan above — impressive on first load AND unmistakably
 built for this idea, not a reskin of the same template with different words.
 
@@ -394,6 +441,52 @@ function fixMojibake(text: string): string {
   return out;
 }
 
+// Makes every generated app genuinely installable ("Add to Home Screen" /
+// browser install prompt) rather than just being an HTML page that happens
+// to render on a phone -- this is the concrete difference between "a
+// website" and "an app" the founder can point to. Single self-contained
+// file, so the manifest is a data: URI (no separate manifest.json to host)
+// and the icon is a small deterministic SVG built from the app's own title
+// -- no external image fetch, consistent with the HARD RULES ban on
+// external images.
+function svgIconDataUri(letter: string, bg: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="192" height="192" rx="40" fill="${bg}"/><text x="96" y="128" font-size="104" font-family="system-ui,-apple-system,sans-serif" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function pwaHeadTags(html: string): string {
+  const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
+  const title = (titleMatch?.[1] || "App").trim().slice(0, 60) || "App";
+  const letter = title.charAt(0).toUpperCase() || "A";
+  // A themed-enough neutral -- the app's own real palette lives in its CSS;
+  // this only tints browser chrome (install icon, status bar), so it
+  // doesn't need to match exactly.
+  const bg = "#14121C";
+  const icon192 = svgIconDataUri(letter, bg);
+  const manifest = {
+    name: title,
+    short_name: title.slice(0, 20),
+    start_url: ".",
+    display: "standalone",
+    background_color: bg,
+    theme_color: bg,
+    icons: [
+      { src: icon192, sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+      { src: icon192, sizes: "512x512", type: "image/svg+xml", purpose: "any" },
+    ],
+  };
+  const manifestHref = `data:application/manifest+json,${encodeURIComponent(JSON.stringify(manifest))}`;
+  return `<link id="__rt-manifest" rel="manifest" href="${manifestHref}"><meta name="theme-color" content="${bg}">`;
+}
+
+// Best-effort offline caching via a service worker registered from a blob:
+// URL (no separate .js file to host, same single-file constraint as the
+// manifest above). Browser support for blob-URL service worker registration
+// varies, so this is wrapped in try/catch and silently does nothing where
+// unsupported -- installability itself (the manifest above) does not depend
+// on this succeeding.
+const PWA_SW_SCRIPT = `<script>try{if('serviceWorker' in navigator){var __swSrc="self.addEventListener('install',function(e){e.waitUntil(caches.open('app').then(function(c){return c.add(self.registration.scope)}))});self.addEventListener('fetch',function(e){e.respondWith(fetch(e.request).catch(function(){return caches.match(e.request)}))});";navigator.serviceWorker.register(URL.createObjectURL(new Blob([__swSrc],{type:'application/javascript'})))}}catch(e){}</script>`;
+
 function injectRuntime(html: string): string {
   let out = fixMojibake(html);
 
@@ -404,6 +497,18 @@ function injectRuntime(html: string): string {
       out = out.replace(/<\/head>/i, `${RUNTIME_CSS}\n</head>`);
     } else if (/<body[\s>]/i.test(out)) {
       out = out.replace(/<body[\s>]/i, (m) => `${RUNTIME_CSS}\n${m}`);
+    }
+  }
+
+  // PWA manifest + theme-color: once, same placement as the reveal CSS —
+  // makes this a genuinely installable app, not just a page that renders on
+  // a phone.
+  if (!/__rt-manifest/.test(out)) {
+    const pwaTags = pwaHeadTags(out);
+    if (/<\/head>/i.test(out)) {
+      out = out.replace(/<\/head>/i, `${pwaTags}\n</head>`);
+    } else if (/<body[\s>]/i.test(out)) {
+      out = out.replace(/<body[\s>]/i, (m) => `${pwaTags}\n${m}`);
     }
   }
 
@@ -433,6 +538,17 @@ function injectRuntime(html: string): string {
       out = out.replace(/<\/html>/i, `${RUNTIME_BOOTSTRAP}\n</html>`);
     } else {
       out += `\n${RUNTIME_BOOTSTRAP}`;
+    }
+  }
+
+  // Service worker registration: once, right alongside the bootstrap.
+  if (!/serviceWorker/.test(out)) {
+    if (/<\/body>/i.test(out)) {
+      out = out.replace(/<\/body>/i, `${PWA_SW_SCRIPT}\n</body>`);
+    } else if (/<\/html>/i.test(out)) {
+      out = out.replace(/<\/html>/i, `${PWA_SW_SCRIPT}\n</html>`);
+    } else {
+      out += `\n${PWA_SW_SCRIPT}`;
     }
   }
 
@@ -533,6 +649,13 @@ Single most important next step: ${idea.nextStep}
 EMAIL CAPTURE endpoint (required feature 7 — use these EXACT literal values, hardcoded, in the fetch
 call, no placeholders): POST to "https://tlimxxzfirkmxwnbwxrm.supabase.co/functions/v1/capture-lead"
 with JSON body {"ideaId": "${ideaId}", "email": <what they typed>}.
+
+CHECKOUT endpoint (payment archetypes only — see REAL CHECKOUT pattern above; use these EXACT
+literal values, hardcoded, in the fetch call, no placeholders): POST to
+"https://tlimxxzfirkmxwnbwxrm.supabase.co/functions/v1/create-app-checkout" with JSON body
+{"ideaId": "${ideaId}", "successUrl": <this page's own URL + a confirmed-view hash>, "cancelUrl":
+<this page's own URL + a cancelled-view hash>}. Never send a price/amount in this request — the
+real charge amount is looked up server-side by ideaId, set by the founder outside this app.
 
 One possible creative direction, as inspiration only — follow it, blend it, or override it
 entirely if this idea's own subject calls for something else: ${direction}.${

@@ -36,6 +36,16 @@ export interface StoredIdea extends IdeaContent {
    *  Lets Build It show the live link immediately on reopen instead of only
    *  right after a fresh deploy. Set by the hatchable-deploy Edge Function. */
   liveUrl: string | null;
+  /** Server-authoritative price (cents) the generated app's real Stripe
+   *  Checkout charges — set by the founder in Build It, read by the
+   *  create-app-checkout Edge Function by ideaId. Plain (unencrypted) column,
+   *  same reasoning as liveUrl, and for the same reason it MUST be readable
+   *  server-side without the founder's DEK — a visitor's checkout request
+   *  has no way to supply one. Null means checkout stays disabled for this
+   *  idea (see PriceRow in IdeaDetail.tsx's Build It sheet). */
+  priceCents: number | null;
+  priceCurrency: string;
+  productName: string | null;
 }
 
 function hashSeed(id: string): number {
@@ -190,6 +200,25 @@ export async function toggleFavorite(ideaId: string, next: boolean): Promise<voi
   if (error) throw error;
 }
 
+/** Sets this idea's server-authoritative checkout price — the ONLY value
+ *  create-app-checkout ever charges, never anything the generated app's own
+ *  client-side JS could claim. Pass priceCents=null to take checkout
+ *  offline for this idea (e.g. the founder isn't ready to sell yet). Plain
+ *  columns, no DEK needed — RLS (user_id = auth.uid()) is the only guard,
+ *  same as liveUrl/isFavorite. */
+export async function setIdeaPrice(
+  ideaId: string,
+  priceCents: number | null,
+  priceCurrency: string,
+  productName: string | null,
+): Promise<void> {
+  const { error } = await supabase
+    .from("ideas")
+    .update({ price_cents: priceCents, price_currency: priceCurrency || "usd", product_name: productName })
+    .eq("id", ideaId);
+  if (error) throw error;
+}
+
 /** Deletes a single idea — mirrors HistoryView's swipe-to-delete. */
 export async function deleteIdea(ideaId: string): Promise<void> {
   const { error } = await supabase.from("ideas").delete().eq("id", ideaId);
@@ -206,7 +235,7 @@ export async function deleteAllIdeas(userId: string): Promise<void> {
 export async function loadIdeas(userId: string, dek: CryptoKey): Promise<StoredIdea[]> {
   const { data, error } = await supabase
     .from("ideas")
-    .select("id, is_favorite, enc, created_at, updated_at, style_seed, live_url")
+    .select("id, is_favorite, enc, created_at, updated_at, style_seed, live_url, price_cents, price_currency, product_name")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
@@ -226,6 +255,9 @@ export async function loadIdeas(userId: string, dek: CryptoKey): Promise<StoredI
         isFavorite: row.is_favorite,
         styleSeed: typeof row.style_seed === "number" && row.style_seed !== 0 ? row.style_seed : hashSeed(row.id),
         liveUrl: row.live_url ?? null,
+        priceCents: row.price_cents ?? null,
+        priceCurrency: row.price_currency ?? "usd",
+        productName: row.product_name ?? null,
       });
     } catch {
       // Skip rows that fail to decrypt (e.g. wrong/legacy key) rather than

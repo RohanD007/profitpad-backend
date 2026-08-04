@@ -10,7 +10,8 @@ import {
   Bookmark, Sparkle, Heart, Flame, TrendingUp, Wand2, AlertTriangle, Map,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { getIdea, updateIdea, toggleFavorite, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
+import { getIdea, updateIdea, toggleFavorite, setIdeaPrice, type IdeaContent, type StoredIdea } from "@/lib/ideaContent";
+import { stripeConnectStatus } from "@/lib/stripeConnect";
 import { loadValidation, peekValidation, applyValidatePatch, type ValidationResult } from "@/lib/validate";
 import { landingPageHTML, editLandingPageHTML, cachedLandingHTML, withRomiiaBadge } from "@/lib/landingPage";
 import { deployToHatchable, HatchableNotConnectedError } from "@/lib/hatchable";
@@ -672,13 +673,15 @@ function ChatPill({ onOpen }: { onOpen: () => void }) {
 // Build sheet
 // ---------------------------------------------------------------------------
 
-// Web port of BuildItView.swift — same header copy, same 3 collapsible
-// sections in the same order: starter-code ("YOUR FULL APP — RUN IT LIVE"),
-// "Your v1 — the core" (mvpFeatures numbered list), "Paste into your app
-// builder" (builderPrompt + Copy + Lovable/Base44/v0 links). The website's
-// simpler single-HTML-page generator stands in for iOS's multi-file React
-// pipeline in the "full app" section — same section, same copy, honestly
-// simpler engine underneath (documented in memory).
+// Web port of BuildItView.swift's header copy, now 2 collapsible sections:
+// starter-code ("YOUR FULL APP — RUN IT LIVE") and "Your v1 — the core"
+// (mvpFeatures numbered list). The former 3rd section, "Paste into your app
+// builder", is gone — Romiia builds and runs the real app itself here, so
+// sending the founder to paste a prompt into someone else's tool (Lovable/
+// Base44/v0) was redundant. The website's single-HTML-page generator stands
+// in for iOS's multi-file React pipeline in the "full app" section — same
+// section, same copy, honestly simpler engine underneath (documented in
+// memory).
 function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () => void; idea: StoredIdea; dek: CryptoKey }) {
   const [kit, setKit] = useState<BuildKit | null>(null);
   const [kitLoading, setKitLoading] = useState(true);
@@ -701,18 +704,28 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
   useEffect(() => () => { if (streamTimerRef.current) window.clearInterval(streamTimerRef.current); }, []);
   const [openCode, setOpenCode] = useState(false);
   const [openV1, setOpenV1] = useState(false);
-  const [openPrompt, setOpenPrompt] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [deployedUrl, setDeployedUrl] = useState<string | null>(idea.liveUrl ?? null);
   const [deployNote, setDeployNote] = useState<string | null>(null);
   const [deployNeedsConnect, setDeployNeedsConnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const codeTrigger = useAccordionTrigger(openCode);
   const navigate = useNavigate();
   const { subscribed } = useSubscription();
+  const { user } = useAuth();
+
+  // "Get paid" — real Stripe Connect status for THIS founder (not per-idea;
+  // one connected account covers every idea), plus the price/product name
+  // for THIS idea specifically. See stripeConnect.ts / setIdeaPrice's doc
+  // comments for why price is a plain server-side column, never something
+  // the generated app's own client JS could set.
+  const [stripeReady, setStripeReady] = useState(false);
+  const [priceInput, setPriceInput] = useState(idea.priceCents != null ? (idea.priceCents / 100).toFixed(2) : "");
+  const [productNameInput, setProductNameInput] = useState(idea.productName ?? "");
+  const [priceSaving, setPriceSaving] = useState(false);
+  const [priceNote, setPriceNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || kit) return;
@@ -722,6 +735,30 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
       .catch(() => setKit(null))
       .finally(() => setKitLoading(false));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || !user) return;
+    stripeConnectStatus(user.id).then((s) => setStripeReady(s.connected && s.chargesEnabled));
+  }, [open, user]);
+
+  const savePrice = async () => {
+    setPriceSaving(true);
+    setPriceNote(null);
+    try {
+      const trimmed = priceInput.trim();
+      const cents = trimmed ? Math.round(parseFloat(trimmed) * 100) : NaN;
+      if (trimmed && (!Number.isFinite(cents) || cents <= 0)) {
+        setPriceNote("Enter a valid price, e.g. 9.99.");
+        return;
+      }
+      await setIdeaPrice(idea.id, trimmed ? cents : null, "usd", productNameInput.trim() || null);
+      setPriceNote(trimmed ? "Saved. Checkout in the live app now charges this price for real." : "Checkout turned off for this idea.");
+    } catch (err) {
+      setPriceNote(err instanceof Error ? err.message : "Couldn't save — try again.");
+    } finally {
+      setPriceSaving(false);
+    }
+  };
 
   const loadCode = async (force = false) => {
     setGenCode(true);
@@ -774,12 +811,6 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
     }
   };
 
-  const copyPrompt = () => {
-    if (!kit?.builderPrompt) return;
-    navigator.clipboard.writeText(kit.builderPrompt);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 1600);
-  };
   const copyCode = () => {
     if (!html) return;
     navigator.clipboard.writeText(html);
@@ -852,8 +883,25 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
                 </div>
 
                 {!showCode ? (
-                  <div className="overflow-hidden rounded-2xl" style={{ height: "50vh", border: `1px solid ${BRAND.stroke}` }}>
-                    <iframe title="Runnable app preview" srcDoc={html} className="h-full w-full bg-white" sandbox="allow-scripts" />
+                  // Phone-frame the preview — this is an APP, not a web page,
+                  // and a bezel makes that read at a glance instead of the
+                  // founder having to imagine it on a real device.
+                  <div className="flex justify-center" style={{ height: "58vh" }}>
+                    <div
+                      className="relative flex shrink-0 flex-col rounded-[42px] p-2.5"
+                      style={{
+                        aspectRatio: "9 / 19.5",
+                        height: "100%",
+                        background: "#0a0a0f",
+                        border: "1px solid rgba(255,255,255,0.14)",
+                        boxShadow: "0 24px 60px rgba(0,0,0,0.5), inset 0 1px 0 0 rgba(255,255,255,0.06)",
+                      }}
+                    >
+                      <div className="pointer-events-none absolute left-1/2 top-2.5 z-10 h-[22px] w-[108px] -translate-x-1/2 rounded-full bg-black" />
+                      <div className="relative flex-1 overflow-hidden rounded-[30px] bg-white">
+                        <iframe title="Runnable app preview" srcDoc={html} className="h-full w-full" sandbox="allow-scripts" />
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <pre className="max-h-[50vh] overflow-auto rounded-2xl bg-black/40 p-4 text-xs text-white/60" style={{ border: `1px solid ${BRAND.stroke}` }}>
@@ -904,6 +952,54 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
                   </p>
                 )}
 
+                {/* Get paid — sets the real, server-authoritative price
+                    create-app-checkout charges. Never wired to anything
+                    the generated app's own JS could touch (see
+                    setIdeaPrice's doc comment). */}
+                <Surface radius={16} className="flex flex-col gap-2.5 p-3.5">
+                  <div className="flex items-center gap-2">
+                    <DollarSign size={14} style={{ color: BRAND.green }} />
+                    <p className="text-[13px] font-semibold text-white">Get paid</p>
+                  </div>
+                  {!stripeReady ? (
+                    <p className="text-[12px] font-medium leading-relaxed text-white/55">
+                      Connect Stripe to let this app charge real customers — money goes straight to your own account.{" "}
+                      <button onClick={() => navigate("/app/account")} className="underline" style={{ color: BRAND.cyan }}>
+                        Connect Stripe
+                      </button>
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex gap-2">
+                        <div className="flex flex-1 items-center gap-1.5 rounded-xl px-3 py-2" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }}>
+                          <span className="text-[13px] text-white/50">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={priceInput}
+                            onChange={(e) => setPriceInput(e.target.value)}
+                            placeholder="9.99"
+                            className="w-full bg-transparent text-[13px] text-white placeholder:text-white/35 focus:outline-none"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={productNameInput}
+                          onChange={(e) => setProductNameInput(e.target.value)}
+                          placeholder="What's being sold"
+                          className="flex-[1.4] rounded-xl bg-white/[0.06] px-3 py-2 text-[13px] text-white placeholder:text-white/35"
+                          style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+                        />
+                      </div>
+                      <SmallButton onClick={savePrice} disabled={priceSaving} primary>
+                        {priceSaving ? "Saving…" : "Save price"}
+                      </SmallButton>
+                    </>
+                  )}
+                  {priceNote && <p className="text-[12px] font-medium text-white/60">{priceNote}</p>}
+                </Surface>
+
                 <button onClick={() => loadCode(true)} disabled={genCode} className="flex h-10 items-center justify-center gap-1.5 text-[13px] font-semibold text-white/60">
                   ↻ Regenerate
                 </button>
@@ -926,34 +1022,6 @@ function BuildSheet({ open, onClose, idea, dek }: { open: boolean; onClose: () =
                   <p className="text-[15px] font-medium text-white/90">{f}</p>
                 </div>
               ))}
-            </div>
-          )}
-        </Dropdown>
-
-        {/* "Paste into your app builder" */}
-        <Dropdown title="Paste into your app builder" open={openPrompt} onToggle={() => setOpenPrompt((o) => !o)}>
-          {kitLoading && !kit ? (
-            <LoadingRow />
-          ) : (
-            <div className="flex flex-col gap-3">
-              <p className="whitespace-pre-line rounded-2xl bg-black/30 p-3.5 text-[14px] text-white/86" style={{ border: "1px solid rgba(255,255,255,0.10)" }}>
-                {kit?.builderPrompt || "Couldn't build a prompt right now."}
-              </p>
-              <button
-                onClick={copyPrompt}
-                className="flex h-[52px] items-center justify-center gap-2 rounded-full text-[16px] font-semibold text-white"
-                style={{ background: GRADIENTS.primaryButton }}
-              >
-                {copiedPrompt ? <Check size={16} /> : <Copy size={16} />}
-                {copiedPrompt ? "Copied!" : "Copy build prompt"}
-              </button>
-              <div className="flex gap-2.5">
-                {[["Lovable", "https://lovable.dev"], ["Base44", "https://base44.com"], ["v0", "https://v0.dev"]].map(([name, url]) => (
-                  <a key={name} href={url} target="_blank" rel="noreferrer" className="flex-1 rounded-full py-2 text-center text-[13px] font-semibold text-white/85" style={{ background: "rgba(255,255,255,0.08)" }}>
-                    {name}
-                  </a>
-                ))}
-              </div>
             </div>
           )}
         </Dropdown>

@@ -1,7 +1,47 @@
 project_id = "jgshkpwrivuuwsdpogad"
 
+# Requires a valid Supabase user JWT. The function also re-verifies the user
+# and enforces per-user rate limiting.
 [functions.generate-idea]
+verify_jwt = true
+
+# Called server-to-server with the service-role key (a valid JWT), so JWT
+# verification stays on.
+[functions.check-patent]
+verify_jwt = true
+
+# Stripe checkout + customer portal — requires a signed-in user.
+[functions.create-checkout]
+verify_jwt = true
+
+# Reads current subscription state for the signed-in user.
+[functions.check-subscription]
+verify_jwt = true
+
+# Stripe calls this with its own signature; it cannot present a Supabase JWT,
+# so JWT verification is disabled and replaced by Stripe signature checking.
+[functions.stripe-webhook]
 verify_jwt = false
 
-[functions.check-patent]
+# Founder-initiated Stripe Connect actions — requires a signed-in user.
+[functions.stripe-connect-oauth-start]
+verify_jwt = true
+
+[functions.stripe-connect-disconnect]
+verify_jwt = true
+
+# Stripe redirects the founder's browser here directly after OAuth — a plain
+# GET navigation with no Supabase JWT to present. Auth instead comes from the
+# single-use nonce embedded in the `state` param (see the function itself).
+[functions.stripe-connect-oauth-callback]
+verify_jwt = false
+
+# Stripe Connect webhook — its own signature, same reasoning as stripe-webhook.
+[functions.stripe-connect-webhook]
+verify_jwt = false
+
+# Called by a GENERATED APP's own client-side JS (an anonymous visitor, not a
+# signed-in Romiia founder) — must stay public. Price is always looked up
+# server-side by ideaId, never trusted from the request (see the function).
+[functions.create-app-checkout]
 verify_jwt = false
