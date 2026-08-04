@@ -20,6 +20,7 @@ import { MILESTONES, PHASES, loadProofs, setProof, isValidProof, verifyLink, typ
 import { loadDeepDive, peekDeepDive, applyDeepDivePatch, type DeepDive } from "@/lib/deepDive";
 import { loadScoreExplain, type ScoreExplain } from "@/lib/scoreExplain";
 import { loadMove, completeMoveAndPlanNext, getMomentum, type CoPilotMove } from "@/lib/copilot";
+import { fetchFounderProfile, founderPromptContext } from "@/lib/founderProfile";
 import { recordActivity } from "@/lib/streak";
 import { runAgent, loadAgentRuns, approveRedditDraft, type AgentRun, type RedditDraft } from "@/lib/agent";
 import { isCommitted, commitToBuild, clearCommitment } from "@/lib/commit";
@@ -49,6 +50,19 @@ const MILESTONE_ICONS: Record<string, any> = {
   repeat: Repeat2,
 };
 
+/** Same "THEIR PROGRESS SO FAR" idea iOS's IdeaDeepChatService.respond(progress:)
+ *  is fed — a short, local (instant, no network) summary of Build Journey
+ *  progress so chat can pick up where the founder left off instead of
+ *  re-asking what phase they're in. */
+function buildProgressContext(ideaId: string): string {
+  const proofs = loadProofs(ideaId);
+  const done = MILESTONES.filter((m) => proofs[m.id]?.verified || proofs[m.id]?.value);
+  if (done.length === 0) return "";
+  const currentPhase = MILESTONES.find((m) => !(proofs[m.id]?.verified || proofs[m.id]?.value))?.phase
+    ?? MILESTONES[MILESTONES.length - 1].phase;
+  return `${done.length} of ${MILESTONES.length} Build Journey milestones done (currently in the "${currentPhase}" phase). Completed: ${done.map((m) => m.title).join(", ")}.`;
+}
+
 /** Web port of HistoryResultScreen (GenerateView.swift's ResultScreen shares the
  *  same building blocks). Order matches the real screen exactly: header with a
  *  back button, "Build this one" commit row, landing-page tap card, score
@@ -76,6 +90,21 @@ export default function IdeaDetail() {
   // an already-mounted component. Using this as their `key` forces a remount
   // (and therefore a fresh cache read, which is instant) right after an edit.
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Fetched once per account (not per chat message) and handed to
+  // chatWithIdea so replies are tailored the same way the iOS app's
+  // IdeaDeepChatService.respond(founder:) already is. Empty string until
+  // loaded / if there's no profile yet — chatWithIdea treats that as "no
+  // founder context" and skips the block entirely.
+  const [founderCtx, setFounderCtx] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchFounderProfile(user.id).then((p) => {
+      if (!cancelled) setFounderCtx(p ? founderPromptContext(p) : "");
+    });
+    return () => { cancelled = true; };
+  }, [user]);
 
   const mainRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -1827,6 +1856,8 @@ function ChatSheet({
         strategy: peekDeepDive(idea.id),
         validate: peekValidation(idea.id),
         hasWebsite: cachedLandingHTML(idea.id) !== null,
+        founderContext: founderCtx,
+        progressContext: buildProgressContext(idea.id),
       });
       setThinking(false);
       if (res.target === "content" && res.patch && Object.keys(res.patch).length) {

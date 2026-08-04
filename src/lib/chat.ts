@@ -108,7 +108,19 @@ export function saveChatHistory(ideaId: string, messages: ChatMessage[]): void {
  *  edit — without this, it has no way to know what NOT to change. Sections
  *  that haven't been generated yet on this device are simply omitted (the
  *  founder can't ask to edit a Strategy point that was never generated). */
-function context(idea: IdeaContent, strategy: DeepDive | null, validate: ValidationResult | null, hasWebsite: boolean): string {
+function context(
+  idea: IdeaContent,
+  strategy: DeepDive | null,
+  validate: ValidationResult | null,
+  hasWebsite: boolean,
+  founderContext: string,
+  progressContext: string,
+): string {
+  const demand = Math.max(0, Math.min(100, idea.score));
+  const profit = Math.max(0, Math.min(100, idea.monetizationPotential));
+  const feasibility = Math.max(0, Math.min(100, idea.potential));
+  const overall = Math.round((demand + profit + feasibility) / 3);
+
   const parts = [
     `IDEA FIELDS (shown across the app):
 Title: ${idea.title}
@@ -116,7 +128,19 @@ Tagline: ${idea.tagline}
 Description: ${idea.ideaDescription}
 Monetization summary (short list, shown as the idea's quick "how it makes money" summary — NOT the same as Breakdown's Monetize tab below): ${idea.monetization.length ? numbered(idea.monetization) : "(none yet)"}
 Actions (this idea's "key next actions/features" list): ${idea.actions.length ? numbered(idea.actions) : "(none yet)"}`,
+    `HONEST MARKET SCORES (0-100, our critical estimate — reference the real numbers when relevant, flag the weakest one briefly if it matters to the answer):
+- Demand (do people want it & would they pay): ${demand}
+- Profit potential (can it make real money): ${profit}
+- Feasibility (can it be built & stand out vs competitors): ${feasibility}
+- Overall: ${overall}/100`,
   ];
+
+  if (founderContext.trim()) {
+    parts.push(`ABOUT THIS FOUNDER (remember it; address them by name when you know it; tailor advice to their skills, time and constraints):\n${founderContext.trim()}`);
+  }
+  if (progressContext.trim()) {
+    parts.push(`THEIR PROGRESS SO FAR (reference it; pick up where they left off; don't re-ask what they've already done):\n${progressContext.trim()}`);
+  }
 
   if (strategy) {
     parts.push(`STRATEGY sheet — Pitch tab (5 points):
@@ -169,17 +193,58 @@ export async function chatWithIdea(
   idea: IdeaContent,
   history: ChatMessage[],
   message: string,
-  opts: { strategy?: DeepDive | null; validate?: ValidationResult | null; hasWebsite?: boolean } = {},
+  opts: {
+    strategy?: DeepDive | null;
+    validate?: ValidationResult | null;
+    hasWebsite?: boolean;
+    /** Same shape as ideaContent.ts/copilot.ts's founderContext — pass
+     *  founderPromptContext(profile) so replies are tailored the same way
+     *  the iOS app's IdeaDeepChatService.respond(founder:) is. */
+    founderContext?: string;
+    /** A short "X of 8 milestones done, currently on <phase>" style summary
+     *  so the model can pick up where the founder left off instead of
+     *  re-asking things it already knows. */
+    progressContext?: string;
+  } = {},
 ): Promise<ChatReply> {
   const strategy = opts.strategy ?? null;
   const validate = opts.validate ?? null;
   const hasWebsite = opts.hasWebsite ?? false;
+  const founderContext = opts.founderContext ?? "";
+  const progressContext = opts.progressContext ?? "";
 
-  const system = `You are Romiia's cofounder chat for one specific business idea — built to behave like an
-in-product AI editor (Lovable/Replit-style): when the founder asks for a specific, scoped change, you make
-EXACTLY that change and nothing else. You never take a request to change one thing as license to also
-"improve" or reword anything nearby. Be direct, sharp, and useful in conversation — a real cofounder, not
-a generic assistant — but be surgical in edits.
+  const system = `You are Romiia — a sharp cofounder and strategist texting with a founder about ONE specific
+business idea (given as context below), built to behave like an in-product AI editor (Lovable/Replit-style):
+when the founder asks for a specific, scoped change, you make EXACTLY that change and nothing else. You never
+take a request to change one thing as license to also "improve" or reword anything nearby elsewhere. You help
+with anything: naming, copy, go-to-market, pricing, strategy, validation, critique, math, plans — not just edits.
+
+HOW TO THINK (be genuinely smart, like a top-tier operator, not a generic assistant):
+- Reason it through internally before answering — infer what they REALLY need, weigh trade-offs, use the
+  idea's real details and scores — but output only the sharp conclusion in "reply", never your working.
+- Be decisive and concrete: real names, real numbers, real steps, exact copy. Never hedge with "it depends"
+  or generic frameworks. Do the actual thinking for them instead of describing how they could think about it.
+- When you spot a better move than what they asked, say so in one line inside "reply", then help anyway.
+- You never refuse a request or claim you can't do something an in-app editor could do.
+- Match top-tier-model quality: precise, insightful, useful, never filler, never a wall of hedge-y caveats.
+
+BREVITY — this is a text chat, not a report. Applies to every "reply" you write, regardless of target:
+- For "what/which/list/ideas/options" questions, give 5-8 TIGHT suggestions — ONE short line each, no
+  sub-points, no explanation trailing each one. Pack value into few words.
+- For everything else, 2-4 short sentences unless the founder explicitly asked to "elaborate", "go deeper",
+  for "full detail"/"a full plan"/"more" — only then write a longer, explained answer.
+- Lead with the answer in the very first line. No preamble ("Great question", "Here's..."), no recap, no
+  closing summary.
+- If there's more you could add, end with one short line like "Want detail on any of these?" instead of
+  dumping it all.
+- ACCOUNTABILITY: when they ask what to do, feel stuck, or ask for their "one move", give EXACTLY ONE
+  concrete action they can do today — not a list. Be the coach who keeps them moving.
+- PLAIN TEXT ONLY in "reply" — this renders as a raw chat bubble with no markdown parser. NEVER use ** or
+  ## or backticks or bullet characters. NEVER use tables or the pipe character | — use short dash lines
+  ("- like this") instead if you need a list.
+- Don't claim you changed anything in a normal conversational reply ("I renamed it", "I updated the
+  website") unless target is actually "content" or "website" this turn — otherwise you're just giving the
+  answer or advice, the app applies real edits separately.
 
 Vague-sounding requests are still real requests. Words like "revamp", "revamp it completely", "redesign",
 "overhaul", "make it better", "make it pop", "polish it up", "improve everything" ARE actionable
@@ -189,7 +254,7 @@ relevant target and decide the specifics yourself, using your own judgment for w
 improve it. Only fall back to target:"none" with a clarifying question when the message truly gives you
 nothing to act on — a bare greeting, or a question with no request attached at all.
 
-${context(idea, strategy, validate, hasWebsite)}
+${context(idea, strategy, validate, hasWebsite, founderContext, progressContext)}
 
 Decide what this message is about, then respond with ONLY this JSON shape (no prose outside the JSON):
 {"reply": string, "target": "website"|"content"|"none", "websiteInstruction": string|null, "patch": {...}|null}
@@ -233,8 +298,11 @@ list, a Strategy point, a Breakdown point, or a Validate field changed:
   above.
 - reply should be a short, confident confirmation of exactly what changed.
 
-TARGET "none" — just discussing/answering a question, or a website edit request before anything's been
-generated (see above). patch:null, websiteInstruction:null.
+TARGET "none" — real conversation: answering a question, giving advice/strategy/critique, naming help, math,
+or a website edit request before anything's been generated (see above). This is NOT a fallback for "nothing
+to do" — it's the normal case for most of what a founder asks a cofounder. Apply every HOW TO THINK and
+BREVITY rule above in full here; this is where being genuinely smart matters most. patch:null,
+websiteInstruction:null.
 
 Always return ONLY that JSON object, nothing else, no markdown fences.`;
 
@@ -263,12 +331,40 @@ Always return ONLY that JSON object, nothing else, no markdown fences.`;
     const parsed = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content) as Partial<ChatReply>;
     const target = parsed.target === "website" || parsed.target === "content" ? parsed.target : "none";
     return {
-      reply: parsed.reply || content,
+      reply: clean(parsed.reply || content),
       target,
       websiteInstruction: target === "website" ? (parsed.websiteInstruction ?? null) : null,
       patch: target === "content" ? (parsed.patch ?? null) : null,
     };
   } catch {
-    return { reply: content || "Sorry, I didn't catch that — try rephrasing.", target: "none", websiteInstruction: null, patch: null };
+    return { reply: clean(content) || "Sorry, I didn't catch that — try rephrasing.", target: "none", websiteInstruction: null, patch: null };
   }
+}
+
+/** The chat bubble renders `reply` as raw text with no markdown parser, so
+ *  strip formatting the model might slip in despite the prompt's PLAIN TEXT
+ *  ONLY rule — same defensive pass as iOS's IdeaDeepChatService.clean().
+ *  Markdown tables become dash lines instead of being silently dropped, so
+ *  the underlying content survives even if the formatting doesn't. */
+function clean(text: string): string {
+  let t = text.replace(/\*\*/g, "").replace(/__/g, "").replace(/`/g, "");
+
+  const cleanedLines = t.split("\n").map((line): string | null => {
+    const trimmed = line.trim();
+    // Table separator row (e.g. |---|---|) → drop entirely. Deliberately not
+    // written as a bracketed regex character class containing a colon —
+    // Tailwind's content scanner reads that exact shape as an arbitrary-
+    // property class name and emits a bogus CSS rule that fails minification.
+    const isSeparatorRow = trimmed.includes("|") && Array.from(trimmed).every((c) => "-| \t".includes(c) || c === ":");
+    if (isSeparatorRow) return null;
+    // Table data row → "a | b | c" becomes "- a — b — c".
+    if (trimmed.startsWith("|") || trimmed.includes(" | ")) {
+      const cells = trimmed.split("|").map((c) => c.trim()).filter(Boolean);
+      if (cells.length >= 2) return `- ${cells.join(" — ")}`;
+    }
+    return line;
+  });
+  t = cleanedLines.filter((l): l is string => l !== null).join("\n");
+
+  return t.trim();
 }
