@@ -176,7 +176,7 @@ export default function AccountSettings() {
           <GradientText gradient={GRADIENTS.titleAlt}>Account Settings</GradientText>
         </h1>
 
-        <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5">
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-2.5 overflow-y-auto">
           <div className="acct-reveal flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
             <p className="truncate text-[12.5px] font-medium text-white">{user?.email}</p>
             <p className="shrink-0 text-[10px] font-medium text-white/45">E2E encrypted</p>
