@@ -168,164 +168,122 @@ export default function AccountSettings() {
 
   return (
     <AppShell activeTab="profile">
-      <main ref={mainRef} className="container relative z-10 max-w-lg pt-6">
-        <button onClick={() => navigate("/app/profile")} className="acct-reveal mb-5 flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/[0.12] text-white">
-          <ChevronLeft size={18} />
+      <main ref={mainRef} className="container relative z-10 flex max-w-lg flex-col overflow-hidden pt-3" style={{ height: "100dvh" }}>
+        <button onClick={() => navigate("/app/profile")} className="acct-reveal mb-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-white">
+          <ChevronLeft size={16} />
         </button>
-        <span className="acct-reveal mb-1.5 block text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/40">Security</span>
-        <h1 className="acct-reveal mb-6 text-[30px] font-semibold tracking-tight">
+        <h1 className="acct-reveal mb-2.5 shrink-0 text-[20px] font-semibold leading-none tracking-tight">
           <GradientText gradient={GRADIENTS.titleAlt}>Account Settings</GradientText>
         </h1>
 
-        <div className="flex flex-col gap-3">
-          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-            <p className="text-[12px] font-semibold text-white/50">Signed in as</p>
-            <p className="text-[15px] font-medium text-white">{user?.email}</p>
-          </div>
-          <div className="acct-reveal relative overflow-hidden rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-            <div className="pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full opacity-[0.15]" style={{ background: "#43E97B", filter: "blur(36px)" }} />
-            <p className="relative text-[13px] font-medium leading-relaxed text-white/70">
-              Your ideas are end-to-end encrypted with a key derived from your password — the same encryption the iOS app uses, so nobody but you can read them, including Romiia.
-            </p>
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5">
+          <div className="acct-reveal flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <p className="truncate text-[12.5px] font-medium text-white">{user?.email}</p>
+            <p className="shrink-0 text-[10px] font-medium text-white/45">E2E encrypted</p>
           </div>
 
-          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-            <div className="mb-2.5 flex items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] text-white" style={{ background: "linear-gradient(135deg, #7EE8FA, #7E70B4)" }}>
-                <Globe size={14} />
+          {/* Hatchable */}
+          <div className="acct-reveal rounded-xl bg-white/[0.05] px-3 py-2" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] text-white" style={{ background: "linear-gradient(135deg, #7EE8FA, #7E70B4)" }}>
+                <Globe size={12} />
               </div>
-              <p className="text-[14px] font-semibold text-white">Free domain (Hatchable)</p>
-            </div>
-            <p className="mb-3 text-[12.5px] font-medium leading-relaxed text-white/55">
-              Connect your own free Hatchable account once to deploy any generated idea to a real hatchable.site URL, right from its Build It sheet. Your token is stored on your account only — nobody else can see it.
-            </p>
-
-            {hatchConnected ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] font-semibold" style={{ color: BRAND.green }}>Connected</p>
-                <button
-                  onClick={onDisconnectHatchable}
-                  disabled={hatchBusy}
-                  className="self-start rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-semibold text-white/80 disabled:opacity-50"
-                >
+              <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-white">Free domain (Hatchable)</p>
+              {hatchConnected ? (
+                <button onClick={onDisconnectHatchable} disabled={hatchBusy} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80 disabled:opacity-50">
                   Disconnect
                 </button>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
+              ) : (
+                <span className="shrink-0 text-[10.5px] font-medium text-white/40">Not connected</span>
+              )}
+            </div>
+            {!hatchConnected && (
+              <div className="mt-1.5 flex items-center gap-1.5">
                 <input
                   type="password"
                   value={hatchToken}
                   onChange={(e) => setHatchToken(e.target.value)}
-                  placeholder="Paste your Hatchable API token"
-                  className="w-full rounded-xl bg-white/[0.06] px-3.5 py-2.5 text-[13px] text-white placeholder:text-white/35"
+                  placeholder="Paste Hatchable API token"
+                  className="min-w-0 flex-1 rounded-lg bg-white/[0.06] px-2.5 py-1.5 text-[12px] text-white placeholder:text-white/35"
                   style={{ border: "1px solid rgba(255,255,255,0.12)" }}
                 />
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={onConnectHatchable}
-                    disabled={hatchBusy || !hatchToken.trim()}
-                    className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-40"
-                    style={{ background: GRADIENTS.primaryButton }}
-                  >
-                    {hatchBusy ? "Connecting…" : "Connect"}
-                  </button>
-                  <a
-                    href="https://hatchable.com/console/settings/api-keys"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[12px] font-medium text-white/50 underline"
-                  >
-                    Get a free token
-                  </a>
-                </div>
+                <button
+                  onClick={onConnectHatchable}
+                  disabled={hatchBusy || !hatchToken.trim()}
+                  className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                  style={{ background: GRADIENTS.primaryButton }}
+                >
+                  {hatchBusy ? "…" : "Connect"}
+                </button>
               </div>
             )}
-            {hatchNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{hatchNote}</p>}
+            {hatchNote && <p className="mt-1 text-[10.5px] font-medium leading-snug text-white/55">{hatchNote}</p>}
           </div>
 
-          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-            <div className="mb-2.5 flex items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] text-white" style={{ background: "linear-gradient(135deg, #635BFF, #43E97B)" }}>
-                <CreditCard size={14} />
+          {/* Stripe */}
+          <div className="acct-reveal rounded-xl bg-white/[0.05] px-3 py-2" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] text-white" style={{ background: "linear-gradient(135deg, #635BFF, #43E97B)" }}>
+                <CreditCard size={12} />
               </div>
-              <p className="text-[14px] font-semibold text-white">Payments (Stripe)</p>
-            </div>
-            <p className="mb-3 text-[12.5px] font-medium leading-relaxed text-white/55">
-              Connect your own Stripe account so real customers can actually pay for what your generated apps sell — money goes straight to YOUR account, Romiia never touches it. Set a price on any idea from its Build It sheet once this is connected.
-            </p>
-
-            {stripeConnected ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] font-semibold" style={{ color: stripeChargesEnabled ? BRAND.green : "#F5A623" }}>
-                  {stripeChargesEnabled ? "Connected — ready to accept payments" : "Connected — finish setup in Stripe to accept payments"}
-                </p>
+              <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-white">Payments (Stripe)</p>
+              {stripeConnected ? (
+                <button onClick={onDisconnectStripe} disabled={stripeBusy} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80 disabled:opacity-50">
+                  Disconnect
+                </button>
+              ) : (
                 <button
-                  onClick={onDisconnectStripe}
+                  onClick={onConnectStripe}
                   disabled={stripeBusy}
-                  className="self-start rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-semibold text-white/80 disabled:opacity-50"
+                  className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                  style={{ background: GRADIENTS.primaryButton }}
                 >
-                  Disconnect
+                  {stripeBusy ? "…" : "Connect"}
                 </button>
-              </div>
-            ) : (
-              <button
-                onClick={onConnectStripe}
-                disabled={stripeBusy}
-                className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-40"
-                style={{ background: GRADIENTS.primaryButton }}
-              >
-                {stripeBusy ? "Redirecting…" : "Connect Stripe"}
-              </button>
+              )}
+            </div>
+            {stripeConnected && (
+              <p className="mt-1 text-[10.5px] font-semibold" style={{ color: stripeChargesEnabled ? BRAND.green : "#F5A623" }}>
+                {stripeChargesEnabled ? "Ready to accept payments" : "Finish setup in Stripe to accept payments"}
+              </p>
             )}
-            {stripeNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{stripeNote}</p>}
+            {stripeNote && <p className="mt-1 text-[10.5px] font-medium leading-snug text-white/55">{stripeNote}</p>}
           </div>
 
-          <div className="acct-reveal rounded-2xl bg-white/[0.05] px-4 py-3.5" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-            <div className="mb-2.5 flex items-center gap-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] text-white" style={{ background: "linear-gradient(135deg, #FF8A65, #A585A0)" }}>
-                <Megaphone size={14} />
+          {/* Reddit */}
+          <div className="acct-reveal rounded-xl bg-white/[0.05] px-3 py-2" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-2">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] text-white" style={{ background: "linear-gradient(135deg, #FF8A65, #A585A0)" }}>
+                <Megaphone size={12} />
               </div>
-              <p className="text-[14px] font-semibold text-white">Reddit</p>
-            </div>
-            <p className="mb-3 text-[12.5px] font-medium leading-relaxed text-white/55">
-              Connect your own Reddit account so the Agent can draft a post where your users actually are. Nothing
-              ever posts without you approving it first, one tap, every time.
-            </p>
-
-            {redditConnected ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-[12.5px] font-semibold" style={{ color: BRAND.green }}>
-                  Connected{redditUsername ? ` as u/${redditUsername}` : ""}
-                </p>
-                <button
-                  onClick={onDisconnectReddit}
-                  disabled={redditBusy}
-                  className="self-start rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-semibold text-white/80 disabled:opacity-50"
-                >
+              <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-white">
+                Reddit{redditConnected && redditUsername ? ` · u/${redditUsername}` : ""}
+              </p>
+              {redditConnected ? (
+                <button onClick={onDisconnectReddit} disabled={redditBusy} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80 disabled:opacity-50">
                   Disconnect
                 </button>
-              </div>
-            ) : (
-              <button
-                onClick={onConnectReddit}
-                disabled={redditBusy}
-                className="rounded-full px-4 py-2 text-[12.5px] font-semibold text-white disabled:opacity-40"
-                style={{ background: GRADIENTS.primaryButton }}
-              >
-                {redditBusy ? "Redirecting…" : "Connect Reddit"}
-              </button>
-            )}
-            {redditNote && <p className="mt-2.5 text-[12px] font-medium text-white/60">{redditNote}</p>}
+              ) : (
+                <button
+                  onClick={onConnectReddit}
+                  disabled={redditBusy}
+                  className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40"
+                  style={{ background: GRADIENTS.primaryButton }}
+                >
+                  {redditBusy ? "…" : "Connect"}
+                </button>
+              )}
+            </div>
+            {redditNote && <p className="mt-1 text-[10.5px] font-medium leading-snug text-white/55">{redditNote}</p>}
           </div>
 
           <button
             ref={signOutBounce.ref}
             onClick={() => { signOutBounce.onTap(); onSignOut(); }}
-            className="acct-reveal mt-2 flex h-[54px] items-center justify-center gap-2 rounded-full bg-white/10 text-[15px] font-semibold text-white"
+            className="acct-reveal mt-1 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-white/10 text-[13.5px] font-semibold text-white"
             style={{ border: "1px solid rgba(255,255,255,0.10)" }}
           >
-            <LogOut size={16} />
+            <LogOut size={15} />
             Sign out
           </button>
         </div>
