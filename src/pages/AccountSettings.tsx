@@ -269,21 +269,18 @@ export default function AccountSettings() {
                 <p className="truncate text-[14px] font-semibold text-white">
                   Reddit{redditConnected && redditUsername ? ` · u/${redditUsername}` : ""}
                 </p>
-                <p className="truncate text-[11.5px] font-medium text-white/45">Agent drafts posts, you approve every one</p>
+                <p className="truncate text-[11.5px] font-medium text-white/45">
+                  {redditConnected ? "Agent drafts posts, you approve every one" : "Waiting on Reddit's own API approval — not us"}
+                </p>
               </div>
               {redditConnected ? (
                 <button onClick={onDisconnectReddit} disabled={redditBusy} className="shrink-0 rounded-full bg-white/10 px-3.5 py-2 text-[12px] font-semibold text-white/80 disabled:opacity-50">
                   Disconnect
                 </button>
               ) : (
-                <button
-                  onClick={onConnectReddit}
-                  disabled={redditBusy}
-                  className="shrink-0 rounded-full px-3.5 py-2 text-[12px] font-semibold text-white disabled:opacity-40"
-                  style={{ background: GRADIENTS.primaryButton }}
-                >
-                  {redditBusy ? "…" : "Connect"}
-                </button>
+                <span className="shrink-0 rounded-full bg-white/[0.06] px-3.5 py-2 text-[11px] font-semibold text-white/40">
+                  Coming soon
+                </span>
               )}
             </div>
             {redditNote && <p className="mt-2 text-[11.5px] font-medium leading-snug text-white/55">{redditNote}</p>}
