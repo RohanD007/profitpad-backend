@@ -83,11 +83,17 @@ Deno.serve(async (req) => {
   await admin.from("profiles").update({ stripe_connect_oauth_state: null }).eq("id", parsed.u);
 
   try {
+    // Per Stripe's current Connect OAuth reference, this call authenticates
+    // with the secret key as HTTP Basic Auth (username = secret key, blank
+    // password) — NOT a client_secret body parameter, which isn't a
+    // documented/supported field on this endpoint.
     const tokenRes = await fetch("https://connect.stripe.com/oauth/token", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${btoa(`${STRIPE_SECRET_KEY}:`)}`,
+      },
       body: new URLSearchParams({
-        client_secret: STRIPE_SECRET_KEY,
         code,
         grant_type: "authorization_code",
       }),

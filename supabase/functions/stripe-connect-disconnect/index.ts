@@ -49,9 +49,15 @@ Deno.serve(async (req) => {
   const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY");
   if (profile?.stripe_connect_account_id && CLIENT_ID && STRIPE_SECRET_KEY) {
     try {
+      // Per Stripe's Connect OAuth reference: authenticate with the secret
+      // key as HTTP Basic Auth, same as the token exchange in
+      // stripe-connect-oauth-callback.
       await fetch("https://connect.stripe.com/oauth/deauthorize", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(`${STRIPE_SECRET_KEY}:`)}`,
+        },
         body: new URLSearchParams({
           client_id: CLIENT_ID,
           stripe_user_id: profile.stripe_connect_account_id,
