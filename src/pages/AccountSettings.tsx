@@ -62,7 +62,20 @@ export default function AccountSettings() {
       setStripeNote("Connected. Set a price on any idea's Build It sheet and real customer payments go straight to your Stripe account.");
       if (user) stripeConnectStatus(user.id).then((s) => { setStripeConnected(s.connected); setStripeChargesEnabled(s.chargesEnabled); });
     } else if (status === "error") {
-      setStripeNote("Couldn't connect Stripe — try again.");
+      // stripe-connect-oauth-callback passes back WHY it failed via ?detail=
+      // — surface it instead of a generic message so a real failure (bad
+      // secrets, expired nonce, Stripe-side denial) is actually diagnosable
+      // from the UI instead of requiring a dive into function logs.
+      const detail = searchParams.get("detail");
+      const reasons: Record<string, string> = {
+        access_denied: "You declined the connection on Stripe's screen.",
+        missing_params: "Stripe didn't send back what we needed — try connecting again.",
+        not_configured: "Stripe Connect isn't fully set up on Romiia's side yet (missing a secret) — this is on us, not you.",
+        invalid_state: "That connection attempt expired or was started twice — try connecting again from a single tab.",
+        exchange_failed: "Stripe rejected the connection request — this usually means a Romiia-side config issue (client ID/secret), not something wrong on your end.",
+        unknown: "Something unexpected went wrong — try again.",
+      };
+      setStripeNote(`Couldn't connect Stripe — ${reasons[detail ?? ""] ?? `try again.${detail ? ` (${detail})` : ""}`}`);
     }
     const next = new URLSearchParams(searchParams);
     next.delete("stripe_connect");
