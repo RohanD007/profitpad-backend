@@ -80,7 +80,7 @@ export default function Generate() {
   const navigate = useNavigate();
 
   const [prompt, setPrompt] = useState("");
-  const [stage, setStage] = useState<"idle" | "generating" | "saving">("idle");
+  const [stage, setStage] = useState<"idle" | "researching" | "generating" | "saving">("idle");
   const [error, setError] = useState<string | null>(null);
   const [sparks, setSparks] = useState<Spark[]>(() => proceduralSparks(4));
   const [focused, setFocused] = useState(false);
@@ -107,13 +107,17 @@ export default function Generate() {
     const trimmed = prompt.trim();
     if (!trimmed || stage !== "idle") return;
     setError(null);
-    setStage("generating");
+    setStage("researching");
     try {
       const founder = user ? await fetchFounderProfile(user.id) : null;
       const founderCtx = founder ? founderPromptContext(founder) : "";
       // Same call shape as AIService.generateIdea(problem:advantage:) — the
-      // app passes the one freeform prompt as both arguments.
-      const result = await generateIdea(trimmed, trimmed, founderCtx);
+      // app passes the one freeform prompt as both arguments. generateIdea
+      // now does a real live-web-research pass before synthesizing the idea
+      // (two sequential model calls) — onStage flips this status text from
+      // "Researching…" to "Scoring…" so the extra step reads as progress,
+      // not a longer stall on the same spinner.
+      const result = await generateIdea(trimmed, trimmed, founderCtx, (s) => setStage(s));
 
       if (!user || !dek) {
         throw new Error("Still unlocking your account — try again in a second.");
@@ -142,7 +146,10 @@ export default function Generate() {
     }
   };
 
-  const statusText = stage === "generating" ? "Scoring your idea…" : stage === "saving" ? "Saving…" : null;
+  const statusText =
+    stage === "researching" ? "Researching real competitors & demand…" :
+    stage === "generating" ? "Scoring your idea…" :
+    stage === "saving" ? "Saving…" : null;
 
   return (
     <AppShell activeTab="generate">

@@ -68,31 +68,108 @@ interface RawIdeaModel {
   nextStep: string;
 }
 
-function systemPrompt(founderContext: string): string {
+// Real market research, grounded via Groq's hosted `browser_search` tool
+// (openai/gpt-oss-120b, Exa-powered — no separate search API key needed,
+// same GROQ_API_KEY the rest of idea gen already uses). This is a genuine
+// live web search, not the model guessing from training data — but Groq's
+// docs are explicit that browser_search is NOT compatible with
+// response_format:"json_object" in the same call, so this has to be its own
+// plain-text call, fed into a second JSON-mode call below. Best-effort: a
+// search hiccup should degrade idea quality, never block generation outright.
+function researchSystemPrompt(): string {
+  return `You are Romiia's market research analyst. Before any idea is generated, you
+investigate the raw problem/prompt a founder just typed, using real web search.
+
+Research and report on, in plain text with short headed sections (NOT JSON):
+1. EXISTING SOLUTIONS — real competitors or similar products/services people already use for this problem (name them if you find any), and roughly what they charge.
+2. REAL DEMAND SIGNALS — evidence people actually have this problem: forum threads, reviews, complaints, or explicit statements that a good solution is missing, expensive, or annoying to use.
+3. MONETIZATION PATTERNS — how similar products actually make money in this space (subscription, one-time purchase, marketplace commission, ads, etc) and roughly what they charge.
+4. BUILDABILITY — could a single-page WEB APP (client-side HTML/CSS/JS, optional real Stripe checkout, browser storage, no custom backend server, no native-only hardware access) realistically deliver the core value here as a first version? If the raw idea as stated needs something that genuinely can't work that way (a physical product, a live two-sided marketplace needing a real database and matching engine, native-only device access), say so plainly and suggest the closest buildable reframing that still solves the real problem.
+
+Be honest and specific — cite what you actually found, don't invent statistics or names. If search turns up little or nothing, say so rather than filling in generic claims. Keep the whole report under 300 words.`;
+}
+
+async function researchIdea(problem: string): Promise<string> {
+  try {
+    const result = await callAIProxy({
+      provider: "groq",
+      kind: "idea",
+      payload: {
+        model: "openai/gpt-oss-120b",
+        temperature: 0.3,
+        max_tokens: 900,
+        tools: [{ type: "browser_search" }],
+        messages: [
+          { role: "system", content: researchSystemPrompt() },
+          { role: "user", content: `Raw idea/problem from the founder: ${problem}\n\nResearch this now.` },
+        ],
+      },
+    });
+    return (result?.choices?.[0]?.message?.content ?? "").trim();
+  } catch (err) {
+    console.error("Idea research step failed — generating without live grounding:", err);
+    return "";
+  }
+}
+
+function systemPrompt(founderContext: string, research: string): string {
   const founderBlock = founderContext.trim()
     ? `\n\nTHE FOUNDER (tailor the idea to THEM — it must be something this specific person can realistically build, enjoy, and win with):\n${founderContext.trim()}\nBias toward ideas that fit their skills, available time, budget and interests. Do NOT pick something that needs resources or a team they clearly don't have.`
     : "";
+  const researchBlock = research
+    ? `\n\nREAL MARKET RESEARCH (just gathered via live web search — ground your idea in this, don't contradict it, and don't inflate the scores beyond what it supports):\n${research}`
+    : `\n\n(Live research didn't come back this time — reason carefully from what you actually know, and score conservatively rather than inflating confidence you don't have.)`;
+
   return `You are Romiia's idea engine. Given a problem someone notices and their
-personal edge/advantage, invent ONE specific, buildable micro-business idea.${founderBlock}
+personal edge/advantage, produce ONE specific, buildable, monetizable micro-business idea.${founderBlock}${researchBlock}
+
+BUILDABILITY — non-negotiable: Romiia will build this as a single-page web app
+(client-side HTML/CSS/JS, browser storage, optional real Stripe checkout for
+payments, no custom backend server, no native-only device access, no
+real-time multi-user database). If the raw idea as stated can't work that way
+— a physical product, a live two-sided marketplace needing a real matching
+engine, hardware/native-only APIs — do NOT reject it or hand back something
+vague. REFRAME it into the closest buildable version that still solves the
+real underlying problem (e.g. a marketplace becomes a curated directory +
+waitlist + concierge-matched intro; a hardware idea becomes the
+software/subscription layer around it; something needing live multi-user
+sync becomes a tool that works great on one user's own data plus a simple
+shareable link/export).
+
+TOO BASIC — if the raw prompt is thin, generic, or a one-line buzzword (e.g.
+"a fitness app", "an app for pets"), do NOT hand back something equally
+generic. Use the research above — or, if none came back, real judgment about
+what makes similar products actually work — to sharpen it into a specific
+mechanism, niche, and monetization model a stranger could picture and pay
+for immediately. Never ship a placeholder-sounding idea.
 
 Return ONLY a JSON object, no prose, matching exactly:
 {
   "title": string (short, concrete, no generic buzzwords),
   "hook": string (one punchy sentence pitch),
   "descriptionPoints": string[] (3-5 short sentences describing what it is and who it's for),
-  "monetization": string[] (2-4 concrete ways it makes money),
+  "monetization": string[] (2-4 concrete ways it makes money — grounded in what similar products actually charge, if research found any),
   "actions": string[] (3-5 concrete next actions to take this week),
-  "platforms": string[] (1-3 platforms/channels this should live on, e.g. "iOS app", "Chrome extension", "Web app"),
+  "platforms": string[] (1-3 platforms/channels — the MVP itself will be a web app/PWA Romiia builds, so list that first; only add a secondary channel like "Chrome extension" or a later native port like "iOS app" if it's genuinely a future step, not the MVP),
   "tags": string[] (2-5 short audience/category tags),
-  "marketDemand": number (0-100, honest real-world demand score),
-  "profitPotential": number (0-100, honest real-world profit potential),
-  "feasibility": number (0-100, honest score for how buildable this is for one person),
+  "marketDemand": number (0-100, honest score grounded in the research above — don't inflate if evidence was thin),
+  "profitPotential": number (0-100, honest score grounded in real monetization patterns found),
+  "feasibility": number (0-100, honest score for how buildable THIS specific idea is as a single-page web app in one v1 pass),
   "nextStep": string (the single most important next action, one sentence)
 }
 Be concrete and specific to the stated problem and advantage — never generic filler.`;
 }
 
-async function generateRawIdea(problem: string, advantage: string, founderContext: string): Promise<RawIdeaModel> {
+async function generateRawIdea(
+  problem: string,
+  advantage: string,
+  founderContext: string,
+  onStage?: (stage: "researching" | "generating") => void,
+): Promise<RawIdeaModel> {
+  onStage?.("researching");
+  const research = await researchIdea(problem);
+
+  onStage?.("generating");
   const result = await callAIProxy({
     provider: "groq",
     kind: "idea",
@@ -102,7 +179,7 @@ async function generateRawIdea(problem: string, advantage: string, founderContex
       temperature: 0.8,
       max_tokens: 1400,
       messages: [
-        { role: "system", content: systemPrompt(founderContext) },
+        { role: "system", content: systemPrompt(founderContext, research) },
         {
           role: "user",
           content: `Problem: ${problem}\nAdvantage: ${advantage}\n\nGenerate JSON now. Follow the schema exactly.`,
@@ -137,9 +214,17 @@ function clampScore(n: unknown): number {
   return Math.max(0, Math.min(100, Math.round(v)));
 }
 
-/** Generates a scored idea via the shared ai-proxy pipeline. */
-export async function generateIdea(problem: string, advantage: string, founderContext = ""): Promise<IdeaContent> {
-  const raw = await generateRawIdea(problem.trim(), advantage.trim(), founderContext);
+/** Generates a scored idea via the shared ai-proxy pipeline. Does a real,
+ *  live web-research pass first (see researchIdea) and grounds the idea in
+ *  it — pass onStage to reflect "researching" vs "generating" in the UI,
+ *  since this is now two sequential model calls instead of one. */
+export async function generateIdea(
+  problem: string,
+  advantage: string,
+  founderContext = "",
+  onStage?: (stage: "researching" | "generating") => void,
+): Promise<IdeaContent> {
+  const raw = await generateRawIdea(problem.trim(), advantage.trim(), founderContext, onStage);
   return {
     title: raw.title,
     tagline: raw.hook,
