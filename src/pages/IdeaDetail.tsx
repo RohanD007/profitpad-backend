@@ -492,6 +492,64 @@ function BuildToggle({ committed, onToggle }: { committed: boolean; onToggle: ()
  *  toggle, in the same warm bento-tile card language used everywhere else
  *  in the app (gradient glass + pastel accent glow), not an instrument
  *  panel with corner brackets. */
+/** The verdict + reasoning + real citations from idea generation's research
+ *  pass (see ideaContent.ts researchIdea/systemPrompt) — the concrete
+ *  "yes, and here's exactly how" that research-only idea-validation tools
+ *  never give, since they never actually build anything. Collapses to
+ *  nothing for ideas generated before this field existed (no field, no
+ *  section) instead of showing a broken/empty state. */
+function BuildabilityCheck({ idea }: { idea: StoredIdea }) {
+  const [open, setOpen] = useState(false);
+  if (!idea.buildabilityVerdict) return null;
+  const reframed = idea.buildabilityVerdict === "reframed";
+  const accent = reframed ? BRAND.cyan : BRAND.green;
+  const sources = idea.researchSources ?? [];
+
+  return (
+    <div className="rounded-2xl p-3" style={{ background: `${accent}0F`, border: `1px solid ${accent}30` }}>
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 text-left">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: `${accent}22`, color: accent }}>
+          {reframed ? <Wand2 size={12} /> : <ShieldCheck size={12} />}
+        </span>
+        <span className="flex-1 text-[12px] font-semibold text-white">
+          {reframed ? "Reframed to be buildable" : "Buildable as-is"}
+        </span>
+        <ChevronRight size={13} className="shrink-0 text-white/40 transition-transform" style={{ transform: open ? "rotate(90deg)" : "none" }} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <p className="mb-2 mt-2.5 text-[11.5px] leading-relaxed text-white/65">{idea.buildabilityNote}</p>
+            {sources.length > 0 && (
+              <div className="flex flex-col gap-1 border-t pt-2" style={{ borderColor: `${accent}20` }}>
+                <span className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-white/35">Sources checked</span>
+                {sources.map((s) => (
+                  <a
+                    key={s.url}
+                    href={s.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 text-[11px] font-medium text-white/55 transition-colors hover:text-white"
+                  >
+                    <span className="truncate">{s.label}</span>
+                    <ArrowUpRight size={10} className="shrink-0" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function StatusPanel({
   idea, compositeScore, committed, onToggle, onExplain,
 }: {
@@ -530,6 +588,8 @@ function StatusPanel({
         <Sparkle size={10} />
         Why these scores?
       </button>
+
+      <BuildabilityCheck idea={idea} />
 
       <div className="mt-auto pt-1">
         <BuildToggle committed={committed} onToggle={onToggle} />

@@ -20,6 +20,23 @@ export interface IdeaContent {
   potential: number; // feasibility (0-100)
   nextStep: string;
   isPatentSafe: boolean;
+  /** "buildable" if the raw idea already works as a single-page web app
+   *  as-is, "reframed" if the model had to reshape it into a buildable
+   *  version (see buildabilityNote for what changed and why). Optional —
+   *  ideas generated before this field existed simply won't have it, so
+   *  every reader must treat it as possibly absent, not assume it's set. */
+  buildabilityVerdict?: "buildable" | "reframed";
+  /** Plain-language explanation of what will actually get built and, if
+   *  reframed, what the original ask was and why it had to change — the
+   *  concrete "yes, and here's exactly how" that a research-only tool like
+   *  Buildpad never gives, since it never actually builds anything. */
+  buildabilityNote?: string;
+  /** Real citations pulled out of the live web-search research pass
+   *  (researchIdea) — parsed client-side, since Groq's browser_search tool
+   *  returns them as prose, not a structured field (verified against Groq's
+   *  docs, not assumed). Empty if research came back empty or without a
+   *  parseable SOURCES section. */
+  researchSources?: { label: string; url: string }[];
 }
 
 export interface StoredIdea extends IdeaContent {
@@ -66,6 +83,8 @@ interface RawIdeaModel {
   profitPotential: number;
   feasibility: number;
   nextStep: string;
+  buildabilityVerdict: "buildable" | "reframed";
+  buildabilityNote: string;
 }
 
 // Real market research, grounded via Groq's hosted `browser_search` tool
@@ -82,14 +101,41 @@ investigate the raw problem/prompt a founder just typed, using real web search.
 
 Research and report on, in plain text with short headed sections (NOT JSON):
 1. EXISTING SOLUTIONS — real competitors or similar products/services people already use for this problem (name them if you find any), and roughly what they charge.
-2. REAL DEMAND SIGNALS — evidence people actually have this problem: forum threads, reviews, complaints, or explicit statements that a good solution is missing, expensive, or annoying to use.
+2. REAL DEMAND SIGNALS — evidence people actually have this problem: forum threads (Reddit especially — search it directly, don't skip it), reviews, complaints, or explicit statements that a good solution is missing, expensive, or annoying to use.
 3. MONETIZATION PATTERNS — how similar products actually make money in this space (subscription, one-time purchase, marketplace commission, ads, etc) and roughly what they charge.
 4. BUILDABILITY — could a single-page WEB APP (client-side HTML/CSS/JS, optional real Stripe checkout, browser storage, no custom backend server, no native-only hardware access) realistically deliver the core value here as a first version? If the raw idea as stated needs something that genuinely can't work that way (a physical product, a live two-sided marketplace needing a real database and matching engine, native-only device access), say so plainly and suggest the closest buildable reframing that still solves the real problem.
 
-Be honest and specific — cite what you actually found, don't invent statistics or names. If search turns up little or nothing, say so rather than filling in generic claims. Keep the whole report under 300 words.`;
+Be honest and specific — cite what you actually found, don't invent statistics or names. If search turns up little or nothing, say so rather than filling in generic claims. Keep the whole report under 300 words.
+
+Then, on a new line, add a section starting with exactly "SOURCES:" followed by
+one bullet per real page you actually visited or found via search, each on its
+own line in exactly this format:
+- Short label — https://full-url-here
+List every distinct real URL you used above — this is what lets a human verify
+your claims, so never fabricate a URL and never skip this section if you found
+anything at all.`;
 }
 
-async function researchIdea(problem: string): Promise<string> {
+/** Parses researchIdea()'s raw text into the narrative (shown as grounding
+ *  context to the synthesis call) and a structured sources list (shown to
+ *  the founder as real, clickable citations — something Buildpad also does,
+ *  so this has to actually work, not just gesture at "we did research"). */
+function parseResearch(raw: string): { summary: string; sources: { label: string; url: string }[] } {
+  const marker = raw.search(/\n?SOURCES:/i);
+  const summary = (marker >= 0 ? raw.slice(0, marker) : raw).trim();
+  const sourcesBlock = marker >= 0 ? raw.slice(marker) : "";
+  const sources: { label: string; url: string }[] = [];
+  const lineRe = /^[-•]\s*(.+?)\s*[—–-]\s*(https?:\/\/\S+)\s*$/gm;
+  let m: RegExpExecArray | null;
+  while ((m = lineRe.exec(sourcesBlock)) !== null) {
+    const url = m[2].replace(/[)\].,]+$/, ""); // trim trailing punctuation a model sometimes appends
+    const label = m[1].trim();
+    if (label && url && !sources.some((s) => s.url === url)) sources.push({ label, url });
+  }
+  return { summary, sources: sources.slice(0, 6) };
+}
+
+async function researchIdea(problem: string): Promise<{ summary: string; sources: { label: string; url: string }[] }> {
   try {
     const result = await callAIProxy({
       provider: "groq",
@@ -105,10 +151,11 @@ async function researchIdea(problem: string): Promise<string> {
         ],
       },
     });
-    return (result?.choices?.[0]?.message?.content ?? "").trim();
+    const raw = (result?.choices?.[0]?.message?.content ?? "").trim();
+    return parseResearch(raw);
   } catch (err) {
     console.error("Idea research step failed — generating without live grounding:", err);
-    return "";
+    return { summary: "", sources: [] };
   }
 }
 
@@ -119,6 +166,12 @@ function systemPrompt(founderContext: string, research: string): string {
   const researchBlock = research
     ? `\n\nREAL MARKET RESEARCH (just gathered via live web search — ground your idea in this, don't contradict it, and don't inflate the scores beyond what it supports):\n${research}`
     : `\n\n(Live research didn't come back this time — reason carefully from what you actually know, and score conservatively rather than inflating confidence you don't have.)`;
+
+  // Buildpad and similar "idea validation" tools stop at a research report —
+  // they never say plainly whether the thing is buildable, and they never
+  // build anything. Romiia does both: a concrete verdict, AND the actual
+  // app. buildabilityVerdict/buildabilityNote below is what makes that
+  // verdict visible to the founder instead of buried inside a 0-100 number.
 
   return `You are Romiia's idea engine. Given a problem someone notices and their
 personal edge/advantage, produce ONE specific, buildable, monetizable micro-business idea.${founderBlock}${researchBlock}
@@ -155,7 +208,9 @@ Return ONLY a JSON object, no prose, matching exactly:
   "marketDemand": number (0-100, honest score grounded in the research above — don't inflate if evidence was thin),
   "profitPotential": number (0-100, honest score grounded in real monetization patterns found),
   "feasibility": number (0-100, honest score for how buildable THIS specific idea is as a single-page web app in one v1 pass),
-  "nextStep": string (the single most important next action, one sentence)
+  "nextStep": string (the single most important next action, one sentence),
+  "buildabilityVerdict": "buildable" | "reframed" ("buildable" if the founder's raw idea already works as-is as a single-page web app; "reframed" if you had to reshape it to make it buildable),
+  "buildabilityNote": string (2-3 sentences, plain language: exactly what Romiia will actually build — what runs client-side, what needs Stripe checkout if anything, what's deliberately out of scope for v1 — and if reframed, one honest sentence on what the founder originally asked for vs what changed and why)
 }
 Be concrete and specific to the stated problem and advantage — never generic filler.`;
 }
@@ -165,7 +220,7 @@ async function generateRawIdea(
   advantage: string,
   founderContext: string,
   onStage?: (stage: "researching" | "generating") => void,
-): Promise<RawIdeaModel> {
+): Promise<{ raw: RawIdeaModel; researchSources: { label: string; url: string }[] }> {
   onStage?.("researching");
   const research = await researchIdea(problem);
 
@@ -179,7 +234,7 @@ async function generateRawIdea(
       temperature: 0.8,
       max_tokens: 1400,
       messages: [
-        { role: "system", content: systemPrompt(founderContext, research) },
+        { role: "system", content: systemPrompt(founderContext, research.summary) },
         {
           role: "user",
           content: `Problem: ${problem}\nAdvantage: ${advantage}\n\nGenerate JSON now. Follow the schema exactly.`,
@@ -194,7 +249,7 @@ async function generateRawIdea(
   const jsonSlice = start >= 0 && end > start ? content.slice(start, end + 1) : content;
   const parsed = JSON.parse(jsonSlice) as Partial<RawIdeaModel>;
 
-  return {
+  const raw: RawIdeaModel = {
     title: parsed.title?.trim() || "Untitled idea",
     hook: parsed.hook?.trim() || "",
     descriptionPoints: parsed.descriptionPoints?.length ? parsed.descriptionPoints : [],
@@ -206,7 +261,10 @@ async function generateRawIdea(
     profitPotential: clampScore(parsed.profitPotential),
     feasibility: clampScore(parsed.feasibility),
     nextStep: parsed.nextStep?.trim() || (parsed.actions?.[0] ?? "Start today."),
+    buildabilityVerdict: parsed.buildabilityVerdict === "reframed" ? "reframed" : "buildable",
+    buildabilityNote: parsed.buildabilityNote?.trim() || "Builds as a single-page web app — no backend, no native install required.",
   };
+  return { raw, researchSources: research.sources };
 }
 
 function clampScore(n: unknown): number {
@@ -224,7 +282,7 @@ export async function generateIdea(
   founderContext = "",
   onStage?: (stage: "researching" | "generating") => void,
 ): Promise<IdeaContent> {
-  const raw = await generateRawIdea(problem.trim(), advantage.trim(), founderContext, onStage);
+  const { raw, researchSources } = await generateRawIdea(problem.trim(), advantage.trim(), founderContext, onStage);
   return {
     title: raw.title,
     tagline: raw.hook,
@@ -240,6 +298,9 @@ export async function generateIdea(
     potential: raw.feasibility,
     nextStep: raw.nextStep,
     isPatentSafe: true,
+    buildabilityVerdict: raw.buildabilityVerdict,
+    buildabilityNote: raw.buildabilityNote,
+    researchSources,
   };
 }
 
